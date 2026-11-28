@@ -100,12 +100,29 @@
 
     const headers = await getAdminHeaders({
       'Content-Type': reqCheck.contentType,
+      'cache-control': '31536000',
       'x-upsert': 'false',
     });
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/products/${reqCheck.filePath}`, {
       method: 'POST',
       headers,
       body: fileBody,
+    });
+    if (res.status === 401 || res.status === 403) {
+      adminAuth?.handleAuthHttpStatus(res.status);
+    }
+    return res;
+  }
+
+  async function deleteAdminStorageFile(fileName) {
+    const cleanName = String(fileName || '').trim();
+    if (!/^[a-z0-9._-]{3,160}$/i.test(cleanName) || cleanName.includes('..') || cleanName.includes('/')) {
+      throw new Error('اسم ملف التخزين غير صالح للحذف.');
+    }
+    const headers = await getAdminHeaders();
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/products/${cleanName}`, {
+      method: 'DELETE',
+      headers,
     });
     if (res.status === 401 || res.status === 403) {
       adminAuth?.handleAuthHttpStatus(res.status);
@@ -146,7 +163,7 @@
       price: 1600,
       category: 'unisex',
       tag: 'Best Seller',
-      image_url: 'https://oyslbombgdvcoyqotyao.supabase.co/storage/v1/object/public/products/rooh_1794685786337_Nude_Coral_Diam.png',
+      image_url: 'assets/products/nude-coral-png.webp',
       is_featured: true,
       in_stock: true,
       sort_order: 0,
@@ -464,6 +481,13 @@
     if (welcomeH1) welcomeH1.innerHTML = adminLang === 'ar' ? 'أهلاً بفريق <em>رُوح</em>' : 'Welcome, <em>Rou7 Team</em>';
     const welcomeSub = document.querySelector('.welcome > div > p:last-child');
     if (welcomeSub) welcomeSub.textContent = adminLang === 'ar' ? 'نظرة هادئة على حركة متجرك اليوم.' : 'A calm overview of your store performance today.';
+
+    const optBtn = $('#optimizeStorageImgsBtn');
+    if (optBtn && !optBtn.disabled) {
+      optBtn.innerHTML = adminLang === 'ar'
+        ? '<span>⚡</span> ضغط الصور (WebP)'
+        : '<span>⚡</span> Compress Images (WebP)';
+    }
 
     updateAdminDate();
 
@@ -1914,12 +1938,13 @@
 
         let uploadedUrl = '';
         try {
-          const uploadRes = await uploadAdminStorageFile(validation.safeFilename, file, validation.mime);
+          const prepared = await prepareOptimizedStorageUpload(file, { prefix: 'rooh', maxDim: 900, quality: 0.85 });
+          const uploadRes = await uploadAdminStorageFile(prepared.filename, prepared.body, prepared.mime);
           if (uploadRes.status === 401 || uploadRes.status === 403) {
             throw new Error('انتهت جلسة الإدارة، يرجى إعادة تسجيل الدخول.');
           }
           if (uploadRes.ok) {
-            uploadedUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${validation.safeFilename}`;
+            uploadedUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${prepared.filename}`;
           } else {
             uploadedUrl = await compressImage(file);
           }
@@ -3282,7 +3307,83 @@
     }
   });
 
-  // تصغير وضغط الصورة محلياً لتوفير مساحة التخزين والسرعة
+  // تصغير وضغط الصورة محلياً بصيغة WebP الشفافة لتوفير الباندويث وسرعة المتجر
+  function optimizeBlobToWebp(blob, maxDim = 900, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+      const objUrl = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (width <= 0 || height <= 0) {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('أبعاد الصورة غير صالحة.'));
+            return;
+          }
+          const scale = Math.max(width, height) > maxDim ? maxDim / Math.max(width, height) : 1;
+          width = Math.max(1, Math.round(width * scale));
+          height = Math.max(1, Math.round(height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(outBlob => {
+            URL.revokeObjectURL(objUrl);
+            if (outBlob && outBlob.size > 0) {
+              resolve(outBlob);
+            } else {
+              reject(new Error('تعذر تحويل الصورة إلى WebP'));
+            }
+          }, 'image/webp', quality);
+        } catch (err) {
+          URL.revokeObjectURL(objUrl);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('ملف الصورة تالف أو غير صالح للعرض كصورة'));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  async function prepareOptimizedStorageUpload(file, { prefix = 'rooh', maxDim = 900, quality = 0.85 } = {}) {
+    const uploadSec = window.RoohUploadSecurity;
+    if (!uploadSec || typeof uploadSec.validateImageFile !== 'function') {
+      throw new Error('تعذر تهيئة وحدة التحقق من أمن الملفات.');
+    }
+    const validation = await uploadSec.validateImageFile(file, { prefix });
+    if (!validation.ok) {
+      throw new Error(validation.message || 'ملف غير صالح.');
+    }
+
+    // Keep small GIFs or tiny already-optimized images intact; convert heavy PNG/JPG/WebP to compact WebP
+    const shouldCompress = validation.mime !== 'image/gif' && (validation.mime !== 'image/webp' || file.size > 140 * 1024);
+    if (shouldCompress) {
+      try {
+        const webpBlob = await optimizeBlobToWebp(file, maxDim, quality);
+        if (webpBlob && webpBlob.size > 0 && (webpBlob.size < file.size || validation.mime === 'image/png')) {
+          return {
+            body: webpBlob,
+            mime: 'image/webp',
+            filename: uploadSec.buildSafeStorageFilename(prefix, 'webp'),
+            validation,
+          };
+        }
+      } catch (_) {}
+    }
+    return {
+      body: file,
+      mime: validation.mime,
+      filename: validation.safeFilename,
+      validation,
+    };
+  }
+
   function compressImage(file, maxWidth = 800, quality = 0.82) {
     return new Promise((resolve, reject) => {
       const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
@@ -3309,8 +3410,10 @@
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          const webpUrl = canvas.toDataURL('image/webp', quality);
+          resolve(webpUrl.startsWith('data:image/webp') ? webpUrl : canvas.toDataURL('image/jpeg', quality));
         };
         img.onerror = () => reject(new Error('ملف الصورة تالف أو غير صالح للعرض كصورة'));
         img.src = ev.target.result;
@@ -3360,13 +3463,14 @@
       formStatus.textContent = 'جاري رفع صورة العطر…';
 
       try {
-        const uploadRes = await uploadAdminStorageFile(validation.safeFilename, selectedImageFile, validation.mime);
+        const prepared = await prepareOptimizedStorageUpload(selectedImageFile, { prefix: 'rooh', maxDim: 900, quality: 0.85 });
+        const uploadRes = await uploadAdminStorageFile(prepared.filename, prepared.body, prepared.mime);
         if (uploadRes.status === 401 || uploadRes.status === 403) {
           throw new Error('انتهت جلسة الإدارة، يرجى إعادة تسجيل الدخول.');
         }
 
         if (uploadRes.ok) {
-          imageUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${validation.safeFilename}`;
+          imageUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${prepared.filename}`;
         } else {
           // إذا لم يكن الـ bucket مفعل، نضغط الصورة المصرح بها ونحفظها مباشرة
           console.warn('Storage bucket not ready, using compressed image fallback');
@@ -3994,12 +4098,13 @@
 
         saveBtn.textContent = adminLang === 'ar' ? 'جاري رفع الشعار…' : 'Uploading logo...';
         try {
-          const uploadRes = await uploadAdminStorageFile(validation.safeFilename, selectedBrandLogoFile, validation.mime);
+          const prepared = await prepareOptimizedStorageUpload(selectedBrandLogoFile, { prefix: `brand_${cleanName}`, maxDim: 400, quality: 0.86 });
+          const uploadRes = await uploadAdminStorageFile(prepared.filename, prepared.body, prepared.mime);
           if (uploadRes.status === 401 || uploadRes.status === 403) {
             throw new Error('انتهت جلسة الإدارة، يرجى إعادة تسجيل الدخول.');
           }
           if (uploadRes.ok) {
-            logoUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${validation.safeFilename}`;
+            logoUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${prepared.filename}`;
           } else {
             logoUrl = await compressImage(selectedBrandLogoFile, 400, 0.85);
           }
@@ -4242,6 +4347,148 @@
 
   // ── Manual Refresh & Search / Filter Listeners ───────────────────────────
   $('#refreshProdsBtn')?.addEventListener('click', () => loadProducts(true));
+
+  async function optimizeLegacyStorageImages() {
+    const btn = $('#optimizeStorageImgsBtn');
+    const storagePrefix = `${SUPABASE_URL}/storage/v1/object/public/products/`;
+    const isAr = adminLang === 'ar';
+
+    // Gather unique non-WebP Storage URLs (or all Storage URLs >140KB) referenced in products & brands
+    const candidateUrls = new Set();
+    const parseMeta = p => {
+      if (p?.notes && typeof p.notes === 'string' && p.notes.trim().startsWith('{')) {
+        try { return JSON.parse(p.notes); } catch (_) {}
+      }
+      return {};
+    };
+    const collectUrl = u => {
+      if (typeof u === 'string' && u.startsWith(storagePrefix)) {
+        candidateUrls.add(u);
+      }
+    };
+
+    (currentProducts || []).forEach(p => {
+      collectUrl(p.image_url);
+      if (Array.isArray(p.images)) p.images.forEach(collectUrl);
+      const meta = parseMeta(p);
+      if (Array.isArray(meta.images)) meta.images.forEach(collectUrl);
+    });
+    (currentBrands || []).forEach(b => collectUrl(b.logo_url));
+
+    const urlsList = Array.from(candidateUrls).filter(u => !/\.webp(?:[?#]|$)/i.test(u));
+    if (!urlsList.length) {
+      window.RoohUtils?.showToast(isAr ? 'جميع الصور المرتبطة محسّنة بصيغة WebP بالفعل ✓' : 'All linked Storage images are already WebP ✓');
+      return;
+    }
+
+    const ok = window.confirm(isAr
+      ? `سيتم فحص وضغط ${urlsList.length} صورة من Supabase Storage إلى صيغة WebP خفيفة (مع الحفاظ على الخلفية الشفافة)، وتحديث روابط العطور تلقائياً ثم حذف النسخ القديمة الضخمة. متابعة؟`
+      : `Optimize ${urlsList.length} Supabase Storage image(s) to compact WebP, update product links safely, and remove oversized originals?`);
+    if (!ok) return;
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = isAr ? 'جاري التحسين…' : 'Optimizing…';
+    }
+
+    let convertedCount = 0;
+    let savedBytes = 0;
+    const urlMap = new Map();
+
+    try {
+      for (let i = 0; i < urlsList.length; i++) {
+        const oldUrl = urlsList[i];
+        if (btn) btn.textContent = isAr ? `ضغط ${i + 1} / ${urlsList.length}…` : `Optimizing ${i + 1}/${urlsList.length}…`;
+
+        const res = await fetch(oldUrl, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const origBlob = await res.blob();
+        if (origBlob.size <= 120 * 1024) continue;
+
+        const webpBlob = await optimizeBlobToWebp(origBlob, 900, 0.84);
+        if (!webpBlob || webpBlob.size >= origBlob.size * 0.88) continue;
+
+        const newFile = window.RoohUploadSecurity.buildSafeStorageFilename('rooh_opt', 'webp');
+        const upRes = await uploadAdminStorageFile(newFile, webpBlob, 'image/webp');
+        if (!upRes.ok) continue;
+
+        const newUrl = `${storagePrefix}${newFile}`;
+        urlMap.set(oldUrl, newUrl);
+        savedBytes += (origBlob.size - webpBlob.size);
+        convertedCount++;
+      }
+
+      if (urlMap.size > 0) {
+        const updatedProducts = [];
+        for (const p of (currentProducts || [])) {
+          let changed = false;
+          const nextImageUrl = urlMap.get(p.image_url) || p.image_url;
+          if (nextImageUrl !== p.image_url) changed = true;
+
+          const nextTopImages = Array.isArray(p.images)
+            ? p.images.map(u => { const rep = urlMap.get(u) || u; if (rep !== u) changed = true; return rep; })
+            : null;
+
+          let nextNotes = p.notes;
+          const meta = parseMeta(p);
+          if (Array.isArray(meta.images)) {
+            const mapped = meta.images.map(u => { const rep = urlMap.get(u) || u; if (rep !== u) changed = true; return rep; });
+            if (changed) {
+              meta.images = mapped;
+              nextNotes = JSON.stringify(meta);
+            }
+          }
+
+          if (changed) {
+            const patchBody = { image_url: nextImageUrl, notes: nextNotes };
+            if (nextTopImages) patchBody.images = nextTopImages;
+            try {
+              await supaFetch('products', { method: 'PATCH', filters: `&id=eq.${encodeURIComponent(p.id)}`, body: patchBody });
+            } catch (_) {
+              await supaFetch('products', { method: 'PATCH', filters: `&id=eq.${encodeURIComponent(p.id)}`, body: { image_url: nextImageUrl, notes: nextNotes } });
+            }
+            updatedProducts.push(p.id);
+          }
+        }
+
+        let brandsChanged = false;
+        currentBrands = (currentBrands || []).map(b => {
+          const rep = urlMap.get(b.logo_url);
+          if (rep && rep !== b.logo_url) {
+            brandsChanged = true;
+            return { ...b, logo_url: rep };
+          }
+          return b;
+        });
+        if (brandsChanged) {
+          await saveBrandsToSupa(currentBrands);
+        }
+
+        // Only delete old oversized PNG/JPG files after DB links are updated cleanly
+        for (const oldUrl of urlMap.keys()) {
+          const oldName = oldUrl.slice(storagePrefix.length).split('?')[0];
+          try { await deleteAdminStorageFile(oldName); } catch (_) {}
+        }
+
+        loadProducts(true);
+        const savedMb = (savedBytes / (1024 * 1024)).toFixed(2);
+        window.RoohUtils?.showToast(isAr
+          ? `تم ضغط ${convertedCount} صورة وتوفير ${savedMb} MB وتحديث ${updatedProducts.length} عطر ✓`
+          : `Compressed ${convertedCount} image(s), saved ${savedMb} MB across ${updatedProducts.length} product(s) ✓`);
+      } else {
+        window.RoohUtils?.showToast(isAr ? 'لم تتوفر صور كبيرة قابلة للتصغير أكثر من الحالي.' : 'No further size reduction available.');
+      }
+    } catch (err) {
+      window.RoohUtils?.showToast((isAr ? 'تعذر إكمال الضغط: ' : 'Compression failed: ') + (err?.message || ''));
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = isAr ? '<span>⚡</span> ضغط الصور (WebP)' : '<span>⚡</span> Compress Images (WebP)';
+      }
+    }
+  }
+
+  $('#optimizeStorageImgsBtn')?.addEventListener('click', optimizeLegacyStorageImages);
   $('#refreshOrdersBtn')?.addEventListener('click', () => loadOrders(true));
   $('#refreshSalesBtn')?.addEventListener('click', () => {
     loadOrders(true);

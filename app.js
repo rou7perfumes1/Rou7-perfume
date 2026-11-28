@@ -372,7 +372,7 @@
       price: 1600,
       category: 'unisex',
       tag: 'Best Seller',
-      image_url: 'https://oyslbombgdvcoyqotyao.supabase.co/storage/v1/object/public/products/rooh_1794685786337_Nude_Coral_Diam.png',
+      image_url: 'assets/products/nude-coral-png.webp',
       is_featured: true,
       in_stock: true,
       sort_order: 0,
@@ -1249,6 +1249,7 @@
     const bottleImg = $('#storyProductImage');
     const safeBottleSrc = safeMediaUrl(target.image_url, '');
     if (bottleImg && safeBottleSrc) {
+      applyCorsAttrIfStorage(bottleImg, safeBottleSrc);
       bottleImg.src = safeBottleSrc;
       bottleImg.alt = target.name;
       bottleImg.style.cursor = 'pointer';
@@ -2075,6 +2076,19 @@
     return null;
   }
 
+  function applyCorsAttrIfStorage(imgEl, url) {
+    if (!imgEl) return;
+    if (String(url || '').startsWith(SUPABASE_URL)) {
+      imgEl.crossOrigin = 'anonymous';
+    } else {
+      imgEl.removeAttribute('crossorigin');
+    }
+  }
+
+  function storageCorsHtmlAttr(url) {
+    return String(url || '').startsWith(SUPABASE_URL) ? ' crossorigin="anonymous"' : '';
+  }
+
   function extractBottleThemeFromUrl(url, onResolved) {
     if (!url) return;
     if (heroBottleThemeCache.has(url)) {
@@ -2086,7 +2100,10 @@
     heroBottleThemePending.add(url);
 
     const probeImg = new Image();
-    probeImg.crossOrigin = 'anonymous';
+    applyCorsAttrIfStorage(probeImg, url);
+    if (!probeImg.crossOrigin) {
+      probeImg.crossOrigin = 'anonymous';
+    }
     probeImg.onload = () => {
       heroBottleThemePending.delete(url);
       try {
@@ -2310,25 +2327,7 @@
       candidates.slice(0, 5).forEach(pushUnique);
     }
 
-    // Preload images and extract bottle color themes in background
-    list.forEach(p => {
-      const safeHeroUrl = safeMediaUrl(p.image_url, '');
-      if (safeHeroUrl && !heroPreloadedImgs.has(safeHeroUrl)) {
-        heroPreloadedImgs.add(safeHeroUrl);
-        const im = new Image();
-        im.src = safeHeroUrl;
-      }
-      if (safeHeroUrl) {
-        extractBottleThemeFromUrl(safeHeroUrl, extractedTheme => {
-          const stageEl = document.getElementById('heroEditorialStage');
-          const curSlide = heroSlidesList[heroSlideIndex];
-          if (stageEl && curSlide && String(curSlide.id) === String(p.id) && extractedTheme) {
-            applyHeroStageTheme(stageEl, extractedTheme, true);
-          }
-        });
-      }
-    });
-
+    // Theme extraction & image loading occur lazily per active slide in renderHeroProduct()
     return list;
   }
 
@@ -2853,7 +2852,9 @@
       bottleLinkEl.title = safeName;
     }
     if (bottleImgEl) {
-      bottleImgEl.src = safeMediaUrl(featured.image_url, 'assets/branding/2.svg');
+      const safeBottleUrl = safeMediaUrl(featured.image_url, 'assets/branding/2.svg');
+      applyCorsAttrIfStorage(bottleImgEl, safeBottleUrl);
+      bottleImgEl.src = safeBottleUrl;
       bottleImgEl.alt = prodName || 'Rou7 Perfume';
     }
     if (taglineEl) {
@@ -2915,7 +2916,9 @@
         const compactNext = String(nextProdName || '').split(/[-–—|]/)[0].trim();
 
         if (nextThumbImg) {
-          nextThumbImg.src = safeMediaUrl(nextProd.image_url, 'assets/branding/2.svg');
+          const safeNextUrl = safeMediaUrl(nextProd.image_url, 'assets/branding/2.svg');
+          applyCorsAttrIfStorage(nextThumbImg, safeNextUrl);
+          nextThumbImg.src = safeNextUrl;
           nextThumbImg.alt = compactNext;
         }
         if (nextEyebrow) nextEyebrow.textContent = isAr ? 'التالي ↗' : 'Next ↗';
@@ -3705,7 +3708,7 @@
           return `<article class="product-card" data-product-id="${safeCardId}" style="--card-accent: ${safeCardAccent}">
             <div class="product-image">
               <a href="product.html?id=${encodedCardId}" class="product-thumb-link" aria-label="${escapeHtml(prodName)}">
-                ${safeCardImg ? `<img src="${escapeHtml(safeCardImg)}" alt="${escapeHtml(prodName)}" loading="lazy" decoding="async">` : ''}
+                ${safeCardImg ? `<img src="${escapeHtml(safeCardImg)}"${storageCorsHtmlAttr(safeCardImg)} alt="${escapeHtml(prodName)}" loading="lazy" decoding="async">` : ''}
               </a>
               ${tagHtml}
               ${quickAddBtnHtml}
@@ -3864,12 +3867,19 @@
     }
   });
 
+  let lastCatalogSignature = products.length ? JSON.stringify(products) : '';
   window.roohStore = {
     setProducts(rows) {
-      products = window.RoohPrivacy
+      const cleaned = window.RoohPrivacy
         ? window.RoohPrivacy.sanitizePublicCatalog(rows)
         : (Array.isArray(rows) ? rows.filter(p => !String(p?.name || '').startsWith('__system_')) : []);
-      try { localStorage.setItem('rooh-cached-products', JSON.stringify(products)); } catch (_) {}
+      const nextSig = JSON.stringify(cleaned);
+      if (nextSig === lastCatalogSignature && products.length) {
+        return;
+      }
+      lastCatalogSignature = nextSig;
+      products = cleaned;
+      try { localStorage.setItem('rooh-cached-products', nextSig); } catch (_) {}
       renderProducts();
       renderHeroProduct();
       renderStorySpotlight();
@@ -3900,10 +3910,10 @@
 
   loadProductsFromSupa();
 
-  // Refresh public catalog cleanly when tab returns to foreground (replaces raw public table WebSocket)
+  // Refresh public catalog cleanly when tab returns to foreground after 5 min (saves egress)
   let lastCatalogSyncMs = Date.now();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - lastCatalogSyncMs > 30000) {
+    if (document.visibilityState === 'visible' && Date.now() - lastCatalogSyncMs > 300000) {
       lastCatalogSyncMs = Date.now();
       loadProductsFromSupa();
       loadAnnouncements();

@@ -245,7 +245,7 @@
     price: 1600,
     tag: 'الأكثر طلباً · Best Seller',
     category: 'عطور شرقية',
-    image_url: 'https://oyslbombgdvcoyqotyao.supabase.co/storage/v1/object/public/products/rooh_1794685786337_Nude_Coral_Diam.png',
+    image_url: 'assets/products/nude-coral-png.webp',
     in_stock: true,
     notes: 'عطر يأخذ الصدارة كنغمة مضيئة في سيمفونية الغروب. يرقص البرغموت مع الزعفران، تلتقي بهما زهرة البرتقال وجوز الهند، بينما دفء الكشميران والفانيليا يكتمل بهما هذا الأثر العطري البديع.',
     top_notes: 'Bergamot, Apple, Saffron',
