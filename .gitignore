@@ -3,3 +3,18 @@ scratch/
 .claude/
 .DS_Store
 Thumbs.db
+
+# Environment & secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*service-role*
+supabase/.temp/
+
+# Dependencies & local host caches
+node_modules/
+.vercel/
+.netlify/

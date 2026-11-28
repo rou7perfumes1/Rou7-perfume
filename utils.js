@@ -48,13 +48,55 @@ function safeModule(name, initFn) {
 // HTML Escaping
 // ──────────────────────────────────────────────
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str)
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"')
-    .replace(/'/g, "'");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeMediaUrl(url, fallback = '', options = {}) {
+  if (typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (/[\x00-\x1f\x7f"'<>`\\]/.test(trimmed)) return fallback;
+  if (trimmed.startsWith('//')) return fallback;
+
+  if (/^blob:/i.test(trimmed)) {
+    if (!options || options.allowBlob !== true) return fallback;
+    try {
+      const parsedBlob = new URL(trimmed);
+      return parsedBlob.protocol === 'blob:' ? trimmed : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  if (/^data:/i.test(trimmed)) {
+    return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)
+      ? trimmed
+      : fallback;
+  }
+
+  if (/^(?:\.?\/)?assets\//i.test(trimmed)) {
+    if (/(?:^|\/)\.\.(?:$|\/)/.test(trimmed) || trimmed.includes(':')) return fallback;
+    return trimmed;
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname) {
+        return trimmed;
+      }
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  return fallback;
 }
 
 // ──────────────────────────────────────────────
@@ -429,6 +471,16 @@ function computeProductPrice(p, campaignData = null) {
 // ──────────────────────────────────────────────
 function compressImage(file, maxWidth = 800, quality = 0.82) {
   return new Promise((resolve, reject) => {
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
+    const mime = String(file?.type || '').trim().toLowerCase();
+    if (!file || (mime && !allowedMimes.includes(mime))) {
+      reject(new Error('صيغة الصورة غير مدعومة (يُسمح فقط بـ PNG و JPG و WEBP و GIF).'));
+      return;
+    }
+    if (typeof file.size === 'number' && file.size > 5 * 1024 * 1024) {
+      reject(new Error('حجم الصورة يتجاوز الحد الأقصى المسموح به (5 ميجابايت).'));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
@@ -446,7 +498,7 @@ function compressImage(file, maxWidth = 800, quality = 0.82) {
         ctx.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
-      img.onerror = () => resolve(ev.target.result);
+      img.onerror = () => reject(new Error('ملف الصورة تالف أو غير صالح للعرض كصورة'));
       img.src = ev.target.result;
     };
     reader.onerror = () => reject(new Error('تعذر قراءة ملف الصورة'));
@@ -467,6 +519,20 @@ function cleanPhoneForWhatsApp(phone) {
   else if (digits.length === 11 && digits.startsWith('01')) digits = '20' + digits.slice(1);
   else if (digits.length === 10) digits = '20' + digits;
   return digits;
+}
+
+// ──────────────────────────────────────────────
+// CSV Formula-Injection Sanitizer
+// ──────────────────────────────────────────────
+function sanitizeCsvCell(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return `"${String(value)}"`;
+  }
+  const raw = value === null || value === undefined ? '' : String(value);
+  const neutralized = /^(?:[\t\r]|[\x00-\x20]*[=+\-@])/.test(raw)
+    ? `'${raw}`
+    : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
 }
 
 // ──────────────────────────────────────────────
@@ -514,7 +580,17 @@ if (typeof window !== 'undefined') {
     parseSeasons,
     computeProductPrice,
     compressImage,
+    sanitizeMediaUrl,
+    sanitizeCsvCell,
     cleanPhoneForWhatsApp,
     parseOrderItems
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    escapeHtml,
+    sanitizeMediaUrl,
+    sanitizeCsvCell
   };
 }

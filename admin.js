@@ -35,43 +35,82 @@
     }
   };
 
-  // ── Supabase config ────────────────────────────────
+  // ── Supabase & Admin Auth config ──────────────────────────────────────────
   const SUPABASE_URL  = window.RoohConstants?.SUPABASE_URL || 'https://oyslbombgdvcoyqotyao.supabase.co';
   const SUPABASE_ANON = window.RoohConstants?.SUPABASE_ANON || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95c2xib21iZ2R2Y295cW90eWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzEwNTksImV4cCI6MjExMDE0NzA1OX0.VxKOxH3MTxC2Pdnf6GSCSHoBd6bWIiEvqTV9dQTh3SU';
 
+  const adminAuth = window.RoohAdminAuth?.createAdminAuth({
+    supabaseUrl: SUPABASE_URL,
+    supabaseAnon: SUPABASE_ANON,
+    onAuthLost: reason => lockAdminDashboard(reason),
+  });
+
+  async function getAdminHeaders(extraHeaders = {}) {
+    if (!adminAuth) {
+      throw new Error('تعذر تهيئة نظام مصادقة الإدارة.');
+    }
+    return adminAuth.getAuthHeaders(extraHeaders);
+  }
+
   async function supaFetch(table, { method = 'GET', filters = '', body = null, select = '*' } = {}) {
-    return window.RoohUtils?.supaFetch?.(table, { method, filters, body, select }) ?? (async () => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      try {
-        const cleanFilters = filters ? filters.replace(/^&/, '') : '';
-        const url = method === 'DELETE'
-          ? `${SUPABASE_URL}/rest/v1/${table}${cleanFilters ? `?${cleanFilters}` : ''}`
-          : `${SUPABASE_URL}/rest/v1/${table}?select=${select}${filters}`;
-        const res = await fetch(url, {
-          method,
-          signal: controller.signal,
-          headers: {
-            'apikey':        SUPABASE_ANON,
-            'Authorization': `Bearer ${SUPABASE_ANON}`,
-            'Content-Type':  'application/json',
-            'Prefer':        (method === 'POST' || method === 'PATCH' || method === 'DELETE') ? 'return=representation' : '',
-          },
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        clearTimeout(timeoutId);
-        if (!res.ok) throw new Error(await res.text());
-        if (res.status === 204) return null;
-        const text = await res.text();
-        return text ? JSON.parse(text) : null;
-      } catch (err) {
-        clearTimeout(timeoutId);
-        if (err.name === 'AbortError') {
-          throw new Error('انتهت مهلة الاتصال بالخادم. تحقق من اتصال الإنترنت.');
-        }
-        throw err;
+    const extraHeaders = {
+      'Content-Type': 'application/json',
+      'Prefer': (method === 'POST' || method === 'PATCH' || method === 'DELETE') ? 'return=representation' : '',
+    };
+    const headers = await getAdminHeaders(extraHeaders);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    try {
+      const cleanFilters = filters ? filters.replace(/^&/, '') : '';
+      const url = method === 'DELETE'
+        ? `${SUPABASE_URL}/rest/v1/${table}${cleanFilters ? `?${cleanFilters}` : ''}`
+        : `${SUPABASE_URL}/rest/v1/${table}?select=${select}${filters}`;
+      const res = await fetch(url, {
+        method,
+        signal: controller.signal,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      clearTimeout(timeoutId);
+      if (res.status === 401 || res.status === 403) {
+        adminAuth?.handleAuthHttpStatus(res.status);
       }
-    })();
+      if (!res.ok) throw new Error(await res.text());
+      if (res.status === 204) return null;
+      const text = await res.text();
+      return text ? JSON.parse(text) : null;
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (err.name === 'AbortError') {
+        throw new Error('انتهت مهلة الاتصال بالخادم. تحقق من اتصال الإنترنت.');
+      }
+      throw err;
+    }
+  }
+
+  async function uploadAdminStorageFile(filePath, fileBody, contentType) {
+    const uploadSec = window.RoohUploadSecurity;
+    if (!uploadSec || typeof uploadSec.validateStorageUploadRequest !== 'function') {
+      throw new Error('تعذر تهيئة وحدة التحقق من أمن الملفات.');
+    }
+    const reqCheck = uploadSec.validateStorageUploadRequest(filePath, contentType, fileBody);
+    if (!reqCheck.ok) {
+      throw new Error(reqCheck.message || 'طلب رفع غير مصرح به.');
+    }
+
+    const headers = await getAdminHeaders({
+      'Content-Type': reqCheck.contentType,
+      'x-upsert': 'false',
+    });
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/products/${reqCheck.filePath}`, {
+      method: 'POST',
+      headers,
+      body: fileBody,
+    });
+    if (res.status === 401 || res.status === 403) {
+      adminAuth?.handleAuthHttpStatus(res.status);
+    }
+    return res;
   }
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -231,42 +270,6 @@
     }
   ];
 
-  const DEFAULT_ORDERS = [
-    {
-      id: '3886968f-57db-48a5-8cc8-cc5b871a2b06',
-      order_number: 'RO-SB5Y68',
-      customer_name: 'عبدالرحمن فتحي عواد البحراوي',
-      phone: '01025272333',
-      address: 'الجعفريه',
-      items: [{ id: 'c34eb21c-4eeb-434e-b3e7-5383fa774137', name: 'ابراق', qty: 1, price: 1500 }],
-      total: 1500.0,
-      status: 'pending',
-      created_at: '2026-11-14T18:35:33.583427+00:00'
-    },
-    {
-      id: 'b2a9d1c4-3ff3-47ca-b4b9-9a3acab995ac',
-      order_number: 'RO-C98Q5K',
-      customer_name: 'عبدالرحمن',
-      phone: '01025272333',
-      address: 'الجعفريه',
-      items: [{ id: 'c34eb21c-4eeb-434e-b3e7-5383fa774137', name: 'ابراق', qty: 1, price: 1500 }],
-      total: 1500.0,
-      status: 'pending',
-      created_at: '2026-11-13T17:56:25.067562+00:00'
-    },
-    {
-      id: 'e313e9af-7997-4471-9128-ef16dc5c6038',
-      order_number: 'RO-R4UQW2',
-      customer_name: 'عبدالرحمن',
-      phone: '01025272333',
-      address: 'الجعفريه',
-      items: [{ id: 'c34eb21c-4eeb-434e-b3e7-5383fa774137', name: 'ابراق', qty: 1, price: 1500 }],
-      total: 1500.0,
-      status: 'pending',
-      created_at: '2026-11-13T17:51:45.633324+00:00'
-    }
-  ];
-
   let currentProducts = [];
   try {
     const cachedP = localStorage.getItem('rooh-cached-products');
@@ -284,25 +287,27 @@
   let orderStatusMap = {};
   let salesTimeRange = 'all';
 
-  try {
-    const savedDel = JSON.parse(localStorage.getItem('rooh-deleted-orders') || '[]');
-    if (Array.isArray(savedDel)) deletedOrderIds = new Set(savedDel.map(String));
-    const savedStatuses = JSON.parse(localStorage.getItem('rooh-order-statuses') || '{}');
-    if (savedStatuses && typeof savedStatuses === 'object') orderStatusMap = savedStatuses;
+  function hydrateCachedOrdersAfterAuth() {
+    try {
+      const savedDel = JSON.parse(localStorage.getItem('rooh-deleted-orders') || '[]');
+      if (Array.isArray(savedDel)) deletedOrderIds = new Set(savedDel.map(String));
+      const savedStatuses = JSON.parse(localStorage.getItem('rooh-order-statuses') || '{}');
+      if (savedStatuses && typeof savedStatuses === 'object') orderStatusMap = savedStatuses;
 
-    const cachedO = localStorage.getItem('rooh-cached-orders');
-    if (cachedO) {
-      const parsed = JSON.parse(cachedO);
-      if (Array.isArray(parsed)) {
-        currentOrders = parsed
-          .filter(o => !deletedOrderIds.has(String(o.id)) && !(o.order_number && deletedOrderIds.has(String(o.order_number))))
-          .map(o => {
-            if (orderStatusMap[o.id]) o.status = orderStatusMap[o.id];
-            return o;
-          });
+      const cachedO = localStorage.getItem('rooh-cached-orders');
+      if (cachedO) {
+        const parsed = JSON.parse(cachedO);
+        if (Array.isArray(parsed)) {
+          currentOrders = parsed
+            .filter(o => !deletedOrderIds.has(String(o.id)) && !(o.order_number && deletedOrderIds.has(String(o.order_number))))
+            .map(o => {
+              if (orderStatusMap[o.id]) o.status = orderStatusMap[o.id];
+              return o;
+            });
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   // ── Brands Registry Setup ────────────────────────────────────────────────
   const DEFAULT_BRANDS = [
@@ -432,9 +437,37 @@
       renderBrandsTable();
       populateBrandSelects();
     }
+    updateAuthGateLanguage();
+  }
+
+  function updateAuthGateLanguage() {
+    const isAr = adminLang === 'ar';
+    const setTxt = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
+    setTxt('#adminGateLangText', isAr ? 'EN' : 'عربي');
+    const backEl = $('#adminGateBackStore');
+    if (backEl) backEl.innerHTML = isAr ? 'العودة للمتجر <span>↗</span>' : 'Back to Store <span>↗</span>';
+    setTxt('#adminAuthKicker', isAr ? 'منطقة الإدارة المحمية' : 'PROTECTED ADMIN WORKSPACE');
+    const titleEl = $('#adminAuthTitle');
+    if (titleEl) titleEl.innerHTML = isAr ? 'تسجيل دخول فريق <em>رُوح</em>' : 'Rou7 <em>Admin</em> Sign In';
+    setTxt('#adminAuthSub', isAr
+      ? 'أدخل البريد الإلكتروني وكلمة المرور لحساب الإدارة المصرح له للوصول إلى لوحة التحكم.'
+      : 'Sign in with an authorized administrator account to access the dashboard.');
+    setTxt('#adminAuthEmailLabel', isAr ? 'البريد الإلكتروني' : 'Email Address');
+    setTxt('#adminAuthPassLabel', isAr ? 'كلمة المرور' : 'Password');
+    setTxt('#adminLoginBtnText', isAr ? 'تسجيل الدخول' : 'Sign In');
+    setTxt('#adminAuthNote', isAr
+      ? 'يتم التحقق من الجلسة وصلاحيات الإدارة مباشرة عبر خادم Supabase Auth.'
+      : 'Session and admin role permissions are verified directly by Supabase Auth.');
+    $$('.btn-admin-logout').forEach(btn => { btn.textContent = isAr ? 'خروج' : 'Sign Out'; });
+    const topLogout = $('#adminTopLogoutBtn');
+    if (topLogout) topLogout.innerHTML = isAr ? 'خروج <span>⎋</span>' : 'Sign Out <span>⎋</span>';
   }
 
   $('#adminLangToggle')?.addEventListener('click', () => {
+    setAdminLanguage(adminLang === 'ar' ? 'en' : 'ar');
+  });
+
+  $('#adminGateLangToggle')?.addEventListener('click', () => {
     setAdminLanguage(adminLang === 'ar' ? 'en' : 'ar');
   });
 
@@ -599,7 +632,7 @@
       if (targetProd) {
         if (spotlightNameEl) spotlightNameEl.textContent = targetProd.name;
         if (spotlightBadgeEl) spotlightBadgeEl.textContent = spotlightBadgeInput?.value.trim() || '✨ عطر اليوم';
-        if (spotlightImgEl && targetProd.image_url) spotlightImgEl.src = targetProd.image_url;
+        if (spotlightImgEl) { const sUrl = safeMediaUrl(targetProd.image_url, ''); if (sUrl) spotlightImgEl.src = sUrl; }
         if (spotlightPriceEl) {
           const offerPrice = Number(spotlightPriceInput?.value);
           if (offerPrice && offerPrice < targetProd.price) {
@@ -640,7 +673,7 @@
     const opts = ['<option value="">-- تلقائي (أول عطر متاح بالمتجر) --</option>'];
     (prods || []).forEach(p => {
       const isSel = String(p.id) === String(selectedId) ? 'selected' : '';
-      opts.push(`<option value="${p.id}" ${isSel}>${escapeHtml(p.name)} (${p.price} ج.م)</option>`);
+      opts.push(`<option value="${escapeHtml(p.id)}" ${isSel}>${escapeHtml(p.name)} (${escapeHtml(p.price)} ج.م)</option>`);
     });
     select.innerHTML = opts.join('');
     showCampaignPreview();
@@ -687,10 +720,7 @@
     showCampaignPreview();
   }
 
-  // Populate from local storage initially
-  populateCampaignInputs(readCampaignLocal());
-
-  // Then fetch latest from Supabase
+  // Fetch latest campaign settings (triggered only after verified admin login)
   function loadCampaignFromSupa() {
     supaFetch('products', { filters: '&name=eq.__system_announcements__' })
       .then(rows => {
@@ -714,7 +744,6 @@
       })
       .catch(err => console.warn('Campaign fetch error:', err));
   }
-  loadCampaignFromSupa();
 
   async function persistCampaignPayload(obj) {
     try {
@@ -1080,7 +1109,10 @@
     }
   });
 
-  renderHomeLayoutEditor();
+  function initHomeLayoutEditorAfterAuth() {
+    populateCampaignInputs(readCampaignLocal());
+    renderHomeLayoutEditor();
+  }
 
   // ── Load orders & products from Supabase ──────────────────────────────────
   function cleanPhoneForWhatsApp(phone) {
@@ -1174,20 +1206,20 @@
         <td class="client-cell">
           <strong>${escapeHtml(o.customer_name || (adminLang === 'ar' ? 'عميل رُوح' : 'Rou7 Customer'))}</strong>
           <small dir="ltr">${escapeHtml(o.phone || '—')}</small>
-          ${waLink ? `<a href="${waLink}" target="_blank" class="btn-wa-client" title="WhatsApp">💬 WhatsApp</a>` : ''}
+          ${safeMediaUrl(waLink, '') ? `<a href="${escapeHtml(safeMediaUrl(waLink, ''))}" target="_blank" rel="noopener noreferrer" class="btn-wa-client" title="WhatsApp">💬 WhatsApp</a>` : ''}
         </td>
         <td><div class="order-items-summary">${itemsSummary}</div></td>
         <td><strong>${money(o.total || 0)}</strong></td>
         <td>
-          <select class="status-select ${currentStatus}" data-status-id="${o.id}">
+          <select class="status-select ${escapeHtml(currentStatus)}" data-status-id="${escapeHtml(o.id)}">
             ${optionsHtml}
           </select>
         </td>
-        <td><span style="font-size:10px;color:var(--muted);">${dateText}</span></td>
+        <td><span style="font-size:10px;color:var(--muted);">${escapeHtml(dateText)}</span></td>
         <td>
           <div class="action-btns">
-            <button class="btn-action" data-view-order="${o.id}" title="${adminLang === 'ar' ? 'عرض وطباعة الفاتورة' : 'View and Print Invoice'}">${adminLang === 'ar' ? '📄 الفاتورة' : '📄 Invoice'}</button>
-            <button class="btn-action btn-delete" data-del-order="${o.id}" title="${adminLang === 'ar' ? 'حذف الطلب' : 'Delete Order'}">🗑</button>
+            <button class="btn-action" data-view-order="${escapeHtml(o.id)}" title="${adminLang === 'ar' ? 'عرض وطباعة الفاتورة' : 'View and Print Invoice'}">${adminLang === 'ar' ? '📄 الفاتورة' : '📄 Invoice'}</button>
+            <button class="btn-action btn-delete" data-del-order="${escapeHtml(o.id)}" title="${adminLang === 'ar' ? 'حذف الطلب' : 'Delete Order'}">🗑</button>
           </div>
         </td>
       </tr>`;
@@ -1330,7 +1362,7 @@
         tbody.innerHTML = `<tr><td colspan="7" class="empty-table">${adminLang === 'ar' ? 'لا توجد بيانات مبيعات في هذه الفترة المحددة.' : 'No sales data for this period.'}</td></tr>`;
       } else {
         tbody.innerHTML = sortedPerfumes.map((p, idx) => {
-          const imgH = p.image ? `<img src="${escapeHtml(p.image)}" style="width:28px;height:28px;object-fit:contain;border-radius:4px;margin-inline-end:8px;vertical-align:middle;background:rgba(255,255,255,0.05);">` : '🧴 ';
+          const safeRankImg = safeMediaUrl(p.image, ''); const imgH = safeRankImg ? `<img src="${escapeHtml(safeRankImg)}" style="width:28px;height:28px;object-fit:contain;border-radius:4px;margin-inline-end:8px;vertical-align:middle;background:rgba(255,255,255,0.05);">` : '🧴 ';
           const margin = p.revenue > 0 ? ((p.profit / p.revenue) * 100).toFixed(0) : 0;
           const rankBadge = idx === 0 ? '🥇 ' : (idx === 1 ? '🥈 ' : (idx === 2 ? '🥉 ' : ''));
           return `
@@ -1552,13 +1584,15 @@
       const d = unpackProductDetails(p);
       const prodBrand = p.brand || d.brand || 'رُوح';
       const bObj = findBrandObject(prodBrand);
-      const brandLogoHtml = bObj && bObj.logo_url
-        ? `<img src="${escapeHtml(bObj.logo_url)}" alt="" style="width:18px;height:18px;object-fit:contain;vertical-align:middle;margin-inline-end:5px;border-radius:3px;background:rgba(255,255,255,0.06);padding:2px;">`
+      const safeBrandLogoUrl = safeMediaUrl(bObj && bObj.logo_url, '');
+      const brandLogoHtml = safeBrandLogoUrl
+        ? `<img src="${escapeHtml(safeBrandLogoUrl)}" alt="" style="width:18px;height:18px;object-fit:contain;vertical-align:middle;margin-inline-end:5px;border-radius:3px;background:rgba(255,255,255,0.06);padding:2px;">`
         : '';
       const brandDisplay = bObj ? (adminLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en)) : prodBrand;
 
-      const imgHtml = p.image_url
-        ? `<div class="prod-thumb"><img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}"></div>`
+      const safeProdImgUrl = safeMediaUrl(p.image_url, '');
+      const imgHtml = safeProdImgUrl
+        ? `<div class="prod-thumb"><img src="${escapeHtml(safeProdImgUrl)}" alt="${escapeHtml(p.name)}"></div>`
         : `<div class="prod-thumb"><span class="thumb-empty">🧴</span></div>`;
 
       const titlePrimary = adminLang === 'en' ? (p.latin || p.name) : p.name;
@@ -1578,7 +1612,7 @@
           <div class="admin-price-box">
             <strong class="admin-sale-price">${money(saleVal)}</strong>
             <del class="admin-old-price">${money(p.price)}</del>
-            <span class="admin-discount-badge">${d.discount_badge || `-${pct}%`}</span>
+            <span class="admin-discount-badge">${escapeHtml(d.discount_badge || `-${pct}%`)}</span>
           </div>
         `;
       }
@@ -1595,7 +1629,7 @@
       if (d.sizes && d.sizes.length) {
         priceCellHtml += `
           <div style="margin-top:3px;">
-            <span style="display:inline-block; font-size:10px; background:rgba(59,130,246,0.12); color:#1d4ed8; border:1px solid rgba(59,130,246,0.25); padding:1px 6px; border-radius:4px; font-weight:600;" title="${d.sizes.map(s => `${s.size}: ${money(s.price)}`).join(' · ')}">
+            <span style="display:inline-block; font-size:10px; background:rgba(59,130,246,0.12); color:#1d4ed8; border:1px solid rgba(59,130,246,0.25); padding:1px 6px; border-radius:4px; font-weight:600;" title="${escapeHtml(d.sizes.map(s => `${s.size}: ${money(s.price)}`).join(' · '))}">
               ${arabicNum(d.sizes.length)} ${adminLang === 'ar' ? 'أحجام' : 'sizes'} 🧴
             </span>
           </div>
@@ -1625,12 +1659,12 @@
         </td>
         <td>
           <div class="action-btns">
-            <button class="btn-action btn-hero-toggle ${p.is_featured ? 'in-hero' : ''}" data-toggle-hero="${p.id}" title="${p.is_featured ? (adminLang === 'ar' ? 'معروض في الأكثر مبيعاً بالواجهة 3D (انقر للإزالة)' : 'In 3D Best Sellers Hero (click to remove)') : (adminLang === 'ar' ? 'إضافة إلى الأكثر مبيعاً بالواجهة 3D' : 'Add to 3D Best Sellers Hero')}">
+            <button class="btn-action btn-hero-toggle ${p.is_featured ? 'in-hero' : ''}" data-toggle-hero="${escapeHtml(p.id)}" title="${p.is_featured ? (adminLang === 'ar' ? 'معروض في الأكثر مبيعاً بالواجهة 3D (انقر للإزالة)' : 'In 3D Best Sellers Hero (click to remove)') : (adminLang === 'ar' ? 'إضافة إلى الأكثر مبيعاً بالواجهة 3D' : 'Add to 3D Best Sellers Hero')}">
               ${p.is_featured ? (adminLang === 'ar' ? '⭐ بيست سيلر' : '⭐ Best Seller') : (adminLang === 'ar' ? '＋ بيست سيلر' : '＋ Best Seller')}
             </button>
-            <button class="btn-action btn-duplicate" data-duplicate="${p.id}" title="${adminLang === 'ar' ? 'نسخ هذا العطر كمنتج جديد' : 'Duplicate Product'}">${adminLang === 'ar' ? 'نسخ ⧉' : 'Duplicate ⧉'}</button>
-            <button class="btn-action btn-edit" data-edit="${p.id}" title="${adminLang === 'ar' ? 'تعديل' : 'Edit'}">${adminLang === 'ar' ? 'تعديل ✎' : 'Edit ✎'}</button>
-            <button class="btn-action btn-delete" data-del="${p.id}" title="${adminLang === 'ar' ? 'حذف' : 'Delete'}">${adminLang === 'ar' ? 'حذف 🗑' : 'Delete 🗑'}</button>
+            <button class="btn-action btn-duplicate" data-duplicate="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'نسخ هذا العطر كمنتج جديد' : 'Duplicate Product'}">${adminLang === 'ar' ? 'نسخ ⧉' : 'Duplicate ⧉'}</button>
+            <button class="btn-action btn-edit" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل' : 'Edit'}">${adminLang === 'ar' ? 'تعديل ✎' : 'Edit ✎'}</button>
+            <button class="btn-action btn-delete" data-del="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حذف' : 'Delete'}">${adminLang === 'ar' ? 'حذف 🗑' : 'Delete 🗑'}</button>
           </div>
         </td>
       </tr>`;
@@ -1658,8 +1692,27 @@
   }
 
   function escapeHtml(str) {
-    if (!str) return '';
+    if (str === null || str === undefined) return '';
     return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  function safeMediaUrl(url, fallback = '', options = {}) {
+    if (window.RoohUtils && typeof window.RoohUtils.sanitizeMediaUrl === 'function') {
+      return window.RoohUtils.sanitizeMediaUrl(url, fallback, options);
+    }
+    if (typeof url !== 'string') return fallback;
+    const trimmed = url.trim();
+    if (!trimmed || /[\x00-\x1f\x7f"'<>`\\]/.test(trimmed) || trimmed.startsWith('//')) return fallback;
+    if (/^blob:/i.test(trimmed)) return options && options.allowBlob ? trimmed : fallback;
+    if (/^data:/i.test(trimmed)) return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed) ? trimmed : fallback;
+    if (/^(?:\.?\/)?assets\//i.test(trimmed)) return /(?:^|\/)\.\.(?:$|\/)/.test(trimmed) || trimmed.includes(':') ? fallback : trimmed;
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname ? trimmed : fallback;
+      } catch (_) { return fallback; }
+    }
+    return fallback;
   }
 
   // ── Product Modal Controls ────────────────────────────────────────────────
@@ -1713,7 +1766,7 @@
       return `
         <div class="admin-gallery-card ${isPrimary ? 'is-primary' : ''}">
           ${isPrimary ? '<span class="admin-gallery-badge">⭐ الغلاف</span>' : ''}
-          <img src="${escapeHtml(imgSrc)}" alt="صورة ${idx + 1}" loading="lazy">
+          <img src="${escapeHtml(safeMediaUrl(imgSrc, 'assets/branding/2.svg'))}" alt="صورة ${idx + 1}" loading="lazy">
           <div class="admin-gallery-actions">
             ${!isPrimary ? `<button type="button" class="btn-set-cover" data-idx="${idx}" title="تعيين كغلاف رئيسي">غلاف</button>` : '<span style="flex:1; text-align:center; font-size:9.5px; color:#d4af37; font-weight:700;">الرئيسية</span>'}
             <button type="button" class="btn-del-img" data-idx="${idx}" title="حذف الصورة">×</button>
@@ -1747,8 +1800,18 @@
 
   function addImageToGallery(url) {
     if (!url) return;
-    const cleanUrl = String(url).trim();
-    if (cleanUrl && !currentProductImages.includes(cleanUrl)) {
+    const rawUrl = String(url).trim();
+    if (!rawUrl) return;
+    const cleanUrl = safeMediaUrl(rawUrl, '', { allowBlob: false });
+    if (!cleanUrl) {
+      const status = $('#prodFormStatus');
+      if (status) {
+        status.className = 'error';
+        status.textContent = 'رابط الصورة غير آمن أو بصيغة محظورة (يُسمح فقط بـ HTTPS أو أصول المتجر أو صور PNG/JPG/WEBP/GIF).';
+      }
+      return;
+    }
+    if (!currentProductImages.includes(cleanUrl)) {
       currentProductImages.push(cleanUrl);
       selectedImageFile = null; // Clear file reference when adding via URL
       renderAdminGallery();
@@ -1782,38 +1845,44 @@
 
   async function processSelectedImageFiles(files) {
     if (!files || !files.length) return;
+    const uploadSec = window.RoohUploadSecurity;
     const status = $('#prodFormStatus');
+    if (!uploadSec || typeof uploadSec.validateImageFile !== 'function') {
+      if (status) {
+        status.className = 'error';
+        status.textContent = 'تعذر تهيئة وحدة التحقق من أمن الملفات.';
+      }
+      return;
+    }
     if (status) {
       status.className = '';
-      status.textContent = 'جاري معالجة ورفع الصور…';
+      status.textContent = 'جاري فحص ورفع الصور…';
     }
 
+    const rejectedMessages = [];
     for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue;
       try {
+        const validation = await uploadSec.validateImageFile(file, { prefix: 'rooh' });
+        if (!validation.ok) {
+          rejectedMessages.push(validation.message || 'ملف غير صالح.');
+          continue;
+        }
+
         let uploadedUrl = '';
         try {
-          const fileExt = file.name.split('.').pop().toLowerCase() || 'jpg';
-          const cleanName = file.name.substring(0, 15).replace(/[^a-zA-Z0-9]/g, '_');
-          const filePath = `rooh_${Date.now()}_${cleanName}.${fileExt}`;
-
-          const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/products/${filePath}`, {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_ANON,
-              'Authorization': `Bearer ${SUPABASE_ANON}`,
-              'Content-Type': file.type || 'image/jpeg',
-              'x-upsert': 'true',
-            },
-            body: file,
-          });
-
+          const uploadRes = await uploadAdminStorageFile(validation.safeFilename, file, validation.mime);
+          if (uploadRes.status === 401 || uploadRes.status === 403) {
+            throw new Error('انتهت جلسة الإدارة، يرجى إعادة تسجيل الدخول.');
+          }
           if (uploadRes.ok) {
-            uploadedUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${filePath}`;
+            uploadedUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${validation.safeFilename}`;
           } else {
             uploadedUrl = await compressImage(file);
           }
-        } catch (_) {
+        } catch (uploadErr) {
+          if (String(uploadErr?.message || '').includes('جلسة')) {
+            throw uploadErr;
+          }
           uploadedUrl = await compressImage(file);
         }
 
@@ -1821,18 +1890,24 @@
           addImageToGallery(uploadedUrl);
         }
       } catch (err) {
+        rejectedMessages.push(err?.message || 'تعذر معالجة ملف الصورة.');
         console.warn('Error processing image file:', err);
       }
     }
 
     if (status) {
-      status.textContent = '';
+      if (rejectedMessages.length) {
+        status.className = 'error';
+        status.textContent = rejectedMessages[0];
+      } else {
+        status.textContent = '';
+      }
     }
   }
 
   fileInput?.addEventListener('change', async () => {
     if (fileInput.files?.length) {
-      selectedImageFile = fileInput.files[0];
+      selectedImageFile = null;
       await processSelectedImageFiles(fileInput.files);
       fileInput.value = '';
     }
@@ -3166,6 +3241,16 @@
   // تصغير وضغط الصورة محلياً لتوفير مساحة التخزين والسرعة
   function compressImage(file, maxWidth = 800, quality = 0.82) {
     return new Promise((resolve, reject) => {
+      const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
+      const mime = String(file?.type || '').trim().toLowerCase();
+      if (!file || (mime && !allowedMimes.includes(mime))) {
+        reject(new Error('صيغة الصورة غير مدعومة (يُسمح فقط بـ PNG و JPG و WEBP و GIF).'));
+        return;
+      }
+      if (typeof file.size === 'number' && file.size > (window.RoohUploadSecurity?.MAX_UPLOAD_BYTES || 5 * 1024 * 1024)) {
+        reject(new Error('حجم الصورة يتجاوز الحد الأقصى المسموح به (5 ميجابايت).'));
+        return;
+      }
       const reader = new FileReader();
       reader.onload = ev => {
         const img = new Image();
@@ -3183,7 +3268,7 @@
           ctx.drawImage(img, 0, 0, width, height);
           resolve(canvas.toDataURL('image/jpeg', quality));
         };
-        img.onerror = () => resolve(ev.target.result);
+        img.onerror = () => reject(new Error('ملف الصورة تالف أو غير صالح للعرض كصورة'));
         img.src = ev.target.result;
       };
       reader.onerror = () => reject(new Error('تعذر قراءة ملف الصورة'));
@@ -3201,41 +3286,66 @@
     formStatus.className = '';
 
     const id = $('#productId').value.trim();
-    let imageUrl = currentProductImages[0] || $('#prodImage').value.trim() || manualImg?.value.trim() || null;
+    const rawManualImgUrl = currentProductImages[0] || $('#prodImage').value.trim() || manualImg?.value.trim() || '';
+    let imageUrl = rawManualImgUrl ? safeMediaUrl(rawManualImgUrl, '', { allowBlob: false }) : null;
+    if (rawManualImgUrl && !imageUrl) {
+      formStatus.className = 'error';
+      formStatus.textContent = 'رابط الصورة غير آمن أو بصيغة محظورة.';
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = id ? 'حفظ التعديلات <span>←</span>' : 'إضافة العطر <span>←</span>';
+      return;
+    }
 
     // رفع الصورة إلى Supabase Storage إذا اختار المستخدم ملف من جهازه
     if (selectedImageFile) {
+      const uploadSec = window.RoohUploadSecurity;
+      const validation = uploadSec && typeof uploadSec.validateImageFile === 'function'
+        ? await uploadSec.validateImageFile(selectedImageFile, { prefix: 'rooh' })
+        : { ok: false, message: 'تعذر تهيئة وحدة التحقق من أمن الملفات.' };
+
+      if (!validation.ok) {
+        formStatus.className = 'error';
+        formStatus.textContent = validation.message || 'ملف الصورة غير صالح.';
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = id ? 'حفظ التعديلات <span>←</span>' : 'إضافة العطر <span>←</span>';
+        return;
+      }
+
       saveBtn.textContent = 'جاري معالجة الصورة…';
       formStatus.className = '';
       formStatus.textContent = 'جاري رفع صورة العطر…';
 
       try {
-        const fileExt = selectedImageFile.name.split('.').pop().toLowerCase() || 'jpg';
-        const cleanName = selectedImageFile.name.substring(0, 15).replace(/[^a-zA-Z0-9]/g, '_');
-        const filePath = `rooh_${Date.now()}_${cleanName}.${fileExt}`;
-
-        const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/products/${filePath}`, {
-          method: 'POST',
-          headers: {
-            'apikey': SUPABASE_ANON,
-            'Authorization': `Bearer ${SUPABASE_ANON}`,
-            'Content-Type': selectedImageFile.type || 'image/jpeg',
-            'x-upsert': 'true',
-          },
-          body: selectedImageFile,
-        });
+        const uploadRes = await uploadAdminStorageFile(validation.safeFilename, selectedImageFile, validation.mime);
+        if (uploadRes.status === 401 || uploadRes.status === 403) {
+          throw new Error('انتهت جلسة الإدارة، يرجى إعادة تسجيل الدخول.');
+        }
 
         if (uploadRes.ok) {
-          imageUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${filePath}`;
+          imageUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${validation.safeFilename}`;
         } else {
-          // إذا لم يكن الـ bucket مفعل، نضغط الصورة ونحفظها مباشرة في قاعدة البيانات
+          // إذا لم يكن الـ bucket مفعل، نضغط الصورة المصرح بها ونحفظها مباشرة
           console.warn('Storage bucket not ready, using compressed image fallback');
           imageUrl = await compressImage(selectedImageFile);
         }
       } catch (uploadErr) {
+        if (String(uploadErr?.message || '').includes('جلسة')) {
+          formStatus.className = 'error';
+          formStatus.textContent = uploadErr.message;
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = id ? 'حفظ التعديلات <span>←</span>' : 'إضافة العطر <span>←</span>';
+          return;
+        }
         console.warn('Storage upload fallback:', uploadErr);
-        // Fallback: حفظ الصورة المضغوطة مباشرة
-        imageUrl = await compressImage(selectedImageFile);
+        try {
+          imageUrl = await compressImage(selectedImageFile);
+        } catch (compErr) {
+          formStatus.className = 'error';
+          formStatus.textContent = compErr?.message || 'فشل فحص أو معالجة ملف الصورة.';
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = id ? 'حفظ التعديلات <span>←</span>' : 'إضافة العطر <span>←</span>';
+          return;
+        }
       }
     }
 
@@ -3300,7 +3410,7 @@
       category:    category,
       notes:       rawNotesVal || null,
       image_url:   imageUrl,
-      images:      currentProductImages,
+      images:      currentProductImages.map(u => safeMediaUrl(u, '', { allowBlob: false })).filter(Boolean),
       sizes:       collectedSizes,
       tag:         $('#prodTag').value.trim() || null,
       top_notes:   rawTopVal || null,
@@ -3435,8 +3545,10 @@
     if (waBtn) {
       if (cleanPhone) {
         const waMsg = encodeURIComponent(`مرحباً أستاذ ${order.customer_name || ''}، معك فريق رُوح بخصوص طلبك رقم ${order.order_number}`);
-        waBtn.href = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${waMsg}`;
-        waBtn.style.display = 'inline-flex';
+        const waHref = safeMediaUrl(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${waMsg}`, '');
+        waBtn.href = waHref || '#';
+        waBtn.rel = 'noopener noreferrer';
+        waBtn.style.display = waHref ? 'inline-flex' : 'none';
       } else {
         waBtn.style.display = 'none';
       }
@@ -3637,7 +3749,7 @@
       }).length;
 
       const logoHtml = b.logo_url
-        ? `<img src="${escapeHtml(b.logo_url)}" alt="${escapeHtml(b.name_en)}" class="brand-table-logo" style="width:40px;height:40px;object-fit:contain;background:rgba(255,255,255,0.04);border-radius:6px;border:1px solid var(--line);padding:3px;">`
+        ? `<img src="${escapeHtml(safeMediaUrl(b.logo_url, 'assets/branding/2.svg'))}" alt="${escapeHtml(b.name_en)}" class="brand-table-logo" style="width:40px;height:40px;object-fit:contain;background:rgba(255,255,255,0.04);border-radius:6px;border:1px solid var(--line);padding:3px;">`
         : `<span style="font-size:22px;display:grid;place-items:center;width:40px;height:40px;background:rgba(255,255,255,0.04);border-radius:6px;border:1px solid var(--line);">🏷️</span>`;
 
       return `
@@ -3741,7 +3853,7 @@
       $('#brandDesc').value = brandObj.description || '';
 
       if (brandObj.logo_url && previewWrap && previewImg) {
-        previewImg.src = brandObj.logo_url;
+        previewImg.src = safeMediaUrl(brandObj.logo_url, '', { allowBlob: false });
         previewWrap.style.display = 'flex';
       } else if (previewWrap) {
         previewWrap.style.display = 'none';
@@ -3760,16 +3872,36 @@
     if (brandFormStatus) { brandFormStatus.textContent = ''; brandFormStatus.className = ''; }
   }
 
-  $('#brandLogoFile')?.addEventListener('change', e => {
+  $('#brandLogoFile')?.addEventListener('change', async e => {
     const file = e.target.files[0];
-    if (file) {
-      selectedBrandLogoFile = file;
-      const previewWrap = $('#brandLogoPreviewWrap');
-      const previewImg = $('#brandLogoPreview');
-      if (previewWrap && previewImg) {
-        previewImg.src = URL.createObjectURL(file);
-        previewWrap.style.display = 'flex';
+    if (!file) return;
+    const uploadSec = window.RoohUploadSecurity;
+    const previewWrap = $('#brandLogoPreviewWrap');
+    const previewImg = $('#brandLogoPreview');
+    const validation = uploadSec && typeof uploadSec.validateImageFile === 'function'
+      ? await uploadSec.validateImageFile(file, { prefix: 'brand' })
+      : { ok: false, message: 'تعذر تهيئة وحدة التحقق من أمن الملفات.' };
+
+    if (!validation.ok) {
+      selectedBrandLogoFile = null;
+      e.target.value = '';
+      if (previewImg) previewImg.src = '';
+      if (previewWrap) previewWrap.style.display = 'none';
+      if (brandFormStatus) {
+        brandFormStatus.className = 'error';
+        brandFormStatus.textContent = validation.message || 'ملف الشعار غير صالح.';
       }
+      return;
+    }
+
+    if (brandFormStatus) {
+      brandFormStatus.className = '';
+      brandFormStatus.textContent = '';
+    }
+    selectedBrandLogoFile = file;
+    if (previewWrap && previewImg) {
+      previewImg.src = safeMediaUrl(URL.createObjectURL(file), '', { allowBlob: true });
+      previewWrap.style.display = 'flex';
     }
   });
 
@@ -3777,8 +3909,9 @@
     const val = e.target.value.trim();
     const previewWrap = $('#brandLogoPreviewWrap');
     const previewImg = $('#brandLogoPreview');
-    if (val && previewWrap && previewImg) {
-      previewImg.src = val;
+    const cleanPreview = val ? safeMediaUrl(val, '', { allowBlob: false }) : '';
+    if (val && cleanPreview && previewWrap && previewImg) {
+      previewImg.src = cleanPreview;
       previewWrap.style.display = 'flex';
     } else if (!selectedBrandLogoFile && previewWrap) {
       previewWrap.style.display = 'none';
@@ -3795,30 +3928,41 @@
       const id = $('#brandId').value.trim();
       const nameAr = $('#brandNameAr').value.trim();
       const nameEn = $('#brandNameEn').value.trim();
-      let logoUrl = $('#brandLogoUrl').value.trim() || '';
+      const rawLogoUrl = $('#brandLogoUrl').value.trim() || '';
+      let logoUrl = '';
+      if (rawLogoUrl) {
+        logoUrl = safeMediaUrl(rawLogoUrl, '', { allowBlob: false });
+        if (!logoUrl) {
+          throw new Error(adminLang === 'ar' ? 'رابط شعار البراند غير آمن أو بصيغة محظورة.' : 'Brand logo URL is unsafe or invalid.');
+        }
+      }
       const description = $('#brandDesc').value.trim();
 
       if (selectedBrandLogoFile) {
+        const uploadSec = window.RoohUploadSecurity;
+        const cleanName = nameEn.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase() || 'brand';
+        const validation = uploadSec && typeof uploadSec.validateImageFile === 'function'
+          ? await uploadSec.validateImageFile(selectedBrandLogoFile, { prefix: `brand_${cleanName}` })
+          : { ok: false, message: 'تعذر تهيئة وحدة التحقق من أمن الملفات.' };
+        if (!validation.ok) {
+          throw new Error(validation.message || 'ملف الشعار غير صالح.');
+        }
+
         saveBtn.textContent = adminLang === 'ar' ? 'جاري رفع الشعار…' : 'Uploading logo...';
         try {
-          const fileExt = selectedBrandLogoFile.name.split('.').pop() || 'png';
-          const cleanName = nameEn.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase() || 'brand';
-          const filePath = `brand_${Date.now()}_${cleanName}.${fileExt}`;
-          const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/products/${filePath}`, {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_ANON,
-              'Authorization': `Bearer ${SUPABASE_ANON}`,
-              'Content-Type': selectedBrandLogoFile.type || 'image/png'
-            },
-            body: selectedBrandLogoFile
-          });
+          const uploadRes = await uploadAdminStorageFile(validation.safeFilename, selectedBrandLogoFile, validation.mime);
+          if (uploadRes.status === 401 || uploadRes.status === 403) {
+            throw new Error('انتهت جلسة الإدارة، يرجى إعادة تسجيل الدخول.');
+          }
           if (uploadRes.ok) {
-            logoUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${filePath}`;
+            logoUrl = `${SUPABASE_URL}/storage/v1/object/public/products/${validation.safeFilename}`;
           } else {
             logoUrl = await compressImage(selectedBrandLogoFile, 400, 0.85);
           }
-        } catch (_) {
+        } catch (brandUploadErr) {
+          if (String(brandUploadErr?.message || '').includes('جلسة')) {
+            throw brandUploadErr;
+          }
           logoUrl = await compressImage(selectedBrandLogoFile, 400, 0.85);
         }
       }
@@ -4059,6 +4203,10 @@
     loadOrders(true);
     calculateSalesAnalytics();
   });
+  $('#printSalesReportBtn')?.addEventListener('click', () => window.print());
+  $('#statProfitCard')?.addEventListener('click', () => {
+    window.location.hash = '#sales-panel';
+  });
   $('#adminProdSearch')?.addEventListener('input', () => renderProductsTable());
   $('#adminCatFilter')?.addEventListener('change', () => {
     isHeroQuickActive = $('#adminCatFilter')?.value === '__featured__';
@@ -4145,30 +4293,120 @@
     }
   }
 
-  window.addEventListener('hashchange', () => switchAdminView());
-  switchAdminView();
+  let adminDashboardInitialized = false;
+  let adminRealtimeClient = null;
+  let realtimePollTimer = null;
 
-  // ── Immediate Cache Render (0ms Instant Load) ─────────────────────────────
-  if (currentProducts.length) {
-    renderProductsTable(currentProducts);
-    renderInventoryPanel();
+  function showAdminAuthError(msg) {
+    const errEl = $('#adminAuthError');
+    if (!errEl) return;
+    if (!msg) {
+      errEl.hidden = true;
+      errEl.textContent = '';
+      return;
+    }
+    errEl.textContent = msg;
+    errEl.hidden = false;
   }
-  if (currentOrders.length || localStorage.getItem('rooh-cached-orders') !== null) renderOrders(currentOrders);
-  calculateSalesAnalytics('all');
-  calculateTrafficAnalytics('all');
-  renderBrandsTable();
-  populateBrandSelects();
 
-  // ── Background Revalidation from Supabase ─────────────────────────────────
-  loadOrders();
-  loadProducts();
-  loadBrandsFromSupa();
+  function getAuthReasonMessage(reason) {
+    const isAr = adminLang === 'ar';
+    if (reason === 'forbidden') {
+      return isAr
+        ? 'تم رفض الدخول: هذا الحساب لا يملك صلاحية الإدارة (role: admin).'
+        : 'Access denied: this account does not have administrator permissions.';
+    }
+    if (reason === 'expired') {
+      return isAr
+        ? 'انتهت جلسة الإدارة. يرجى تسجيل الدخول مرة أخرى.'
+        : 'Your admin session expired. Please sign in again.';
+    }
+    if (reason === 'network') {
+      return isAr
+        ? 'تعذر التحقق من الجلسة مع الخادم. تحقق من اتصال الإنترنت وسجل الدخول.'
+        : 'Could not verify session with the server. Check connection and sign in.';
+    }
+    return '';
+  }
 
-  // ── Realtime Setup via Supabase Client (Non-blocking) ─────────────────────
-  function initAdminRealtime() {
-    if (!window.supabase) return;
+  function lockAdminDashboard(reason = '') {
+    document.body.classList.remove('admin-authenticated');
+    adminDashboardInitialized = false;
+    currentOrders = [];
+
+    if (realtimePollTimer) {
+      clearInterval(realtimePollTimer);
+      realtimePollTimer = null;
+    }
+    if (adminRealtimeClient) {
+      try { adminRealtimeClient.removeAllChannels?.(); } catch (_) {}
+      adminRealtimeClient = null;
+    }
+
+    if ($('#ordersTable')) $('#ordersTable').innerHTML = '';
+    if ($('#modalOrderItemsTable')) $('#modalOrderItemsTable').innerHTML = '';
+    if ($('#recentVisitorsBody')) $('#recentVisitorsBody').innerHTML = '';
+    try { localStorage.removeItem('rooh-cached-orders'); } catch (_) {}
+    if ($('#adminUserEmail')) $('#adminUserEmail').textContent = adminLang === 'ar' ? 'مساحة الإدارة' : 'Admin';
+    const passEl = $('#adminLoginPassword');
+    if (passEl) passEl.value = '';
+
+    document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+    showAdminAuthError(getAuthReasonMessage(reason));
+    $('#adminLoginEmail')?.focus();
+  }
+
+  function bootstrapAdminDashboard(verifiedUser) {
+    document.body.classList.add('admin-authenticated');
+    showAdminAuthError('');
+
+    const userEmailEl = $('#adminUserEmail');
+    if (userEmailEl && verifiedUser?.email) {
+      userEmailEl.textContent = verifiedUser.email;
+    }
+
+    if (!adminDashboardInitialized) {
+      adminDashboardInitialized = true;
+      hydrateCachedOrdersAfterAuth();
+      initHomeLayoutEditorAfterAuth();
+      switchAdminView();
+    }
+
+    // Immediate Cache Render after Auth
+    if (currentProducts.length) {
+      renderProductsTable(currentProducts);
+      renderInventoryPanel();
+    }
+    if (currentOrders.length || localStorage.getItem('rooh-cached-orders') !== null) {
+      renderOrders(currentOrders);
+    }
+    calculateSalesAnalytics('all');
+    calculateTrafficAnalytics('all');
+    renderBrandsTable();
+    populateBrandSelects();
+
+    // Revalidate live data from Supabase with Admin Bearer Token
+    loadCampaignFromSupa();
+    loadOrders();
+    loadProducts();
+    loadBrandsFromSupa();
+    startAdminRealtimeWhenReady();
+  }
+
+  // ── Realtime Setup via Supabase Client (Authenticated Only) ────────────────
+  async function initAdminRealtime() {
+    if (!window.supabase || !document.body.classList.contains('admin-authenticated')) return;
+    if (adminRealtimeClient) return;
     try {
-      const supaClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+      const token = await getAdminHeaders().then(h => String(h.Authorization || '').replace(/^Bearer\s+/i, ''));
+      if (!token) return;
+      const supaClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
+        global: {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      });
+      supaClient.realtime?.setAuth?.(token);
+      adminRealtimeClient = supaClient;
       supaClient.channel('admin-realtime-feed')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, payload => {
           console.log('Realtime product change:', payload);
@@ -4191,21 +4429,107 @@
     }
   }
 
-  if (window.supabase) {
-    initAdminRealtime();
-  } else {
-    window.addEventListener('load', () => {
-      let tries = 0;
-      const t = setInterval(() => {
-        if (window.supabase) {
-          clearInterval(t);
-          initAdminRealtime();
-        } else if (++tries > 12) {
-          clearInterval(t);
-        }
-      }, 500);
-    });
+  function startAdminRealtimeWhenReady() {
+    if (window.supabase) {
+      initAdminRealtime();
+      return;
+    }
+    if (realtimePollTimer) clearInterval(realtimePollTimer);
+    let tries = 0;
+    realtimePollTimer = setInterval(() => {
+      if (!document.body.classList.contains('admin-authenticated')) {
+        clearInterval(realtimePollTimer);
+        realtimePollTimer = null;
+        return;
+      }
+      if (window.supabase) {
+        clearInterval(realtimePollTimer);
+        realtimePollTimer = null;
+        initAdminRealtime();
+      } else if (++tries > 12) {
+        clearInterval(realtimePollTimer);
+        realtimePollTimer = null;
+      }
+    }, 500);
   }
+
+  window.addEventListener('hashchange', () => {
+    if (document.body.classList.contains('admin-authenticated')) {
+      switchAdminView();
+    }
+  });
+
+  // ── Auth Gate Event Wiring & Session Verification ──────────────────────────
+  $('#adminTogglePwVisibility')?.addEventListener('click', () => {
+    const passInput = $('#adminLoginPassword');
+    const toggleBtn = $('#adminTogglePwVisibility');
+    if (!passInput) return;
+    const isHidden = passInput.type === 'password';
+    passInput.type = isHidden ? 'text' : 'password';
+    if (toggleBtn) toggleBtn.textContent = isHidden ? '🙈' : '👁️';
+  });
+
+  $('#adminLoginForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const isAr = adminLang === 'ar';
+    const emailInput = $('#adminLoginEmail');
+    const passInput = $('#adminLoginPassword');
+    const submitBtn = $('#adminLoginBtn');
+    const btnText = $('#adminLoginBtnText');
+
+    const email = (emailInput?.value || '').trim();
+    const password = passInput?.value || '';
+
+    if (!email || !password) {
+      showAdminAuthError(isAr ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' : 'Please enter your email and password.');
+      return;
+    }
+
+    showAdminAuthError('');
+    if (submitBtn) submitBtn.disabled = true;
+    if (btnText) btnText.textContent = isAr ? 'جاري التحقق…' : 'Signing in…';
+
+    try {
+      const result = await adminAuth.signInWithPassword(email, password);
+      if (passInput) passInput.value = '';
+      bootstrapAdminDashboard(result.user);
+    } catch (err) {
+      let msg;
+      if (err?.code === 'NOT_ADMIN') {
+        msg = getAuthReasonMessage('forbidden');
+      } else if (err?.code === 'INVALID_CREDENTIALS') {
+        msg = isAr ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Invalid email or password.';
+      } else if (err?.code === 'RATE_LIMITED') {
+        msg = isAr ? 'محاولات كثيرة متتالية. انتظر قليلاً ثم أعد المحاولة.' : 'Too many attempts. Please wait and try again.';
+      } else {
+        msg = isAr ? 'تعذر تسجيل الدخول حالياً. تحقق من الاتصال أو البيانات.' : (err?.message || 'Sign-in failed.');
+      }
+      showAdminAuthError(msg);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+      if (btnText) btnText.textContent = isAr ? 'تسجيل الدخول' : 'Sign In';
+    }
+  });
+
+  $$('.js-admin-logout').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await adminAuth?.signOut();
+      lockAdminDashboard('');
+    });
+  });
+
+  (async function initAdminAuthGate() {
+    if (!adminAuth) {
+      lockAdminDashboard('network');
+      return;
+    }
+    const status = await adminAuth.restoreAndVerifySession();
+    if (status?.authenticated && status.user) {
+      bootstrapAdminDashboard(status.user);
+    } else {
+      lockAdminDashboard(status?.reason === 'missing' ? '' : (status?.reason || ''));
+    }
+  })();
   // ── Traffic Analytics ────────────────────────────────────────────────
 
   function getLocalTrafficEvents() {
@@ -4518,8 +4842,11 @@
       e.product_name || '',
       e.product_price || ''
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
-    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    const formatCsvCell = val => window.RoohUtils?.sanitizeCsvCell
+      ? window.RoohUtils.sanitizeCsvCell(val)
+      : `"${String(val ?? '').replace(/^(?:[\t\r]|[\x00-\x20]*[=+\-@])/, m => `'${m}`).replace(/"/g, '""')}"`;
+    const csv = [headers.map(formatCsvCell).join(','), ...rows.map(r => r.map(formatCsvCell).join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -4764,12 +5091,12 @@
       }
 
       return `
-        <tr data-inv-id="${p.id}" class="${isChecked ? 'inv-selected-row' : ''}">
+        <tr data-inv-id="${escapeHtml(p.id)}" class="${isChecked ? 'inv-selected-row' : ''}">
           <td style="text-align:center;">
-            <input type="checkbox" class="inv-row-check" data-check-id="${p.id}" ${isChecked ? 'checked' : ''} aria-label="تحديد هذا العطر">
+            <input type="checkbox" class="inv-row-check" data-check-id="${escapeHtml(p.id)}" ${isChecked ? 'checked' : ''} aria-label="تحديد هذا العطر">
           </td>
           <td>
-            <img src="${escapeHtml(img)}" alt="${escapeHtml(p.name)}" class="table-thumb" style="width:48px;height:48px;object-fit:contain;background:var(--surface);border-radius:8px;padding:3px;border:1px solid var(--line);">
+            <img src="${escapeHtml(safeMediaUrl(img, 'assets/branding/2.svg'))}" alt="${escapeHtml(p.name)}" class="table-thumb" style="width:48px;height:48px;object-fit:contain;background:var(--surface);border-radius:8px;padding:3px;border:1px solid var(--line);">
           </td>
           <td>
             <strong style="display:block;font-size:13.5px;color:var(--ink);">${escapeHtml(p.name)}</strong>
@@ -4777,7 +5104,7 @@
             <span class="brand-pill" style="font-size:10.5px;padding:2px 8px;border-radius:12px;background:rgba(75,90,60,0.08);color:var(--color-secondary);">${escapeHtml(brand)}</span>
           </td>
           <td>
-            <select class="inv-source-select" data-source-id="${p.id}" title="تغيير مصدر هذا العطر">
+            <select class="inv-source-select" data-source-id="${escapeHtml(p.id)}" title="تغيير مصدر هذا العطر">
               <option value="المصدر 1" ${src === 'المصدر 1' ? 'selected' : ''}>🏢 المصدر 1</option>
               <option value="المصدر 2" ${src === 'المصدر 2' ? 'selected' : ''}>🏢 المصدر 2</option>
             </select>
@@ -4799,21 +5126,21 @@
             </div>
           </td>
           <td>
-            <button type="button" class="btn-stock-toggle ${isAvail ? 'in-stock' : 'out-of-stock'}" data-stock-toggle="${p.id}" title="${isAvail ? 'انقر لجعله غير متوفر' : 'انقر لجعله متوفر بالمخزن'}">
+            <button type="button" class="btn-stock-toggle ${isAvail ? 'in-stock' : 'out-of-stock'}" data-stock-toggle="${escapeHtml(p.id)}" title="${isAvail ? 'انقر لجعله غير متوفر' : 'انقر لجعله متوفر بالمخزن'}">
               <span>${isAvail ? '● متوفر' : '○ نفد'}</span>
             </button>
           </td>
           <td>
             <div class="stock-qty-stepper">
-              <button type="button" class="stock-step-btn" data-step="-1" data-target="${p.id}">−</button>
-              <input type="number" class="stock-qty-input" data-qty-id="${p.id}" value="${qty}" min="0">
-              <button type="button" class="stock-step-btn" data-step="1" data-target="${p.id}">+</button>
+              <button type="button" class="stock-step-btn" data-step="-1" data-target="${escapeHtml(p.id)}">−</button>
+              <input type="number" class="stock-qty-input" data-qty-id="${escapeHtml(p.id)}" value="${escapeHtml(qty)}" min="0">
+              <button type="button" class="stock-step-btn" data-step="1" data-target="${escapeHtml(p.id)}">+</button>
             </div>
           </td>
           <td>
             <div style="display:flex;gap:6px;align-items:center;">
-              <button type="button" class="btn-stock-save" data-save-stock="${p.id}" title="${adminLang === 'ar' ? 'حفظ الكمية فوراً' : 'Save Quantity'}">💾 ${adminLang === 'ar' ? 'حفظ' : 'Save'}</button>
-              <button type="button" class="btn-action" data-edit="${p.id}" title="${adminLang === 'ar' ? 'تعديل كافة تفاصيل العطر' : 'Edit Perfume'}">✏️</button>
+              <button type="button" class="btn-stock-save" data-save-stock="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حفظ الكمية فوراً' : 'Save Quantity'}">💾 ${adminLang === 'ar' ? 'حفظ' : 'Save'}</button>
+              <button type="button" class="btn-action" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل كافة تفاصيل العطر' : 'Edit Perfume'}">✏️</button>
             </div>
           </td>
         </tr>
@@ -5078,7 +5405,10 @@
         (qty * sellPrice)
       ];
     });
-    const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const formatCsvCell = val => window.RoohUtils?.sanitizeCsvCell
+      ? window.RoohUtils.sanitizeCsvCell(val)
+      : `"${String(val ?? '').replace(/^(?:[\t\r]|[\x00-\x20]*[=+\-@])/, m => `'${m}`).replace(/"/g, '""')}"`;
+    const csv = [headers.map(formatCsvCell).join(','), ...rows.map(r => r.map(formatCsvCell).join(','))].join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

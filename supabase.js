@@ -47,29 +47,57 @@ async function supaQuery(table, options = {}) {
 // API Functions
 // ──────────────────────────────────────────────
 
-/** جلب كل المنتجات مرتبة */
+/** جلب كل المنتجات مرتبة من دالة الكتالوج العام الآمنة */
 export async function fetchProducts() {
-  return supaQuery('products', {
-    filters: '&in_stock=eq.true&order=sort_order.asc,created_at.desc',
-  });
-}
-
-/** إنشاء طلب جديد */
-export async function createOrder({ name, phone, address, items, total }) {
-  const orderNumber = 'RO-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-  const rows = await supaQuery('orders', {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_catalog`, {
     method: 'POST',
-    body: { order_number: orderNumber, customer_name: name, phone, address, items, total },
+    headers: {
+      'apikey': SUPABASE_ANON,
+      'Authorization': `Bearer ${SUPABASE_ANON}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_in_stock_only: true }),
   });
-  return rows?.[0] ?? { order_number: orderNumber };
+  if (!res.ok) throw new Error(`Supabase error (${res.status}): ${await res.text()}`);
+  return res.json();
 }
 
-/** تتبع طلب برقمه */
-export async function trackOrder(orderNumber) {
-  const rows = await supaQuery('orders', {
-    filters: `&order_number=eq.${encodeURIComponent(orderNumber)}&limit=1`,
+/** إنشاء طلب جديد عبر دالة الخادم (RPC) لحماية الأسعار والكميات والمخزون */
+export async function createOrder({ name, phone, address, items }) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/create_public_order`, {
+    method: 'POST',
+    headers: {
+      'apikey': SUPABASE_ANON,
+      'Authorization': `Bearer ${SUPABASE_ANON}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_customer_name: name,
+      p_phone: phone,
+      p_address: address,
+      p_items: items,
+    }),
   });
-  return rows?.[0] ?? null;
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+/** تتبع طلب برقمه مع آخر 4 أرقام من الهاتف عبر دالة الخادم (RPC) لمنع IDOR */
+export async function trackOrder(orderNumber, phoneLast4) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/track_public_order`, {
+    method: 'POST',
+    headers: {
+      'apikey': SUPABASE_ANON,
+      'Authorization': `Bearer ${SUPABASE_ANON}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      p_order_number: orderNumber,
+      p_phone_last4: phoneLast4,
+    }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
 }
 
 /** الاشتراك في النشرة البريدية */

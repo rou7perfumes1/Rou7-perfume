@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://oyslbombgdvcoyqotyao.supabase.co wss://oyslbombgdvcoyqotyao.supabase.co https://ipapi.co; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="theme-color" content="#E3D8C5">
   <title id="pageTitle">رُوح | Rou7 Perfume — تفاصيل العطر</title>
   <link rel="icon" type="image/png" href="assets/branding/favicon.png">
@@ -19,17 +21,7 @@
     <img src="assets/branding/1.svg" alt="رُوح | Rou7 Perfume">
     <span class="loader-line"></span>
   </div>
-  <script>
-    (function(){
-      function hideLoader(){
-        var l = document.getElementById('loader');
-        if (l && !l.classList.contains('done')) l.classList.add('done');
-      }
-      setTimeout(hideLoader, 350);
-      window.addEventListener('load', hideLoader);
-      document.addEventListener('DOMContentLoaded', hideLoader);
-    })();
-  </script>
+  <script src="loader.js"></script>
 
   <div class="announcement">
     <span data-i18n="announcement">شحن لجميع المحافظات · دفع عند الاستلام · ضمان الثبات والفوحان</span>
@@ -47,7 +39,7 @@
           <a href="index.html" data-i18n="nav_home">الرئيسية</a>
           <a href="index.html#collection" data-i18n="nav_collection">تسوق العطور</a>
           <a href="index.html#story" data-i18n="nav_story">حكايتنا</a>
-          <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener" data-i18n="nav_contact">تواصل معنا</a>
+          <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
         </nav>
         <div class="header-actions">
           <button class="lang-toggle-btn" id="langToggle" aria-label="Switch Language" title="تغيير اللغة | Switch Language">
@@ -66,7 +58,7 @@
       <a href="index.html" data-i18n="nav_home">الرئيسية</a>
       <a href="index.html#collection" data-i18n="nav_collection">تسوق العطور</a>
       <a href="index.html#story" data-i18n="nav_story">حكايتنا</a>
-      <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener" data-i18n="nav_contact">تواصل معنا</a>
+      <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
       <button id="mobileLangToggle" class="mobile-lang-btn">🌐 <span id="mobileLangText">English</span></button>
     </div>
   </header>
@@ -186,7 +178,7 @@
               <span data-i18n="add_to_bag">أضف إلى السلة</span>
               <span>＋</span>
             </button>
-            <a class="button btn-wa-order" id="pdpWaBtn" target="_blank" rel="noopener">
+            <a class="button btn-wa-order" id="pdpWaBtn" target="_blank" rel="noopener noreferrer">
               <span>طلب مباشر عبر WhatsApp</span>
               <span>💬</span>
             </a>
@@ -376,16 +368,16 @@
       <div class="footer-links">
         <a href="index.html#collection" data-i18n="nav_collection">تسوق العطور</a>
         <a href="index.html#story" data-i18n="nav_story">حكايتنا</a>
-        <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener" data-i18n="nav_contact">تواصل معنا</a>
+        <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
       </div>
       <div class="social-links">
-        <a href="https://www.instagram.com/roou7_perfume?mdxt=MWR6bnhobnNjNjZjNg==" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+        <a href="https://www.instagram.com/roou7_perfume?mdxt=MWR6bnhobnNjNjZjNg==" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
         </a>
-        <a href="https://www.facebook.com/share/1ZeZtRoWD5/" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook">
+        <a href="https://www.facebook.com/share/1ZeZtRoWD5/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
         </a>
-        <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp">
+        <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
           <svg viewBox="0 0 32 32" width="14" height="14" fill="currentColor"><path d="M16.02 2C8.28 2 2 8.28 2 16.02c0 2.58.7 5.1 2.03 7.3L2 30l6.89-1.99a13.9 13.9 0 0 0 7.13 1.95h.01c7.74 0 14.02-6.28 14.02-14.02 0-3.75-1.46-7.27-4.11-9.92A13.95 13.95 0 0 0 16.02 2zm8.21 19.83c-.35.98-1.74 1.88-2.82 2.11-.74.16-1.71.29-4.96-1.06-4.16-1.72-6.84-5.96-7.05-6.23-.2-.28-1.7-2.26-1.7-4.31 0-2.05 1.07-3.06 1.45-3.48.38-.42.83-.53 1.1-.53.28 0 .55.01.8.02.25.01.6.09.92.77.34.72 1.15 2.8 1.25 3.01.1.21.17.46.03.73-.13.28-.21.45-.41.68-.21.24-.43.53-.62.71-.21.2-.42.42-.18.83.24.42 1.07 1.76 2.3 2.85 1.58 1.41 2.91 1.85 3.33 2.05.41.21.66.17.9-.1.25-.28 1.07-1.25 1.35-1.68.28-.42.56-.35.95-.21.38.14 2.45 1.15 2.87 1.36.42.21.7.31.8.49.1.17.1 1-.25 1.98z"/></svg>
         </a>
       </div>
@@ -411,7 +403,7 @@
   </aside>
 
   <!-- Floating WhatsApp -->
-  <a href="https://wa.me/message/2YHV6BH76ZRGO1" class="whatsapp-float" id="whatsappFloat" target="_blank" rel="noopener" aria-label="تواصل معنا عبر واتساب">
+  <a href="https://wa.me/message/2YHV6BH76ZRGO1" class="whatsapp-float" id="whatsappFloat" target="_blank" rel="noopener noreferrer" aria-label="تواصل معنا عبر واتساب">
     <span class="whatsapp-tooltip" id="whatsappTooltip">تواصل معنا عبر واتساب 💬</span>
     <svg viewBox="0 0 32 32" fill="currentColor">
       <path d="M16.02 2C8.28 2 2 8.28 2 16.02c0 2.58.7 5.1 2.03 7.3L2 30l6.89-1.99a13.9 13.9 0 0 0 7.13 1.95h.01c7.74 0 14.02-6.28 14.02-14.02 0-3.75-1.46-7.27-4.11-9.92A13.95 13.95 0 0 0 16.02 2zm8.21 19.83c-.35.98-1.74 1.88-2.82 2.11-.74.16-1.71.29-4.96-1.06-4.16-1.72-6.84-5.96-7.05-6.23-.2-.28-1.7-2.26-1.7-4.31 0-2.05 1.07-3.06 1.45-3.48.38-.42.83-.53 1.1-.53.28 0 .55.01.8.02.25.01.6.09.92.77.34.72 1.15 2.8 1.25 3.01.1.21.17.46.03.73-.13.28-.21.45-.41.68-.21.24-.43.53-.62.71-.21.2-.42.42-.18.83.24.42 1.07 1.76 2.3 2.85 1.58 1.41 2.91 1.85 3.33 2.05.41.21.66.17.9-.1.25-.28 1.07-1.25 1.35-1.68.28-.42.56-.35.95-.21.38.14 2.45 1.15 2.87 1.36.42.21.7.31.8.49.1.17.1 1-.25 1.98z"/>
@@ -421,6 +413,8 @@
   <div class="toast" id="toast" role="status"></div>
   <script src="constants.js" defer></script>
   <script src="utils.js" defer></script>
+  <script src="privacy-utils.js" defer></script>
+  <script src="order-security.js" defer></script>
   <script src="perfume-i18n.js" defer></script>
   <script src="analytics.js" defer></script>
   <script src="product.js" defer></script>

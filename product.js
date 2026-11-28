@@ -266,12 +266,41 @@
   }, 400);
 
   function escapeHtml(str) {
-    return String(str || '')
+    if (str === null || str === undefined) return '';
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function safeMediaUrl(url, fallback = '', options = {}) {
+    if (window.RoohUtils && typeof window.RoohUtils.sanitizeMediaUrl === 'function') {
+      return window.RoohUtils.sanitizeMediaUrl(url, fallback, options);
+    }
+    if (typeof url !== 'string') return fallback;
+    const trimmed = url.trim();
+    if (!trimmed || /[\x00-\x1f\x7f"'<>`\\]/.test(trimmed) || trimmed.startsWith('//')) return fallback;
+    if (/^blob:/i.test(trimmed)) return options && options.allowBlob ? trimmed : fallback;
+    if (/^data:/i.test(trimmed)) return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed) ? trimmed : fallback;
+    if (/^(?:\.?\/)?assets\//i.test(trimmed)) return /(?:^|\/)\.\.(?:$|\/)/.test(trimmed) || trimmed.includes(':') ? fallback : trimmed;
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname ? trimmed : fallback;
+      } catch (_) { return fallback; }
+    }
+    return fallback;
+  }
+
+  function safeCssColor(color, fallback = '#c89a64') {
+    if (typeof color !== 'string') return fallback;
+    const trimmed = color.trim();
+    if (/^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-zA-Z]{3,20})$/.test(trimmed)) {
+      return trimmed;
+    }
+    return fallback;
   }
 
   function arabicDigits(num) {
@@ -698,7 +727,7 @@
 
     // Visual Stage
     const heroImg = $('#prodHeroImage');
-    heroImg.src = p.image_url || 'assets/branding/2.svg';
+    heroImg.src = safeMediaUrl(p.image_url, 'assets/branding/2.svg');
     heroImg.alt = prodName;
 
     // Multi-Image Gallery Strip
@@ -714,7 +743,7 @@
         galleryStrip.hidden = false;
         galleryStrip.innerHTML = imagesList.map((imgSrc, idx) => `
           <button type="button" class="pdp-gallery-thumb ${idx === 0 ? 'active' : ''}" data-src="${escapeHtml(imgSrc)}" aria-label="صورة ${idx + 1}">
-            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(prodName)} - ${idx + 1}" loading="lazy">
+            <img src="${escapeHtml(safeMediaUrl(imgSrc, 'assets/branding/2.svg'))}" alt="${escapeHtml(prodName)} - ${idx + 1}" loading="lazy">
           </button>
         `).join('');
 
@@ -726,7 +755,7 @@
             if (targetSrc && heroImg.src !== targetSrc) {
               heroImg.style.opacity = '0';
               setTimeout(() => {
-                heroImg.src = targetSrc;
+                const safeTargetSrc = safeMediaUrl(targetSrc, ''); if (safeTargetSrc) heroImg.src = safeTargetSrc;
                 heroImg.style.opacity = '1';
               }, 120);
             }
@@ -757,7 +786,7 @@
       const bDisplay = bObj ? (currentLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en)) : (d.brand || p.brand);
       if (bDisplay && bDisplay.trim()) {
         const logoHtml = bObj && bObj.logo_url
-          ? `<img src="${escapeHtml(bObj.logo_url)}" alt="" class="brand-pill-logo" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-inline-end:5px;border-radius:2px;">`
+          ? `<img src="${escapeHtml(safeMediaUrl(bObj.logo_url, 'assets/branding/2.svg'))}" alt="" class="brand-pill-logo" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-inline-end:5px;border-radius:2px;">`
           : '';
         brandPill.innerHTML = `${logoHtml}<span>${escapeHtml(bDisplay.trim())}</span>`;
         brandPill.hidden = false;
@@ -848,7 +877,7 @@
     const smThumb = $('#smThumb');
     const smTitle = $('#smTitle');
     const smPrice = $('#smPrice');
-    if (smThumb) smThumb.src = p.image_url || 'assets/branding/2.svg';
+    if (smThumb) smThumb.src = safeMediaUrl(p.image_url, 'assets/branding/2.svg');
     if (smTitle) smTitle.textContent = prodName;
     if (smPrice) {
       smPrice.innerHTML = pricing.hasDiscount
@@ -908,7 +937,7 @@
       const label = currentLang === 'ar' ? acc.nameAr : acc.nameEn;
       return `
         <span class="accord-pill">
-          <span class="accord-pill-dot" style="background:${acc.color}"></span>
+          <span class="accord-pill-dot" style="background:${escapeHtml(safeCssColor(acc.color))}"></span>
           <span>${escapeHtml(label)}</span>
         </span>
       `;
@@ -1041,7 +1070,7 @@
 
       const circleSvg = `
         <circle cx="80" cy="80" r="${r}" fill="none"
-          stroke="${acc.color}"
+          stroke="${escapeHtml(safeCssColor(acc.color))}"
           stroke-width="17"
           stroke-dasharray="${strokeLength.toFixed(2)} ${strokeGap.toFixed(2)}"
           stroke-dashoffset="${(-accumulatedOffset).toFixed(2)}"
@@ -1066,7 +1095,7 @@
           <div class="dna-bar-row">
             <span class="dna-bar-name" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
             <div class="dna-bar-track">
-              <div class="dna-bar-fill" style="width: ${width}%; background: ${acc.color}"></div>
+              <div class="dna-bar-fill" style="width: ${width}%; background: ${escapeHtml(safeCssColor(acc.color))}"></div>
             </div>
           </div>
         `;
@@ -1123,7 +1152,7 @@
         const label = currentLang === 'ar' ? a.nameAr : a.nameEn;
         return `
           <span class="accord-pill">
-            <span class="accord-pill-dot" style="background:${a.color}"></span>
+            <span class="accord-pill-dot" style="background:${escapeHtml(safeCssColor(a.color))}"></span>
             <span>${escapeHtml(label)}</span>
           </span>
         `;
@@ -1145,8 +1174,9 @@
 
   // ── Luxury Bottle SVG / Photo Render Helper ──────────────────
   function renderBottleMedia(imgUrl, altName) {
-    if (imgUrl) {
-      return `<img src="${imgUrl}" class="related-img-photo" alt="${escapeHtml(altName)}" loading="lazy">`;
+    const safeUrl = safeMediaUrl(imgUrl, '');
+    if (safeUrl) {
+      return `<img src="${escapeHtml(safeUrl)}" class="related-img-photo" alt="${escapeHtml(altName)}" loading="lazy">`;
     }
     // High luxury bespoke bottle silhouette when no photo is uploaded
     return `
@@ -1208,7 +1238,7 @@
             <h4>${escapeHtml(name)}</h4>
             ${sub ? `<span class="rel-sub">${escapeHtml(sub)}</span>` : ''}
             ${relPriceHtml}
-            <a href="product.html?id=${p.id}" class="btn-view-prod">
+            <a href="product.html?id=${encodeURIComponent(p.id)}" class="btn-view-prod">
               <span>${I18N[currentLang].view_fragrance}</span>
               <span>←</span>
             </a>
@@ -1236,20 +1266,48 @@
   // ── Cart Drawer Management ───────────────────────────────────
   function readCart() {
     try {
-      cart = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      if (!Array.isArray(cart)) cart = [];
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      cart = window.RoohOrderSecurity ? window.RoohOrderSecurity.sanitizeCartArray(raw) : (Array.isArray(raw) ? raw : []);
     } catch (_) {
       cart = [];
     }
   }
 
   function saveCart() {
+    if (window.RoohOrderSecurity) {
+      cart = window.RoohOrderSecurity.sanitizeCartArray(cart);
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
     updateCartUI();
   }
 
+  function resolvePdpCartPrice(item) {
+    if (!item) return 0;
+    if (item.is_custom_box) {
+      const tiers = window.RoohConstants?.GIFT_TIERS || window.RoohOrderSecurity?.DEFAULT_GIFT_TIERS || {};
+      const tid = window.RoohOrderSecurity?.resolveGiftTierId(item, tiers) || Number(item.tier_id) || 2;
+      return Number(tiers[tid]?.price || 2800);
+    }
+    const prod = allProducts.find(p => String(p.id) === String(item.id))
+      || (currentProduct && String(currentProduct.id) === String(item.id) ? currentProduct : null);
+    if (!prod) return Number(item.price || 0);
+    const d = unpackProduct(prod);
+    let sizeIdx = 0;
+    if (item.selectedSize && Array.isArray(d.sizes) && d.sizes.length) {
+      const matched = d.sizes.findIndex(s => String(s.size || '').trim().toLowerCase() === String(item.selectedSize).trim().toLowerCase());
+      if (matched !== -1) sizeIdx = matched;
+    }
+    return Number(computeProductPrice(prod, campaignSettings, sizeIdx).price || 0);
+  }
+
   function addToCart(p, qty = 1) {
     if (!p) return;
+    const maxPerItem = window.RoohOrderSecurity?.MAX_ITEM_QTY || 50;
+    const normalizedQty = Number(qty);
+    if (!Number.isInteger(normalizedQty) || normalizedQty < 1 || normalizedQty > maxPerItem) {
+      showToast(I18N[currentLang].toast_qty_err);
+      return;
+    }
     const d = unpackProduct(p);
     const isOutOfStock = (p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
     if (isOutOfStock) {
@@ -1262,28 +1320,28 @@
     const chosenSize = pricing.selectedSize || null;
     const existing = cart.find(item => String(item.id) === String(p.id) && (item.selectedSize || null) === chosenSize);
     const currentQtyInCart = existing ? existing.qty : 0;
+    if (currentQtyInCart + normalizedQty > maxPerItem) {
+      showToast(I18N[currentLang].toast_qty_err);
+      return;
+    }
     if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
       const maxStock = parseInt(d.stock_quantity) || 0;
-      if (currentQtyInCart + qty > maxStock) {
+      if (currentQtyInCart + normalizedQty > maxStock) {
         showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${arabicDigits(maxStock)} قطعة فقط` : `Sorry, only ${maxStock} items available in stock`);
         return;
       }
     }
 
     if (existing) {
-      existing.qty += qty;
-      existing.price = pricing.price;
-      existing.customPrice = pricing.hasDiscount ? pricing.price : null;
+      existing.qty += normalizedQty;
       existing.selectedSize = chosenSize;
     } else {
       cart.push({
         id: String(p.id),
         name: p.name,
         latin: p.latin || '',
-        price: pricing.price,
-        customPrice: pricing.hasDiscount ? pricing.price : null,
         image_url: p.image_url || '',
-        qty: qty,
+        qty: normalizedQty,
         selectedSize: chosenSize
       });
     }
@@ -1293,14 +1351,14 @@
 
     // Track add to cart event
     if (window.RoohAnalytics) {
-      window.RoohAnalytics.trackAddToCart(String(p.id), p.name, pricing.price, qty);
+      window.RoohAnalytics.trackAddToCart(String(p.id), p.name, pricing.price, normalizedQty);
     }
   }
 
   function updateCartUI() {
     readCart();
     const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
-    const totalPrice = cart.reduce((sum, item) => sum + item.qty * item.price, 0);
+    const totalPrice = cart.reduce((sum, item) => sum + item.qty * resolvePdpCartPrice(item), 0);
 
     const cartCount = $('#cartCount');
     const drawerCount = $('#cartDrawerCount');
@@ -1329,17 +1387,17 @@
         return `
           <div class="cart-item">
             <div class="cart-thumb">
-              ${item.image_url ? `<img src="${item.image_url}" alt="${escapeHtml(title)}">` : '🧴'}
+              ${safeMediaUrl(item.image_url, '') ? `<img src="${escapeHtml(safeMediaUrl(item.image_url, ''))}" alt="${escapeHtml(title)}">` : '🧴'}
             </div>
             <div class="cart-item-info">
               <h4>${escapeHtml(title)}</h4>
               ${item.selectedSize ? `<span class="cart-item-size-badge">🧴 ${escapeHtml(localizeSizeLabel(item.selectedSize, currentLang))}</span>` : ''}
-              <span class="cart-item-price">${money(item.price)}</span>
+              <span class="cart-item-price">${money(resolvePdpCartPrice(item))}</span>
               <div class="cart-qty-row">
-                <button type="button" class="cart-qty-btn" data-cart-idx="${idx}" data-qty-change="${item.id}" data-step="-1">−</button>
+                <button type="button" class="cart-qty-btn" data-cart-idx="${idx}" data-qty-change="${escapeHtml(item.id)}" data-step="-1">−</button>
                 <span class="cart-qty-num">${currentLang === 'ar' ? arabicDigits(item.qty) : item.qty}</span>
-                <button type="button" class="cart-qty-btn" data-cart-idx="${idx}" data-qty-change="${item.id}" data-step="1">+</button>
-                <button type="button" class="cart-remove-btn" data-cart-rm="${idx}" data-remove="${item.id}" title="إزالة">×</button>
+                <button type="button" class="cart-qty-btn" data-cart-idx="${idx}" data-qty-change="${escapeHtml(item.id)}" data-step="1">+</button>
+                <button type="button" class="cart-remove-btn" data-cart-rm="${idx}" data-remove="${escapeHtml(item.id)}" title="إزالة">×</button>
               </div>
             </div>
           </div>
@@ -1431,38 +1489,38 @@
       const stored = localStorage.getItem('rooh-announcements') || localStorage.getItem('rooh-campaign-settings');
       if (stored) applyAnnouncements(JSON.parse(stored));
     } catch (_) {}
-    supaFetch('products', { filters: '&name=eq.__system_announcements__' })
-      .then(rows => {
-        if (rows && rows.length && rows[0].notes) {
-          try {
-            const data = JSON.parse(rows[0].notes);
-            localStorage.setItem('rooh-announcements', JSON.stringify(data));
-            applyAnnouncements(data);
-          } catch (_) {}
+    const fetchAnn = window.RoohPrivacy
+      ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_announcements__')
+      : Promise.resolve(null);
+    fetchAnn
+      .then(data => {
+        if (data && typeof data === 'object') {
+          try { localStorage.setItem('rooh-announcements', JSON.stringify(data)); } catch (_) {}
+          applyAnnouncements(data);
         }
       })
       .catch(() => {});
 
-    supaFetch('products', { filters: '&name=eq.__system_brands__' })
-      .then(rows => {
-        if (rows && rows.length && rows[0].notes) {
-          try {
-            const data = JSON.parse(rows[0].notes);
-            if (Array.isArray(data) && data.length) {
-              brands = data;
-              try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
-              if (currentProduct) renderProductDetails(currentProduct);
-            }
-          } catch (_) {}
+    const fetchBrands = window.RoohPrivacy
+      ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_brands__')
+      : Promise.resolve(null);
+    fetchBrands
+      .then(data => {
+        if (Array.isArray(data) && data.length) {
+          brands = data;
+          try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
+          if (currentProduct) renderProductDetails(currentProduct);
         }
       })
       .catch(() => {});
 
-    // 2. Read Cached Products first
+    // 2. Read Cached Products first (sanitized)
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
       if (Array.isArray(cached) && cached.length) {
-        allProducts = cached.filter(p => !p.name.startsWith('__system_'));
+        allProducts = window.RoohPrivacy
+          ? window.RoohPrivacy.sanitizePublicCatalog(cached)
+          : cached.filter(p => !p.name.startsWith('__system_'));
       }
     } catch (_) {}
 
@@ -1473,12 +1531,14 @@
     const initialMatch = allProducts.find(p => String(p.id) === String(targetId)) || allProducts[0] || DEFAULT_FALLBACK_PRODUCT;
     renderProductDetails(initialMatch);
 
-    // 4. Fetch fresh products from Supabase
+    // 4. Fetch fresh sanitized catalog via server RPC
     try {
-      const liveProducts = await supaFetch('products', { filters: '&in_stock=eq.true&order=sort_order.asc,created_at.desc' });
+      const liveProducts = window.RoohPrivacy
+        ? await window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: true })
+        : [];
       if (Array.isArray(liveProducts) && liveProducts.length) {
-        allProducts = liveProducts.filter(p => !p.name.startsWith('__system_'));
-        localStorage.setItem(CACHE_KEY, JSON.stringify(liveProducts));
+        allProducts = liveProducts;
+        localStorage.setItem(CACHE_KEY, JSON.stringify(allProducts));
         const match = allProducts.find(p => String(p.id) === String(targetId)) || allProducts[0] || DEFAULT_FALLBACK_PRODUCT;
         renderProductDetails(match);
       }
@@ -1496,6 +1556,11 @@
     });
 
     $('#qtyPlus')?.addEventListener('click', () => {
+      const maxPerItem = window.RoohOrderSecurity?.MAX_ITEM_QTY || 50;
+      if (currentQty >= maxPerItem) {
+        showToast(I18N[currentLang].toast_qty_err);
+        return;
+      }
       if (currentProduct) {
         const d = unpackProduct(currentProduct);
         if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
@@ -1563,6 +1628,27 @@
       });
     }
 
+    function canStepCartItem(item, step) {
+      if (!item || step <= 0) return true;
+      const maxPerItem = window.RoohOrderSecurity?.MAX_ITEM_QTY || 50;
+      if (Number(item.qty) + step > maxPerItem) {
+        showToast(I18N[currentLang].toast_qty_err);
+        return false;
+      }
+      const prod = allProducts.find(p => String(p.id) === String(item.id));
+      if (prod) {
+        const d = unpackProduct(prod);
+        if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
+          const maxStock = parseInt(d.stock_quantity) || 0;
+          if (item.qty + step > maxStock) {
+            showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${arabicDigits(maxStock)} قطعة` : `Sorry, only ${maxStock} items available in stock`);
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
     // Cart Items Event Delegation (+, -, remove)
     $('#cartItems')?.addEventListener('click', e => {
       const idxBtn = e.target.closest('[data-cart-idx]');
@@ -1574,20 +1660,7 @@
         const idx = parseInt(idxBtn.dataset.cartIdx);
         const step = parseInt(idxBtn.dataset.step) || 0;
         const item = cart[idx];
-        if (item) {
-          if (step > 0) {
-            const prod = allProducts.find(p => String(p.id) === String(item.id));
-            if (prod) {
-              const d = unpackProduct(prod);
-              if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
-                const maxStock = parseInt(d.stock_quantity) || 0;
-                if (item.qty + step > maxStock) {
-                  showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${arabicDigits(maxStock)} قطعة` : `Sorry, only ${maxStock} items available in stock`);
-                  return;
-                }
-              }
-            }
-          }
+        if (item && canStepCartItem(item, step)) {
           item.qty += step;
           if (item.qty <= 0) cart.splice(idx, 1);
           saveCart();
@@ -1608,20 +1681,7 @@
         const id = stepBtn.dataset.qtyChange;
         const step = parseInt(stepBtn.dataset.step) || 0;
         const item = cart.find(i => String(i.id) === String(id));
-        if (item) {
-          if (step > 0) {
-            const prod = allProducts.find(p => String(p.id) === String(id));
-            if (prod) {
-              const d = unpackProduct(prod);
-              if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
-                const maxStock = parseInt(d.stock_quantity) || 0;
-                if (item.qty + step > maxStock) {
-                  showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${arabicDigits(maxStock)} قطعة` : `Sorry, only ${maxStock} items available in stock`);
-                  return;
-                }
-              }
-            }
-          }
+        if (item && canStepCartItem(item, step)) {
           item.qty += step;
           if (item.qty <= 0) cart = cart.filter(i => String(i.id) !== String(id));
           saveCart();
@@ -1805,7 +1865,7 @@
     const t = I18N[currentLang];
     const sillageLevel = Math.min(5, Math.max(1, parseInt(d.sillage) || 3));
     const mainAcc = extractAccords(d, p)[0];
-    const accordColor = mainAcc ? mainAcc.color : '#f5a5ad';
+    const accordColor = mainAcc ? safeCssColor(mainAcc.color, '#f5a5ad') : '#f5a5ad';
 
     // 1. Audio Effect
     pdpAudio.playSpraySound(sillageLevel);

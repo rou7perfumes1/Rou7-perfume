@@ -2,13 +2,49 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://oyslbombgdvcoyqotyao.supabase.co wss://oyslbombgdvcoyqotyao.supabase.co https://ipapi.co https://api.microlink.io https://r.jina.ai; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="theme-color" content="#E3D8C5"><meta name="description" content="لوحة إدارة رُوح | Rou7 Perfume">
   <title>لوحة رُوح | Rou7 Perfume</title><link rel="icon" type="image/png" href="assets/branding/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="luxury-glass.css">
 </head>
 <body class="light">
-  <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> تنسيق الصفحة الرئيسية</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span><strong>فريق رُوح</strong><small>مساحة الإدارة</small></span></div></aside>
+  <section class="admin-auth-gate" id="adminAuthGate" aria-labelledby="adminAuthTitle">
+    <div class="admin-auth-topbar">
+      <a class="view-store" href="index.html" id="adminGateBackStore">العودة للمتجر <span>↗</span></a>
+      <button type="button" class="admin-lang-toggle" id="adminGateLangToggle" aria-label="Switch Language"><span class="lang-globe">🌐</span> <span id="adminGateLangText">EN</span></button>
+    </div>
+    <div class="admin-auth-card">
+      <div class="admin-auth-brand">
+        <img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume">
+      </div>
+      <p class="admin-kicker" id="adminAuthKicker">منطقة الإدارة المحمية</p>
+      <h1 id="adminAuthTitle">تسجيل دخول فريق <em>رُوح</em></h1>
+      <p class="admin-auth-sub" id="adminAuthSub">أدخل البريد الإلكتروني وكلمة المرور لحساب الإدارة المصرح له للوصول إلى لوحة التحكم.</p>
+
+      <form class="admin-auth-form" id="adminLoginForm" novalidate>
+        <label class="admin-auth-field">
+          <span id="adminAuthEmailLabel">البريد الإلكتروني</span>
+          <input type="email" id="adminLoginEmail" name="email" autocomplete="email" dir="ltr" required placeholder="admin@rou7perfume.com">
+        </label>
+        <label class="admin-auth-field">
+          <span id="adminAuthPassLabel">كلمة المرور</span>
+          <div class="admin-auth-pass-wrap">
+            <input type="password" id="adminLoginPassword" name="password" autocomplete="current-password" dir="ltr" required placeholder="••••••••">
+            <button type="button" class="admin-auth-eye" id="adminTogglePwVisibility" aria-label="إظهار أو إخفاء كلمة المرور" title="إظهار / إخفاء">👁️</button>
+          </div>
+        </label>
+        <div class="admin-auth-error" id="adminAuthError" role="alert" hidden></div>
+        <button type="submit" class="button button-primary admin-auth-submit" id="adminLoginBtn">
+          <span id="adminLoginBtnText">تسجيل الدخول</span> <span>←</span>
+        </button>
+      </form>
+      <p class="admin-auth-note" id="adminAuthNote">يتم التحقق من الجلسة وصلاحيات الإدارة مباشرة عبر خادم Supabase Auth.</p>
+    </div>
+  </section>
+
+  <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> تنسيق الصفحة الرئيسية</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span class="sidebar-user-meta"><strong>فريق رُوح</strong><small id="adminUserEmail" dir="ltr">مساحة الإدارة</small></span><button type="button" class="btn-admin-logout js-admin-logout" id="adminLogoutBtn" title="تسجيل الخروج">خروج</button></div></aside>
   <main class="admin-main" id="overview">
     <header class="admin-topbar">
       <div><span class="crumb">رُوح /</span> <span id="adminTopTitle">نظرة عامة</span></div>
@@ -16,10 +52,11 @@
         <button class="admin-lang-toggle" id="adminLangToggle" aria-label="Switch Language" title="تغيير اللغة | Switch Language"><span class="lang-globe">🌐</span> <span id="adminLangText">EN</span></button>
         <a class="view-store" href="index.html" id="adminViewStore">عرض المتجر <span>↗</span></a>
         <span class="date-badge"><span id="adminDateLabel">اليوم</span> · <span id="adminDate"></span></span>
+        <button type="button" class="btn-admin-logout-top js-admin-logout" id="adminTopLogoutBtn" title="تسجيل الخروج">خروج <span>⎋</span></button>
       </div>
     </header>
     <section class="welcome"><div><p class="admin-kicker">مساحة رُوح</p><h1>أهلاً بفريق <em>رُوح</em></h1><p>نظرة هادئة على حركة متجرك اليوم.</p></div><span class="welcome-flower">✳</span></section>
-    <section class="stats-grid"><article class="stat-card"><span>إجمالي الطلبات المسجلة</span><strong id="statOrders">٠</strong><small>تحديث فوري Realtime</small><i>▤</i></article><article class="stat-card"><span>منتجات المجموعة</span><strong id="statProducts">٠</strong><small>متوفرة في المتجر</small><i>✳</i></article><article class="stat-card"><span>إجمالي قيمة الطلبات</span><strong id="statTotal">٠ ج.م</strong><small>من مبيعات المتجر</small><i>↗</i></article><article class="stat-card" style="cursor:pointer;" onclick="location.hash='#sales-panel'"><span>إجمالي صافي الأرباح</span><strong id="statProfit" style="color:#2ecc71;">٠ ج.م</strong><small>حساب فوري للأرباح 📊</small><i>📈</i></article></section>
+    <section class="stats-grid"><article class="stat-card"><span>إجمالي الطلبات المسجلة</span><strong id="statOrders">٠</strong><small>تحديث فوري Realtime</small><i>▤</i></article><article class="stat-card"><span>منتجات المجموعة</span><strong id="statProducts">٠</strong><small>متوفرة في المتجر</small><i>✳</i></article><article class="stat-card"><span>إجمالي قيمة الطلبات</span><strong id="statTotal">٠ ج.م</strong><small>من مبيعات المتجر</small><i>↗</i></article><article class="stat-card" id="statProfitCard" style="cursor:pointer;"><span>إجمالي صافي الأرباح</span><strong id="statProfit" style="color:#2ecc71;">٠ ج.م</strong><small>حساب فوري للأرباح 📊</small><i>📈</i></article></section>
 
     <section class="products-panel" id="products-panel">
       <div class="panel-heading">
@@ -213,7 +250,7 @@
       <div class="panel-heading">
         <div><p class="admin-kicker">ترتيب وتعديل أقسام المتجر</p><h2>🧩 تنسيق الصفحة الرئيسية</h2></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="button button-outline" href="index.html" target="_blank" style="padding:10px 14px;">معاينة المتجر ↗</a>
+          <a class="button button-outline" href="index.html" target="_blank" rel="noopener noreferrer" style="padding:10px 14px;">معاينة المتجر ↗</a>
           <button type="button" class="button button-outline" id="homeLayoutResetBtn" style="padding:10px 14px;">↺ استرجاع الترتيب الافتراضي</button>
         </div>
       </div>
@@ -468,7 +505,7 @@
           <button class="button button-outline" id="refreshSalesBtn" style="padding:9px 13px; font-size:12px;" title="تحديث بيانات المبيعات">
             <span>🔄</span> تحديث التقارير
           </button>
-          <button class="button button-outline" id="printSalesReportBtn" onclick="window.print()" style="padding:9px 13px; font-size:12px;" title="طباعة أو تصدير تقرير المبيعات">
+          <button class="button button-outline" id="printSalesReportBtn" style="padding:9px 13px; font-size:12px;" title="طباعة أو تصدير تقرير المبيعات">
             <span>🖨️</span> طباعة التقرير
           </button>
         </div>
@@ -1067,7 +1104,7 @@
             <!-- Upload & URL Row -->
             <div class="image-add-row">
               <div class="image-dropzone-compact" id="imageDropzone">
-                <input type="file" id="prodFileInput" accept="image/*" multiple style="display:none">
+                <input type="file" id="prodFileInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple style="display:none">
                 <span class="upload-icon">📷</span>
                 <span><strong>اضغط لاختيار صور العطر من جهازك (يدعم صوراً متعددة)</strong> أو اسحبها هنا</span>
               </div>
@@ -1143,7 +1180,7 @@
           <div class="form-section-title" style="margin-top: 14px;">شعار البراند (Brand Logo)</div>
           <div class="form-row">
             <label>رفع صورة اللوجو من جهازك
-              <input id="brandLogoFile" type="file" accept="image/*">
+              <input id="brandLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
             </label>
             <label>أو رابط مباشر للوجو (URL)
               <input id="brandLogoUrl" name="logo_url" type="url" placeholder="https://... رابط صورة اللوجو">
@@ -1192,7 +1229,7 @@
           <small>رقم الهاتف والتواصل</small>
           <div class="phone-wa-wrap">
             <strong id="modalOrderPhone" dir="ltr">—</strong>
-            <a href="#" id="modalOrderWaBtn" class="btn-wa-direct" target="_blank" title="محادثة واتساب">
+            <a href="#" id="modalOrderWaBtn" class="btn-wa-direct" target="_blank" rel="noopener noreferrer" title="محادثة واتساب">
               💬 مراسلة واتساب
             </a>
           </div>
@@ -1233,10 +1270,12 @@
 
   <script src="constants.js"></script>
   <script src="utils.js"></script>
+  <script src="upload-security.js"></script>
   <script src="perfume-i18n.js"></script>
   <script src="analytics.js"></script>
+  <script src="admin-auth.js"></script>
   <script src="admin.js"></script>
   <script src="luxury-motion.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>
 </body>
 </html>

@@ -146,11 +146,16 @@
       success_back_btn: 'العودة للتسوق',
       track_eyebrow: 'خليك قريب',
       track_title: 'تتبع <em>طلبك</em>',
-      track_subtext: 'أدخل رقم الطلب الذي وصلك بعد إتمام الشراء.',
+      track_subtext: 'أدخل رقم الطلب وآخر ٤ أرقام من رقم الهاتف الذي سجّلت به الطلب.',
       track_label: 'رقم الطلب',
+      track_phone_label: 'آخر ٤ أرقام من رقم الهاتف',
+      track_invalid_phone: 'يرجى إدخال آخر ٤ أرقام من رقم الهاتف بشكل صحيح.',
       track_submit: 'عرض حالة الطلب',
       track_searching: 'جاري البحث…',
-      track_not_found: 'لم نجد هذا الطلب. راجع الرقم أو تواصل معنا للمساعدة.',
+      track_not_found: 'لم نجد هذا الطلب. راجع رقم الطلب وآخر ٤ أرقام من الهاتف أو تواصل معنا للمساعدة.',
+      checkout_invalid_qty: 'كمية غير صالحة في السلة. يرجى اختيار كمية صحيحة.',
+      checkout_stock_error: 'الكمية المطلوبة غير متوفرة حالياً في المخزون.',
+      checkout_rpc_error: 'تعذر تسجيل الطلب على الخادم. يرجى مراجعة البيانات والمحاولة مرة أخرى.',
       wa_tooltip: 'تواصل معنا عبر واتساب 💬',
       wa_inquiry_msg: 'مرحباً رُوح | Rou7-perfume، أود الاستفسار عن عطوركم 🌸',
       toast_added: 'اتضاف عطرك للسلة',
@@ -300,11 +305,16 @@
       success_back_btn: 'Continue Shopping',
       track_eyebrow: 'Stay Connected',
       track_title: 'Track <em>Your Order</em>',
-      track_subtext: 'Enter the order number you received after checkout.',
+      track_subtext: 'Enter your order number and the last 4 digits of the order phone number.',
       track_label: 'Order Number',
+      track_phone_label: 'Last 4 Digits of Phone',
+      track_invalid_phone: 'Please enter the last 4 digits of your phone number.',
       track_submit: 'Check Status',
       track_searching: 'Searching…',
-      track_not_found: 'Order not found. Please verify the number or contact us.',
+      track_not_found: 'Order not found. Please check the order number and last 4 phone digits.',
+      checkout_invalid_qty: 'Invalid quantity in your bag. Please choose a valid integer quantity.',
+      checkout_stock_error: 'Requested quantity is currently unavailable in stock.',
+      checkout_rpc_error: 'Could not register order on server. Please verify your details and try again.',
       wa_tooltip: 'Chat with us on WhatsApp 💬',
       wa_inquiry_msg: 'Hello Rou7-perfume, I would like to inquire about your fragrances 🌸',
       toast_added: 'Added to your shopping bag',
@@ -495,7 +505,6 @@
       latin: 'Rou7 Royal Duo Gift Box',
       brand: 'رُوح',
       price: 2800,
-      cost_price: 1800,
       category: 'gifts',
       tag: '🎁 هدايا فاخرة',
       image_url: 'assets/branding/2.svg',
@@ -527,7 +536,6 @@
       latin: 'Rou7 Elite Trio Luxury Box',
       brand: 'رُوح',
       price: 3900,
-      cost_price: 2500,
       category: 'gifts',
       tag: '✨ الأكثر طلباً',
       image_url: 'assets/branding/2.svg',
@@ -560,7 +568,9 @@
     const cachedP = localStorage.getItem('rooh-cached-products');
     if (cachedP) {
       const parsed = JSON.parse(cachedP);
-      if (Array.isArray(parsed) && parsed.length) products = parsed;
+      if (Array.isArray(parsed) && parsed.length) {
+        products = window.RoohPrivacy ? window.RoohPrivacy.sanitizePublicCatalog(parsed) : parsed;
+      }
     }
   } catch (_) {}
   if (!products.length) {
@@ -579,7 +589,10 @@
   };
 
   let cart = [];
-  try { cart = JSON.parse(localStorage.getItem('rooh-cart') || '[]'); } catch (_) {}
+  try {
+    const rawCart = JSON.parse(localStorage.getItem('rooh-cart') || '[]');
+    cart = window.RoohOrderSecurity ? window.RoohOrderSecurity.sanitizeCartArray(rawCart) : (Array.isArray(rawCart) ? rawCart : []);
+  } catch (_) {}
   let activeFilter = 'all';
   let activeBrand  = 'all';
   let query = '';
@@ -709,7 +722,27 @@
   }
 
   function escapeHtml(value) {
-    return String(value || '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+    if (value === null || value === undefined) return '';
+    return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+  }
+
+  function safeMediaUrl(url, fallback = '', options = {}) {
+    if (window.RoohUtils && typeof window.RoohUtils.sanitizeMediaUrl === 'function') {
+      return window.RoohUtils.sanitizeMediaUrl(url, fallback, options);
+    }
+    if (typeof url !== 'string') return fallback;
+    const trimmed = url.trim();
+    if (!trimmed || /[\x00-\x1f\x7f"'<>`\\]/.test(trimmed) || trimmed.startsWith('//')) return fallback;
+    if (/^blob:/i.test(trimmed)) return options && options.allowBlob ? trimmed : fallback;
+    if (/^data:/i.test(trimmed)) return /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed) ? trimmed : fallback;
+    if (/^(?:\.?\/)?assets\//i.test(trimmed)) return /(?:^|\/)\.\.(?:$|\/)/.test(trimmed) || trimmed.includes(':') ? fallback : trimmed;
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname ? trimmed : fallback;
+      } catch (_) { return fallback; }
+    }
+    return fallback;
   }
 
   function openProductDetails(id) {
@@ -1214,8 +1247,9 @@
 
     // Bottle Image
     const bottleImg = $('#storyProductImage');
-    if (bottleImg && target.image_url) {
-      bottleImg.src = target.image_url;
+    const safeBottleSrc = safeMediaUrl(target.image_url, '');
+    if (bottleImg && safeBottleSrc) {
+      bottleImg.src = safeBottleSrc;
       bottleImg.alt = target.name;
       bottleImg.style.cursor = 'pointer';
       bottleImg.onclick = (e) => {
@@ -1674,33 +1708,29 @@
       }
     } catch (_) {}
 
-    supaFetch('products', { filters: '&name=eq.__system_announcements__' })
-      .then(rows => {
-        if (rows && rows.length && rows[0].notes) {
-          try {
-            const data = JSON.parse(rows[0].notes);
-            localStorage.setItem('rooh-announcements', JSON.stringify(data));
-            applyAnnouncements(data);
-          } catch (e) {
-            console.error('Error parsing announcement data:', e);
-          }
+    const fetchConf = window.RoohPrivacy
+      ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_announcements__')
+      : Promise.resolve(null);
+    fetchConf
+      .then(data => {
+        if (data && typeof data === 'object') {
+          try { localStorage.setItem('rooh-announcements', JSON.stringify(data)); } catch (_) {}
+          applyAnnouncements(data);
         }
       })
       .catch(err => console.warn('Announcements fetch error:', err));
   }
 
   function loadBrands() {
-    supaFetch('products', { filters: '&name=eq.__system_brands__' })
-      .then(rows => {
-        if (rows && rows.length && rows[0].notes) {
-          try {
-            const data = JSON.parse(rows[0].notes);
-            if (Array.isArray(data) && data.length) {
-              brands = data;
-              try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
-              renderProducts();
-            }
-          } catch (_) {}
+    const fetchBrands = window.RoohPrivacy
+      ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_brands__')
+      : Promise.resolve(null);
+    fetchBrands
+      .then(data => {
+        if (Array.isArray(data) && data.length) {
+          brands = data;
+          try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
+          renderProducts();
         }
       })
       .catch(() => {});
@@ -2282,13 +2312,14 @@
 
     // Preload images and extract bottle color themes in background
     list.forEach(p => {
-      if (p.image_url && !heroPreloadedImgs.has(p.image_url)) {
-        heroPreloadedImgs.add(p.image_url);
+      const safeHeroUrl = safeMediaUrl(p.image_url, '');
+      if (safeHeroUrl && !heroPreloadedImgs.has(safeHeroUrl)) {
+        heroPreloadedImgs.add(safeHeroUrl);
         const im = new Image();
-        im.src = p.image_url;
+        im.src = safeHeroUrl;
       }
-      if (p.image_url) {
-        extractBottleThemeFromUrl(p.image_url, extractedTheme => {
+      if (safeHeroUrl) {
+        extractBottleThemeFromUrl(safeHeroUrl, extractedTheme => {
           const stageEl = document.getElementById('heroEditorialStage');
           const curSlide = heroSlidesList[heroSlideIndex];
           if (stageEl && curSlide && String(curSlide.id) === String(p.id) && extractedTheme) {
@@ -2426,13 +2457,13 @@
             </div>
 
             <div class="hstage-socials" aria-label="Rou7 Social Links">
-              <a href="https://www.instagram.com/roou7_perfume?mdxt=MWR6bnhobnNjNjZjNg==" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+              <a href="https://www.instagram.com/roou7_perfume?mdxt=MWR6bnhobnNjNjZjNg==" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
               </a>
-              <a href="https://www.facebook.com/share/1ZeZtRoWD5/" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook">
+              <a href="https://www.facebook.com/share/1ZeZtRoWD5/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
               </a>
-              <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp">
+              <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
                 <svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16.02 2C8.28 2 2 8.28 2 16.02c0 2.58.7 5.1 2.03 7.3L2 30l6.89-1.99a13.9 13.9 0 0 0 7.13 1.95h.01c7.74 0 14.02-6.28 14.02-14.02 0-3.75-1.46-7.27-4.11-9.92A13.95 13.95 0 0 0 16.02 2zm8.21 19.83c-.35.98-1.74 1.88-2.82 2.11-.74.16-1.71.29-4.96-1.06-4.16-1.72-6.84-5.96-7.05-6.23-.2-.28-1.7-2.26-1.7-4.31 0-2.05 1.07-3.06 1.45-3.48.38-.42.83-.53 1.1-.53.28 0 .55.01.8.02.25.01.6.09.92.77.34.72 1.15 2.8 1.25 3.01.1.21.17.46.03.73-.13.28-.21.45-.41.68-.21.24-.43.53-.62.71-.21.2-.42.42-.18.83.24.42 1.07 1.76 2.3 2.85 1.58 1.41 2.91 1.85 3.33 2.05.41.21.66.17.9-.1.25-.28 1.07-1.25 1.35-1.68.28-.42.56-.35.95-.21.38.14 2.45 1.15 2.87 1.36.42.21.7.31.8.49.1.17.1 1-.25 1.98z"/></svg>
               </a>
             </div>
@@ -2723,7 +2754,7 @@
     const localized = window.PerfumeI18n ? window.PerfumeI18n.getLocalizedProduct(featured, currentLang) : null;
     const prodName = localized ? localized.name : (isAr ? featured.name : (featured.latin || featured.name));
     const safeName = escapeHtml(prodName || 'Rou7');
-    const safeImg = escapeHtml(featured.image_url || 'assets/branding/2.svg');
+    const safeImg = escapeHtml(safeMediaUrl(featured.image_url, 'assets/branding/2.svg'));
     const prodHref = `product.html?id=${encodeURIComponent(featured.id)}`;
 
     // Topbar eyebrow & counter & scrollable Best Sellers pill tabs
@@ -2822,7 +2853,7 @@
       bottleLinkEl.title = safeName;
     }
     if (bottleImgEl) {
-      bottleImgEl.src = featured.image_url || 'assets/branding/2.svg';
+      bottleImgEl.src = safeMediaUrl(featured.image_url, 'assets/branding/2.svg');
       bottleImgEl.alt = prodName || 'Rou7 Perfume';
     }
     if (taglineEl) {
@@ -2884,7 +2915,7 @@
         const compactNext = String(nextProdName || '').split(/[-–—|]/)[0].trim();
 
         if (nextThumbImg) {
-          nextThumbImg.src = nextProd.image_url || 'assets/branding/2.svg';
+          nextThumbImg.src = safeMediaUrl(nextProd.image_url, 'assets/branding/2.svg');
           nextThumbImg.alt = compactNext;
         }
         if (nextEyebrow) nextEyebrow.textContent = isAr ? 'التالي ↗' : 'Next ↗';
@@ -3278,7 +3309,7 @@
           const pName = isAr ? p.name : (p.latin || p.name);
           const pSub  = isAr ? (p.latin || '') : (p.latin ? p.name : '');
           const pBrand = d.brand || 'رُوح';
-          const pImg = p.image_url || 'assets/branding/2.svg';
+          const pImg = safeMediaUrl(p.image_url, 'assets/branding/2.svg');
           const pricing = computeProductPrice(p);
 
           const priceHtml = pricing.hasDiscount
@@ -3292,7 +3323,7 @@
             : `<span class="search-item-price">${money(pricing.price)}</span>`;
 
           return `
-            <div class="search-live-item" data-id="${p.id}" tabindex="0">
+            <div class="search-live-item" data-id="${escapeHtml(p.id)}" tabindex="0">
               <div class="search-item-thumb">
                 <img src="${escapeHtml(pImg)}" alt="${escapeHtml(pName)}" loading="lazy">
               </div>
@@ -3303,7 +3334,7 @@
               </div>
               <div class="search-item-price-col">
                 ${priceHtml}
-                <button type="button" class="search-item-btn live-add-btn" data-add-id="${p.id}">
+                <button type="button" class="search-item-btn live-add-btn" data-add-id="${escapeHtml(p.id)}">
                   ${isAr ? '＋ أضف للسلة' : '＋ Add'}
                 </button>
               </div>
@@ -3532,7 +3563,8 @@
       activeBrandsList.forEach(b => {
         const display = currentLang === 'en' ? (b.name_en || b.name_ar) : (b.name_ar || b.name_en);
         const isAct = activeBrand.toLowerCase() === b.key.toLowerCase() || activeBrand.toLowerCase() === b.raw.toLowerCase() || (b.name_ar && activeBrand.toLowerCase() === b.name_ar.toLowerCase()) ? 'active' : '';
-        const logoHtml = b.logo_url ? `<img src="${escapeHtml(b.logo_url)}" class="chip-brand-logo" alt="">` : '';
+        const safeChipLogo = safeMediaUrl(b.logo_url, '');
+        const logoHtml = safeChipLogo ? `<img src="${escapeHtml(safeChipLogo)}" class="chip-brand-logo" alt="">` : '';
         chipsHtml += `<button type="button" class="brand-chip ${isAct}" data-brand-chip="${escapeHtml(b.key)}">${logoHtml}<span>${escapeHtml(display)}</span></button>`;
       });
       brandChipsBar.innerHTML = chipsHtml;
@@ -3635,8 +3667,9 @@
           const bObj = findBrand(d.brand || product.brand);
           const prodBrandKey = bObj ? (bObj.name_en || bObj.name_ar) : (d.brand || 'رُوح');
           const prodBrandDisplay = bObj ? (currentLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en)) : prodBrandKey;
-          const brandLogoBadge = bObj && bObj.logo_url
-            ? `<img src="${escapeHtml(bObj.logo_url)}" class="brand-badge-logo" alt="">`
+          const safeBadgeLogo = safeMediaUrl(bObj && bObj.logo_url, '');
+          const brandLogoBadge = safeBadgeLogo
+            ? `<img src="${escapeHtml(safeBadgeLogo)}" class="brand-badge-logo" alt="">`
             : '';
 
           const isOutOfStock = product.in_stock === false || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
@@ -3656,7 +3689,7 @@
 
           const quickAddBtnHtml = isOutOfStock
             ? `<button class="quick-add disabled" type="button" disabled style="opacity: 0.65; cursor: not-allowed; background: rgba(0,0,0,0.6);">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'} <span>✕</span></button>`
-            : `<button class="quick-add" data-add="${product.id}" type="button">${t.quick_add} <span>＋</span></button>`;
+            : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>＋</span></button>`;
 
           // Mood match indicator
           const moodScore = activeMood ? getProductMoodScore(product, activeMood) : 0;
@@ -3665,10 +3698,14 @@
             ? `<div class="card-mood-match-pill"><span class="cmm-icon">${moodProfile.icon}</span> ${currentLang === 'ar' ? moodProfile.badgeAr : moodProfile.badgeEn}</div>`
             : '';
 
-          return `<article class="product-card" data-product-id="${product.id}" style="--card-accent: ${getAccordDotColor(d.main_accord || d.accords || 'default')}">
+          const safeCardId = escapeHtml(product.id);
+          const encodedCardId = encodeURIComponent(product.id);
+          const safeCardImg = safeMediaUrl(product.image_url, '');
+          const safeCardAccent = escapeHtml(getAccordDotColor(d.main_accord || d.accords || 'default'));
+          return `<article class="product-card" data-product-id="${safeCardId}" style="--card-accent: ${safeCardAccent}">
             <div class="product-image">
-              <a href="product.html?id=${product.id}" class="product-thumb-link" aria-label="${escapeHtml(prodName)}">
-                ${product.image_url ? `<img src="${product.image_url}" alt="${escapeHtml(prodName)}" loading="lazy" decoding="async">` : ''}
+              <a href="product.html?id=${encodedCardId}" class="product-thumb-link" aria-label="${escapeHtml(prodName)}">
+                ${safeCardImg ? `<img src="${escapeHtml(safeCardImg)}" alt="${escapeHtml(prodName)}" loading="lazy" decoding="async">` : ''}
               </a>
               ${tagHtml}
               ${quickAddBtnHtml}
@@ -3676,14 +3713,14 @@
             <div class="product-info">
               <span class="card-brand-badge" data-brand-filter="${escapeHtml(prodBrandKey)}">${brandLogoBadge}<span>${escapeHtml(prodBrandDisplay)}</span></span>
               <div class="product-meta">
-                <h3><a href="product.html?id=${product.id}" class="prod-title-link">${escapeHtml(prodName)}</a> ${prodSub ? `<small style="font-size:12.5px;opacity:.7;display:block;">${escapeHtml(prodSub)}</small>` : ''}</h3>
+                <h3><a href="product.html?id=${encodedCardId}" class="prod-title-link">${escapeHtml(prodName)}</a> ${prodSub ? `<small style="font-size:12.5px;opacity:.7;display:block;">${escapeHtml(prodSub)}</small>` : ''}</h3>
                 ${priceHtml}
               </div>
               ${d.inspired_by ? `<div class="card-inspired-tag"><span class="ci-label">${currentLang === 'ar' ? 'مستوحى من' : 'Inspired by'}</span> <strong>${escapeHtml(d.inspired_by)}</strong></div>` : ''}
               ${moodMatchPillHtml}
               <div class="card-action-links">
-                <a href="product.html?id=${product.id}" class="btn-explore-notes">${currentLang === 'ar' ? 'تفاصيل وتحليل العطر' : 'Fragrance Profile & Notes'}</a>
-                <button type="button" class="btn-card-quickview" data-quickview="${product.id}" title="${currentLang === 'ar' ? 'نظرة سريعة على النوتات' : 'Quick View'}">
+                <a href="product.html?id=${encodedCardId}" class="btn-explore-notes">${currentLang === 'ar' ? 'تفاصيل وتحليل العطر' : 'Fragrance Profile & Notes'}</a>
+                <button type="button" class="btn-card-quickview" data-quickview="${safeCardId}" title="${currentLang === 'ar' ? 'نظرة سريعة على النوتات' : 'Quick View'}">
                   <span>👁️</span>
                 </button>
               </div>
@@ -3750,7 +3787,7 @@
     detailBody.innerHTML = `
       <div class="detail-header-section">
         <div class="detail-media">
-          ${product.image_url ? `<img id="detailHeroImg" src="${product.image_url}" alt="${escapeHtml(prodName)}">` : '<span class="detail-placeholder">🧴</span>'}
+          ${safeMediaUrl(product.image_url, '') ? `<img id="detailHeroImg" src="${escapeHtml(safeMediaUrl(product.image_url, ''))}" alt="${escapeHtml(prodName)}">` : '<span class="detail-placeholder">🧴</span>'}
           ${(() => {
             let metaImgs = [];
             if (product.notes && typeof product.notes === 'string' && (product.notes.trim().startsWith('{') || product.notes.trim().startsWith('['))) {
@@ -3760,16 +3797,12 @@
               ? product.images
               : (Array.isArray(metaImgs) && metaImgs.length ? metaImgs : (product.image_url ? [product.image_url] : []));
             if (allImgs.length <= 1) return '';
+            const safeGalleryImgs = allImgs.map(img => safeMediaUrl(img, '')).filter(Boolean);
             return `
               <div class="detail-gallery-thumbs">
-                ${allImgs.map((img, i) => `
-                  <button type="button" class="detail-thumb-btn ${i === 0 ? 'active' : ''}" onclick="
-                    const hero = document.getElementById('detailHeroImg');
-                    if (hero) hero.src = '${escapeHtml(img)}';
-                    this.parentElement.querySelectorAll('.detail-thumb-btn').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-                  ">
-                    <img src="${escapeHtml(img)}" alt="" loading="lazy">
+                ${safeGalleryImgs.map((safeThumbUrl, i) => `
+                  <button type="button" class="detail-thumb-btn ${i === 0 ? 'active' : ''}" data-detail-thumb="${escapeHtml(safeThumbUrl)}">
+                    <img src="${escapeHtml(safeThumbUrl)}" alt="" loading="lazy">
                   </button>
                 `).join('')}
               </div>
@@ -3782,7 +3815,7 @@
           ${prodSub ? `<p class="detail-sub">${escapeHtml(prodSub)}</p>` : ''}
           <div class="detail-price-row">
             <span class="detail-price">${money(product.price)}</span>
-            <button class="button button-primary detail-add-btn" data-add="${product.id}">${t.quick_add} <span>＋</span></button>
+            <button class="button button-primary detail-add-btn" data-add="${escapeHtml(product.id)}">${t.quick_add} <span>＋</span></button>
           </div>
         </div>
       </div>
@@ -3819,12 +3852,23 @@
     const addBtn = e.target.closest('[data-add]');
     if (addBtn) {
       addToCart(addBtn.dataset.add, addBtn);
+      return;
+    }
+    const thumbBtn = e.target.closest('.detail-thumb-btn[data-detail-thumb]');
+    if (thumbBtn) {
+      const nextSrc = safeMediaUrl(thumbBtn.getAttribute('data-detail-thumb'), '');
+      const hero = document.getElementById('detailHeroImg');
+      if (hero && nextSrc) hero.src = nextSrc;
+      thumbBtn.parentElement?.querySelectorAll('.detail-thumb-btn').forEach(b => b.classList.remove('active'));
+      thumbBtn.classList.add('active');
     }
   });
 
   window.roohStore = {
     setProducts(rows) {
-      products = Array.isArray(rows) ? rows.filter(p => !p.name.startsWith('__system_')) : [];
+      products = window.RoohPrivacy
+        ? window.RoohPrivacy.sanitizePublicCatalog(rows)
+        : (Array.isArray(rows) ? rows.filter(p => !String(p?.name || '').startsWith('__system_')) : []);
       try { localStorage.setItem('rooh-cached-products', JSON.stringify(products)); } catch (_) {}
       renderProducts();
       renderHeroProduct();
@@ -3840,9 +3884,12 @@
     renderStorySpotlight();
   }
 
-  // ── Load products from Supabase (Once on load + Realtime) ───────────────────
+  // ── Load sanitized public catalog via server RPC ───────────────────────────
   function loadProductsFromSupa() {
-    supaFetch('products', { filters: '&in_stock=eq.true&order=sort_order.asc,created_at.desc' })
+    const req = window.RoohPrivacy
+      ? window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: true })
+      : Promise.resolve([]);
+    req
       .then(rows => {
         if (Array.isArray(rows)) {
           window.roohStore.setProducts(rows);
@@ -3853,38 +3900,15 @@
 
   loadProductsFromSupa();
 
-  // Non-blocking Realtime subscription
-  function initStoreRealtime() {
-    if (!window.supabase) return;
-    try {
-      const storeRealtime = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
-      storeRealtime.channel('store-products-feed')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-          console.log('ROOH: Realtime product change');
-          loadProductsFromSupa();
-          loadAnnouncements();
-        })
-        .subscribe();
-    } catch (e) {
-      console.warn('Store realtime error:', e);
+  // Refresh public catalog cleanly when tab returns to foreground (replaces raw public table WebSocket)
+  let lastCatalogSyncMs = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastCatalogSyncMs > 30000) {
+      lastCatalogSyncMs = Date.now();
+      loadProductsFromSupa();
+      loadAnnouncements();
     }
-  }
-
-  if (window.supabase) {
-    initStoreRealtime();
-  } else {
-    window.addEventListener('load', () => {
-      let tries = 0;
-      const t = setInterval(() => {
-        if (window.supabase) {
-          clearInterval(t);
-          initStoreRealtime();
-        } else if (++tries > 12) {
-          clearInterval(t);
-        }
-      }, 500);
-    });
-  }
+  });
 
   function showToast(message) {
     const toast = $('#toast');
@@ -3924,8 +3948,53 @@
     }, 650);
   }
 
+  function resolveCartItemPricing(row) {
+    if (!row) return { price: 0, originalPrice: 0, hasDiscount: false };
+    if (row.is_custom_box) {
+      const tierId = window.RoohOrderSecurity?.resolveGiftTierId(row, GIFT_TIERS) || Number(row.tier_id) || 2;
+      const tier = GIFT_TIERS[tierId] || GIFT_TIERS[2];
+      return { price: Number(tier.price || 0), originalPrice: Number(tier.price || 0), hasDiscount: false };
+    }
+    const product = products.find(item => String(item.id) === String(row.id));
+    if (!product) return { price: 0, originalPrice: 0, hasDiscount: false };
+
+    const d = unpackProduct(product);
+    let sizeIndex = null;
+    if (Array.isArray(d.sizes) && d.sizes.length > 0) {
+      if (row.selectedSize) {
+        const foundIdx = d.sizes.findIndex(s => String(s.size || '').trim().toLowerCase() === String(row.selectedSize).trim().toLowerCase());
+        sizeIndex = foundIdx !== -1 ? foundIdx : 0;
+      } else {
+        sizeIndex = 0;
+      }
+    }
+
+    const pricing = computeProductPrice(product, currentAnnouncements, sizeIndex);
+    let activePrice = pricing.price;
+    let hasDiscount = pricing.hasDiscount;
+    const originalPrice = pricing.originalPrice || product.price;
+
+    if (currentAnnouncements && currentAnnouncements.spotlight_active !== false && currentSpotlightPerfume && String(currentSpotlightPerfume.id) === String(product.id)) {
+      const spotPrice = Number(currentAnnouncements.spotlight_price);
+      const isDefaultSize = sizeIndex === null || sizeIndex === 0;
+      if (spotPrice > 0 && spotPrice < originalPrice && isDefaultSize) {
+        activePrice = spotPrice;
+        hasDiscount = true;
+      }
+    }
+
+    return { price: activePrice, originalPrice, hasDiscount };
+  }
+
   function updateCart() {
-    cart = cart.filter(row => row.qty > 0 && (row.is_custom_box || products.some(product => product.id === row.id)));
+    if (window.RoohOrderSecurity) {
+      cart = window.RoohOrderSecurity.sanitizeCartArray(cart);
+    }
+    cart = cart.filter(row => {
+      const qty = Number(row.qty);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) return false;
+      return row.is_custom_box || products.some(product => String(product.id) === String(row.id));
+    });
     const count = cart.reduce((sum, row) => sum + row.qty, 0);
     $('#cartCount').textContent = formatDigits(count);
     $('#drawerCount').textContent = `(${formatDigits(count)})`;
@@ -3937,32 +4006,34 @@
         const prodName = row.name || (currentLang === 'ar' ? 'بوكس هدايا رُوح الملكي 🎁' : 'Rou7 Royal Gift Box 🎁');
         const boxItemsDesc = Array.isArray(row.box_items) ? row.box_items.join(' + ') : (row.box_items || '');
         const cardMsgDesc = row.card_message ? (currentLang === 'ar' ? `كارت إهداء: "${row.card_message}"` : `Card: "${row.card_message}"`) : '';
+        const boxPricing = resolveCartItemPricing(row);
         return `<div class="cart-row cart-custom-box-card">
           <div class="cart-thumb"><span style="font-size:24px;">🎁</span></div>
           <div>
             <h3>${escapeHtml(prodName)}</h3>
-            <p>${money(row.customPrice || row.price || 0)}</p>
+            <p>${money(boxPricing.price)}</p>
             ${boxItemsDesc ? `<div class="cart-custom-box-notes"><strong>${currentLang === 'ar' ? 'العطور:' : 'Perfumes:'}</strong> ${escapeHtml(boxItemsDesc)}</div>` : ''}
             ${cardMsgDesc ? `<div class="cart-custom-box-card"><strong>💌</strong> ${escapeHtml(cardMsgDesc)}</div>` : ''}
             <div class="qty">
-              <button data-cart-idx="${idx}" data-qty="${row.id}" data-step="-1" aria-label="تقليل">−</button>
+              <button data-cart-idx="${idx}" data-qty="${escapeHtml(row.id)}" data-step="-1" aria-label="تقليل">−</button>
               <span>${formatDigits(row.qty)}</span>
-              <button data-cart-idx="${idx}" data-qty="${row.id}" data-step="1" aria-label="زيادة">＋</button>
+              <button data-cart-idx="${idx}" data-qty="${escapeHtml(row.id)}" data-step="1" aria-label="زيادة">＋</button>
             </div>
           </div>
-          <button class="remove-item" data-cart-rm="${idx}" data-remove="${row.id}" aria-label="حذف">×</button>
+          <button class="remove-item" data-cart-rm="${idx}" data-remove="${escapeHtml(row.id)}" aria-label="حذف">×</button>
         </div>`;
       }
 
-      const product = products.find(item => item.id === row.id);
+      const product = products.find(item => String(item.id) === String(row.id));
       if (!product) return '';
       const prodName = currentLang === 'en' ? (product.latin || product.name) : product.name;
-      const unitPrice = row.customPrice || product.price;
-      const priceDisplay = row.customPrice && row.customPrice < product.price
-        ? `<span>${money(unitPrice)}</span> <del style="font-size:11px; opacity:0.6; margin-inline-start:4px;">${money(product.price)}</del>`
+      const itemPricing = resolveCartItemPricing(row);
+      const unitPrice = itemPricing.price;
+      const priceDisplay = itemPricing.hasDiscount && unitPrice < itemPricing.originalPrice
+        ? `<span>${money(unitPrice)}</span> <del style="font-size:11px; opacity:0.6; margin-inline-start:4px;">${money(itemPricing.originalPrice)}</del>`
         : money(unitPrice);
       return `<div class="cart-row">
-        <div class="cart-thumb">${product.image_url ? `<img src="${product.image_url}" alt="" loading="lazy">` : ''}</div>
+        <div class="cart-thumb">${safeMediaUrl(product.image_url, '') ? `<img src="${escapeHtml(safeMediaUrl(product.image_url, ''))}" alt="" loading="lazy">` : ''}</div>
         <div>
           <h3>${escapeHtml(prodName)}</h3>
           ${row.selectedSize ? `<div style="margin:2px 0;"><span style="display:inline-block; font-size:11px; background:rgba(140, 115, 85, 0.12); color:#8c7355; border:1px solid rgba(140, 115, 85, 0.25); padding:1px 8px; border-radius:12px; font-weight:600;">🧴 ${escapeHtml(localizeSizeLabel(row.selectedSize, currentLang))}</span></div>` : ''}
@@ -3977,7 +4048,7 @@
       </div>`;
     }).join('');
 
-    const total = cart.reduce((sum, row) => sum + (row.customPrice || (products.find(p => p.id === row.id)?.price || 0)) * row.qty, 0);
+    const total = cart.reduce((sum, row) => sum + resolveCartItemPricing(row).price * row.qty, 0);
     $('#cartTotal').textContent = money(total);
     $('#checkoutTotal').textContent = money(total);
 
@@ -4035,19 +4106,19 @@
         return;
       }
     }
-
-    const pricing = computeProductPrice(product);
-    const finalPrice = customPrice !== null ? customPrice : (pricing && pricing.hasDiscount ? pricing.price : null);
+    const maxPerItem = window.RoohOrderSecurity?.MAX_ITEM_QTY || 50;
+    if ((row ? row.qty : 0) + 1 > maxPerItem) {
+      showToast(I18N[currentLang].checkout_invalid_qty);
+      return;
+    }
 
     if (row) {
       row.qty++;
-      if (finalPrice !== null && finalPrice !== undefined) row.customPrice = finalPrice;
       if (selectedSize) row.selectedSize = selectedSize;
     } else {
       cart.push({
         id: String(id),
         qty: 1,
-        ...(finalPrice !== null && finalPrice !== undefined ? { customPrice: finalPrice } : {}),
         ...(selectedSize ? { selectedSize } : {})
       });
     }
@@ -4155,10 +4226,11 @@
           const isSel = giftSelectedPerfumeIds.includes(String(p.id));
           const pName = isAr ? p.name : (p.latin || p.name);
           const pBrand = p.brand || 'رُوح';
+          const safeGbImg = safeMediaUrl(p.image_url, '');
           return `
-            <div class="gb-perfume-chip ${isSel ? 'selected' : ''}" data-perfume-id="${p.id}" role="button" tabindex="0">
+            <div class="gb-perfume-chip ${isSel ? 'selected' : ''}" data-perfume-id="${escapeHtml(p.id)}" role="button" tabindex="0">
               <span class="gb-chip-check">${isSel ? '✓' : '＋'}</span>
-              ${p.image_url ? `<img src="${p.image_url}" class="gb-chip-thumb" alt="${escapeHtml(pName)}" loading="lazy">` : '<span style="font-size:24px;">🧴</span>'}
+              ${safeGbImg ? `<img src="${escapeHtml(safeGbImg)}" class="gb-chip-thumb" alt="${escapeHtml(pName)}" loading="lazy">` : '<span style="font-size:24px;">🧴</span>'}
               <span class="gb-chip-name">${escapeHtml(pName)}</span>
               <small class="gb-chip-brand">${escapeHtml(pBrand)}</small>
             </div>
@@ -4241,12 +4313,12 @@
 
       const customBoxRow = {
         id: `custom_box_${Date.now()}`,
+        tier_id: currentTier.id,
         name: isAr ? currentTier.title_ar : currentTier.title_en,
         latin: currentTier.title_en,
         is_custom_box: true,
-        price: currentTier.price,
-        customPrice: currentTier.price,
         qty: 1,
+        perfume_ids: [...giftSelectedPerfumeIds],
         box_items: selectedNames,
         card_message: giftCardMessage.trim()
       };
@@ -4625,7 +4697,7 @@
               <span class="quiz-match-num">${matchPct}%</span>
             </div>
             <div class="quiz-result-body">
-              ${p.image_url ? `<a href="product.html?id=${encodeURIComponent(p.id)}" class="quiz-result-img-wrap"><img src="${p.image_url}" alt="${escapeHtml(prodName)}" class="quiz-result-bottle"></a>` : ''}
+              ${safeMediaUrl(p.image_url, '') ? `<a href="product.html?id=${encodeURIComponent(p.id)}" class="quiz-result-img-wrap"><img src="${escapeHtml(safeMediaUrl(p.image_url, ''))}" alt="${escapeHtml(prodName)}" class="quiz-result-bottle"></a>` : ''}
               <h4 class="quiz-result-name"><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(prodName)}</a></h4>
               ${d.inspired_by ? `<span class="quiz-result-inspired">${isAr ? 'مستوحى من' : 'Inspired by'}: ${escapeHtml(d.inspired_by)}</span>` : ''}
               ${reasons.length ? `<div class="quiz-result-reasons">${reasons.slice(0, 3).map(r => `<span class="quiz-reason-chip">${escapeHtml(r)}</span>`).join('')}</div>` : ''}
@@ -4636,7 +4708,7 @@
             </div>
             <div class="quiz-result-cta">
               <a href="product.html?id=${encodeURIComponent(p.id)}" class="btn-quiz-explore">${isAr ? 'استكشف العطر' : 'Explore'}</a>
-              <button type="button" class="btn-quiz-add" data-add="${p.id}">＋ ${isAr ? 'أضف للسلة' : 'Add to Bag'}</button>
+              <button type="button" class="btn-quiz-add" data-add="${escapeHtml(p.id)}">＋ ${isAr ? 'أضف للسلة' : 'Add to Bag'}</button>
             </div>
           </div>
         `;
@@ -4691,6 +4763,27 @@
   $('#openQuizBtn')?.addEventListener('click', openScentQuiz);
   $('#quizModalClose')?.addEventListener('click', closeScentQuiz);
 
+  function canIncrementCartQty(row, step) {
+    if (!row || step <= 0) return true;
+    const maxPerItem = window.RoohOrderSecurity?.MAX_ITEM_QTY || 50;
+    if (Number(row.qty) + step > maxPerItem) {
+      showToast(I18N[currentLang].checkout_invalid_qty);
+      return false;
+    }
+    const prod = products.find(p => String(p.id) === String(row.id));
+    if (prod) {
+      const d = unpackProduct(prod);
+      if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
+        const maxStock = parseInt(d.stock_quantity) || 0;
+        if (row.qty + step > maxStock) {
+          showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${formatDigits(maxStock)} قطعة` : `Sorry, only ${maxStock} items available in stock`);
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   $('#cartItems')?.addEventListener('click', event => {
     const idxBtn = event.target.closest('[data-cart-idx]');
     const rmIdxBtn = event.target.closest('[data-cart-rm]');
@@ -4701,20 +4794,7 @@
       const idx = parseInt(idxBtn.dataset.cartIdx);
       const step = Number(idxBtn.dataset.step);
       const row = cart[idx];
-      if (!row) return;
-      if (step > 0) {
-        const prod = products.find(p => String(p.id) === String(row.id));
-        if (prod) {
-          const d = unpackProduct(prod);
-          if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
-            const maxStock = parseInt(d.stock_quantity) || 0;
-            if (row.qty + step > maxStock) {
-              showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${formatDigits(maxStock)} قطعة` : `Sorry, only ${maxStock} items available in stock`);
-              return;
-            }
-          }
-        }
-      }
+      if (!row || !canIncrementCartQty(row, step)) return;
       row.qty += step;
       if (row.qty <= 0) cart.splice(idx, 1);
       updateCart();
@@ -4734,19 +4814,7 @@
       const row = cart.find(item => item.id === qty.dataset.qty);
       if (!row) return;
       const step = Number(qty.dataset.step);
-      if (step > 0) {
-        const prod = products.find(p => String(p.id) === String(row.id));
-        if (prod) {
-          const d = unpackProduct(prod);
-          if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
-            const maxStock = parseInt(d.stock_quantity) || 0;
-            if (row.qty + step > maxStock) {
-              showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${formatDigits(maxStock)} قطعة` : `Sorry, only ${maxStock} items available in stock`);
-              return;
-            }
-          }
-        }
-      }
+      if (!canIncrementCartQty(row, step)) return;
       row.qty += step;
       if (row.qty <= 0) cart = cart.filter(item => item !== row);
       updateCart();
@@ -4914,7 +4982,7 @@
 
     // Track checkout visit
     if (window.RoohAnalytics) {
-      const cartValue = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const cartValue = cart.reduce((sum, item) => sum + resolveCartItemPricing(item).price * item.qty, 0);
       window.RoohAnalytics.trackCheckoutVisit(cartValue, cart.length);
     }
   });
@@ -4927,109 +4995,82 @@
   $('#checkoutForm')?.addEventListener('submit', async event => {
     event.preventDefault();
 
-    let waWindow = null;
-    try { waWindow = window.open('about:blank', '_blank'); } catch (_) {}
-
     const form    = event.currentTarget;
     const name    = form.name.value.trim();
     const phone   = form.phone.value.trim();
     const address = form.address.value.trim();
-    const items   = cart.map(row => {
-      if (row.is_custom_box) {
-        return {
-          id: row.id,
-          name: row.name,
-          latin: row.latin,
-          price: row.customPrice || row.price || 0,
-          qty: row.qty,
-          is_custom_box: true,
-          box_items: row.box_items || [],
-          card_message: row.card_message || ''
-        };
-      }
-      const product = products.find(p => p.id === row.id);
-      const unitPrice = row.customPrice || product?.price || 0;
-      return {
-        id: row.id,
-        name: product?.name || row.name,
-        latin: product?.latin || row.latin,
-        price: unitPrice,
-        qty: row.qty,
-        selectedSize: row.selectedSize || null
-      };
-    });
-    const total   = cart.reduce((sum, row) => sum + (row.customPrice || products.find(p => p.id === row.id)?.price || row.price || 0) * row.qty, 0);
+
+    let validated;
+    try {
+      validated = window.RoohOrderSecurity
+        ? window.RoohOrderSecurity.validateCheckoutInput({ name, phone, address, cart, giftTiers: GIFT_TIERS })
+        : null;
+      if (!validated) throw new Error('Order security module missing');
+    } catch (valErr) {
+      showToast(valErr?.code === 'INVALID_QUANTITY' ? I18N[currentLang].checkout_invalid_qty : I18N[currentLang].checkout_rpc_error);
+      return;
+    }
+
+    let waWindow = null;
+    try { waWindow = window.open('about:blank', '_blank'); } catch (_) {}
 
     const submitBtn = form.querySelector('[type=submit]');
     submitBtn.disabled = true;
     submitBtn.textContent = I18N[currentLang].checkout_submitting;
 
     let orderNumber;
+    let items;
+    let total;
 
     if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
       try {
-        const fallbackNumber = 'RO-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-        orderNumber = fallbackNumber;
-        const rows = await supaFetch('orders', {
-          method: 'POST',
-          body: {
-            order_number:  fallbackNumber,
-            customer_name: name,
-            phone,
-            address,
-            items,
-            total,
-          },
-        });
-        orderNumber = rows?.[0]?.order_number ?? fallbackNumber;
+        const serverOrder = await window.RoohOrderSecurity.callSupaRpc(
+          SUPABASE_URL,
+          SUPABASE_ANON,
+          'create_public_order',
+          {
+            p_customer_name: validated.customer_name,
+            p_phone: validated.phone,
+            p_address: validated.address,
+            p_items: validated.items,
+          }
+        );
+        if (!serverOrder || !serverOrder.order_number) {
+          throw new Error('Missing server order confirmation');
+        }
+        orderNumber = serverOrder.order_number;
+        items = Array.isArray(serverOrder.items) ? serverOrder.items : [];
+        total = Number(serverOrder.total || 0);
       } catch (err) {
-        console.error('ROOH: خطأ في تسجيل الطلب:', err);
-        orderNumber = 'RO-' + Date.now().toString().slice(-6);
+        console.error('ROOH: تعذر تسجيل الطلب عبر الخادم:', err);
+        try { waWindow?.close(); } catch (_) {}
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `${I18N[currentLang].checkout_submit} <span class="arrow-icon">←</span>`;
+        if (err?.code === 'INSUFFICIENT_STOCK') {
+          showToast(I18N[currentLang].checkout_stock_error);
+        } else if (err?.code === 'INVALID_QUANTITY') {
+          showToast(I18N[currentLang].checkout_invalid_qty);
+        } else {
+          showToast(I18N[currentLang].checkout_rpc_error);
+        }
+        return;
       }
     } else {
-      orderNumber = `RO-${Date.now().toString().slice(-6)}`;
+      orderNumber = window.RoohOrderSecurity.generateStrongOrderCode();
+      items = cart.map(row => {
+        const pricing = resolveCartItemPricing(row);
+        const product = products.find(p => String(p.id) === String(row.id));
+        return row.is_custom_box
+          ? { id: row.id, name: row.name, latin: row.latin, price: pricing.price, qty: row.qty, is_custom_box: true, box_items: row.box_items || [], card_message: row.card_message || '' }
+          : { id: row.id, name: product?.name || row.name, latin: product?.latin || row.latin, price: pricing.price, qty: row.qty, selectedSize: row.selectedSize || null };
+      });
+      total = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 1), 0);
     }
 
-    // Deduct stock for ordered items and mark as out-of-stock if depleted
-    for (const item of items) {
-      const prod = products.find(p => String(p.id) === String(item.id));
-      if (!prod) continue;
-      const d = unpackProduct(prod);
-      if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
-        const currentStock = parseInt(d.stock_quantity) || 0;
-        const newStock = Math.max(0, currentStock - (parseInt(item.qty) || 1));
-        const newInStock = newStock > 0;
+    // Refresh product catalog & stock from server (stock decrement happened atomically inside create_public_order)
+    loadProductsFromSupa();
 
-        prod.in_stock = newInStock;
-        if (prod.stock_quantity !== undefined) prod.stock_quantity = newStock;
-
-        let meta = {};
-        if (prod.notes && typeof prod.notes === 'string' && (prod.notes.trim().startsWith('{') || prod.notes.trim().startsWith('['))) {
-          try { meta = JSON.parse(prod.notes); } catch (_) {}
-        }
-        meta.stock_quantity = newStock;
-        prod.notes = JSON.stringify(meta);
-
-        if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
-          try {
-            await supaFetch('products', {
-              method: 'PATCH',
-              filters: `&id=eq.${encodeURIComponent(prod.id)}`,
-              body: {
-                in_stock: newInStock,
-                notes: prod.notes
-              }
-            });
-          } catch (stkErr) {
-            console.warn('Stock deduction error in Supabase:', stkErr);
-          }
-        }
-      }
-    }
-    try { localStorage.setItem('rooh-cached-products', JSON.stringify(products)); } catch (_) {}
-    renderProducts();
-
-    try { localStorage.setItem('rooh-last-order', JSON.stringify({ id: orderNumber, createdAt: new Date().toISOString(), items, total })); } catch (_) {}
+    try { localStorage.setItem('rooh-last-order', JSON.stringify({ id: orderNumber, phoneLast4: validated.phone.replace(/[^0-9]/g, '').slice(-4), createdAt: new Date().toISOString(), items, total })); } catch (_) {}
 
     // Track order placed
     if (window.RoohAnalytics) {
@@ -5130,17 +5171,36 @@ ${itemsTextAr}
 
   $('#trackingForm')?.addEventListener('submit', async event => {
     event.preventDefault();
-    const input   = $('#trackingInput').value.trim().toUpperCase();
+    const rawOrder = $('#trackingInput')?.value || '';
+    const rawLast4 = $('#trackingPhoneLast4')?.value || '';
     const result  = $('#trackingResult');
+
+    let parsed;
+    try {
+      parsed = window.RoohOrderSecurity
+        ? window.RoohOrderSecurity.validateTrackingInput({ orderNumber: rawOrder, phoneLast4: rawLast4 })
+        : { orderNumber: rawOrder.trim().replace(/^#+/, '').toUpperCase(), phoneLast4: rawLast4.replace(/[^0-9]/g, '') };
+    } catch (valErr) {
+      result.textContent = valErr?.code === 'INVALID_PHONE_LAST4'
+        ? I18N[currentLang].track_invalid_phone
+        : I18N[currentLang].track_not_found;
+      return;
+    }
+
     result.textContent = I18N[currentLang].track_searching;
 
-    if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
+    if (!SUPABASE_URL.includes('YOUR_PROJECT_ID') && window.RoohOrderSecurity) {
       try {
-        const rows = await supaFetch('orders', {
-          filters: `&order_number=eq.${encodeURIComponent(input)}&limit=1`,
-        });
-        const order = rows?.[0];
-        if (order) {
+        const order = await window.RoohOrderSecurity.callSupaRpc(
+          SUPABASE_URL,
+          SUPABASE_ANON,
+          'track_public_order',
+          {
+            p_order_number: parsed.orderNumber,
+            p_phone_last4: parsed.phoneLast4,
+          }
+        );
+        if (order && order.found) {
           const statusMap = {
             pending:   currentLang === 'ar' ? 'قيد المراجعة — فريق رُوح هيتواصل معاك قريباً' : 'Under Review — Rou7 team will contact you shortly',
             confirmed: currentLang === 'ar' ? 'تم تأكيد الطلب ✓' : 'Order Confirmed ✓',
@@ -5158,7 +5218,7 @@ ${itemsTextAr}
 
     let lastOrder = null;
     try { lastOrder = JSON.parse(localStorage.getItem('rooh-last-order') || 'null'); } catch (_) {}
-    if (lastOrder?.id === input) {
+    if (lastOrder?.id === parsed.orderNumber && (!lastOrder.phoneLast4 || lastOrder.phoneLast4 === parsed.phoneLast4)) {
       result.textContent = currentLang === 'ar'
         ? `طلبك ${lastOrder.id} وصلنا، وفريق رُوح هيتواصل معاك لتأكيد التوصيل.`
         : `Your order ${lastOrder.id} is received, and the Rou7 team will reach out soon.`;
