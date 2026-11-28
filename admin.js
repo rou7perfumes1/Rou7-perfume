@@ -421,6 +421,50 @@
     const dateLabel = $('#adminDateLabel');
     if (dateLabel) dateLabel.textContent = adminLang === 'ar' ? 'اليوم' : 'Today';
 
+    const sideLabel = document.querySelector('.admin-sidebar .side-label');
+    if (sideLabel) sideLabel.textContent = adminLang === 'ar' ? 'القائمة الرئيسية' : 'Main Menu';
+
+    const SIDE_LINK_TEXTS = {
+      '#overview':        ['نظرة عامة', 'Overview'],
+      '#products-panel':  ['إدارة العطور', 'Fragrances'],
+      '#brands-panel':    ['إدارة البراندات', 'Brands'],
+      '#orders':          ['الطلبات', 'Orders'],
+      '#inventory-panel': ['إدارة المخزون', 'Inventory'],
+      '#campaign':        ['عطر اليوم والخصومات', 'Spotlight & Offers'],
+      '#homepage-panel':  ['تنسيق الصفحة الرئيسية', 'Homepage Layout'],
+      '#sales-panel':     ['تقارير المبيعات والأرباح', 'Sales & Profit'],
+      '#traffic-panel':   ['تحليلات الزيارات', 'Visitor Analytics'],
+      'index.html#collection': ['متجر رُوح', 'Rou7 Store'],
+    };
+    document.querySelectorAll('.admin-sidebar .side-link').forEach(link => {
+      const href = link.getAttribute('href') || '';
+      const entry = SIDE_LINK_TEXTS[href];
+      if (!entry) return;
+      const targetText = adminLang === 'ar' ? entry[0] : entry[1];
+      let updated = false;
+      for (const node of Array.from(link.childNodes)) {
+        if (node.nodeType === 3 && node.textContent.trim()) {
+          node.textContent = ` ${targetText} `;
+          updated = true;
+          break;
+        }
+      }
+      if (!updated) {
+        const iconEl = link.querySelector('span');
+        if (iconEl) iconEl.insertAdjacentText('afterend', ` ${targetText} `);
+      }
+    });
+
+    const teamTitleEl = document.querySelector('.sidebar-user-meta strong');
+    if (teamTitleEl) teamTitleEl.textContent = adminLang === 'ar' ? 'فريق رُوح' : 'Rou7 Team';
+
+    const welcomeKicker = document.querySelector('.welcome .admin-kicker');
+    if (welcomeKicker) welcomeKicker.textContent = adminLang === 'ar' ? 'مساحة رُوح' : 'ROU7 WORKSPACE';
+    const welcomeH1 = document.querySelector('.welcome h1');
+    if (welcomeH1) welcomeH1.innerHTML = adminLang === 'ar' ? 'أهلاً بفريق <em>رُوح</em>' : 'Welcome, <em>Rou7 Team</em>';
+    const welcomeSub = document.querySelector('.welcome > div > p:last-child');
+    if (welcomeSub) welcomeSub.textContent = adminLang === 'ar' ? 'نظرة هادئة على حركة متجرك اليوم.' : 'A calm overview of your store performance today.';
+
     updateAdminDate();
 
     if (persist) {

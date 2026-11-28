@@ -68,22 +68,34 @@ body.light {
   text-rendering: optimizeLegibility;
 }
 
-html[lang="en"],
-html[dir="ltr"],
-html[dir="ltr"] body,
-html[dir="ltr"] body.light {
+html[lang="en"]:not(:has(.admin-main)) body,
+html[dir="ltr"]:not(:has(.admin-main)) body,
+html[dir="ltr"]:not(:has(.admin-main)) body.light {
   font-family: "BBH Bogle", "Lalezar", "Plus Jakarta Sans", sans-serif !important;
   font-weight: 400;
   letter-spacing: 0.02em;
 }
 
-html[lang="ar"],
-html[dir="rtl"],
-html[dir="rtl"] body,
-html[dir="rtl"] body.light {
+html[lang="ar"]:not(:has(.admin-main)) body,
+html[dir="rtl"]:not(:has(.admin-main)) body,
+html[dir="rtl"]:not(:has(.admin-main)) body.light {
   font-family: "BBH Bogle", "Lalezar", "IBM Plex Sans Arabic", sans-serif !important;
   font-weight: 400;
   letter-spacing: 0;
+}
+
+body:has(.admin-main),
+body:has(.admin-main) input,
+body:has(.admin-main) textarea,
+body:has(.admin-main) select,
+body:has(.admin-main) button,
+.admin-auth-gate input,
+.admin-auth-gate textarea,
+.admin-auth-gate button,
+.admin-sidebar,
+.admin-main {
+  font-family: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', 'Outfit', system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
 }
 
 .lalezar-regular {
@@ -235,14 +247,17 @@ html[dir="rtl"] .welcome h1 {
   100% { transform: translate3d(-32px, -28px, 0) scale(1.1); }
 }
 
-/* Keep main layers cleanly above the fixed ambient mesh */
+/* Keep main layers cleanly above the fixed ambient mesh (preserve fixed admin-sidebar) */
 .site-header,
 main,
 .site-footer,
-.admin-sidebar,
 .admin-main {
   position: relative;
   z-index: 1;
+}
+
+.admin-sidebar {
+  z-index: 30;
 }
 
 /* ── Three.js Real 3D WebGL Canvas inside Hero ───────────────────────────── */
@@ -780,10 +795,19 @@ body.light .prod-visual-stage {
   transform: translateX(-3px);
 }
 
+html[dir="ltr"] .admin-sidebar .side-link:hover {
+  transform: translateX(3px);
+}
+
 .admin-sidebar .side-link.selected {
   background: linear-gradient(135deg, rgba(75, 90, 60, 0.94), rgba(61, 74, 47, 0.96)) !important;
   color: #FFFBF5 !important;
   box-shadow: 0 10px 24px rgba(75, 90, 60, 0.22);
+}
+
+.admin-sidebar .side-link.selected b {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #FFFBF5 !important;
 }
 
 .admin-topbar {
@@ -906,7 +930,8 @@ html.rooh-motion-ready .rooh-reveal {
   will-change: opacity, transform;
 }
 
-html.rooh-motion-ready .rooh-reveal.is-visible {
+html.rooh-motion-ready .rooh-reveal.is-visible,
+html.rooh-motion-ready .admin-main .rooh-reveal {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
 }
