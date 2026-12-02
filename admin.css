@@ -161,7 +161,7 @@ body.light .sidebar-bottom small {
 }
 
 .side-link b {
-  font: 10px 'DM Sans',sans-serif;
+  font: 10px var(--font-english-prefix,) 'DM Sans',sans-serif;
   margin-inline-start: auto;
   background: var(--color-accent);
   color: var(--color-secondary);
@@ -316,7 +316,7 @@ body.light .sidebar-bottom small {
 .stat-card strong {
   display: block;
   margin-top: 11px;
-  font: 24px 'DM Sans','IBM Plex Sans Arabic',sans-serif;
+  font: 24px var(--font-locale-prefix,) 'DM Sans','IBM Plex Sans Arabic',sans-serif;
   color: var(--ink);
 }
 
@@ -389,20 +389,20 @@ th {
 }
 
 td {
-  font-family: 'DM Sans','IBM Plex Sans Arabic',sans-serif;
+  font-family: var(--font-locale-prefix,) 'DM Sans','IBM Plex Sans Arabic',sans-serif;
 }
 
 .status-pill {
   background: rgba(var(--color-accent-rgb), 0.18);
   color: var(--color-accent);
   padding: 5px 9px;
-  font: 9px 'IBM Plex Sans Arabic',sans-serif;
+  font: 9px var(--font-locale-prefix,) 'IBM Plex Sans Arabic',sans-serif;
 }
 
 .empty-table {
   text-align: center;
   color: var(--muted);
-  font: 10px 'IBM Plex Sans Arabic',sans-serif;
+  font: 10px var(--font-locale-prefix,) 'IBM Plex Sans Arabic',sans-serif;
   padding: 37px 10px;
 }
 
@@ -511,7 +511,7 @@ td {
   }
 }
 
-.campaign-panel{margin-top:24px;background:var(--card);border:1px solid var(--line)}.campaign-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(230px,.8fr);gap:28px;padding:22px}.campaign-body form label{display:block;font-size:10px;margin-bottom:13px;color:var(--ink)}.campaign-body form label>span{font-size:8px;color:var(--muted)}.campaign-body input:not([type=checkbox]),.campaign-body textarea{display:block;width:100%;margin-top:6px;padding:10px 11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:11px;outline-color:var(--color-accent)}.campaign-body textarea{resize:vertical;line-height:1.7}.campaign-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}.campaign-active{display:flex!important;align-items:center;gap:8px;color:var(--muted)!important}.campaign-active input{accent-color:var(--color-secondary)}.campaign-actions{display:flex;align-items:center;gap:12px}.campaign-actions .button{min-height:40px;font-size:10px}.campaign-actions p{font-size:9px;color:var(--color-accent);margin:0;line-height:1.6}.campaign-preview{display:flex;flex-direction:column;gap:10px}.campaign-preview>span{font-size:10px}.campaign-preview-card{min-height:130px;background:var(--color-accent);color:var(--color-secondary);padding:19px 16px;display:flex;flex-direction:column;justify-content:center;text-align:center}.campaign-preview-card small{font:8px 'DM Sans','IBM Plex Sans Arabic',sans-serif;letter-spacing:.12em;color:var(--color-secondary)}.campaign-preview-card strong{font-size:16px;font-weight:400;line-height:1.6;margin:5px 0}.campaign-preview-card p{font-size:9px;margin:0;opacity:.8}.preview-note{font-size:8px;color:var(--muted);line-height:1.7}.campaign-actions .saved{color:#99d6ae}.campaign-actions .error{color:#f6a5a5}
+.campaign-panel{margin-top:24px;background:var(--card);border:1px solid var(--line)}.campaign-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(230px,.8fr);gap:28px;padding:22px}.campaign-body form label{display:block;font-size:10px;margin-bottom:13px;color:var(--ink)}.campaign-body form label>span{font-size:8px;color:var(--muted)}.campaign-body input:not([type=checkbox]),.campaign-body textarea{display:block;width:100%;margin-top:6px;padding:10px 11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:11px;outline-color:var(--color-accent)}.campaign-body textarea{resize:vertical;line-height:1.7}.campaign-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}.campaign-active{display:flex!important;align-items:center;gap:8px;color:var(--muted)!important}.campaign-active input{accent-color:var(--color-secondary)}.campaign-actions{display:flex;align-items:center;gap:12px}.campaign-actions .button{min-height:40px;font-size:10px}.campaign-actions p{font-size:9px;color:var(--color-accent);margin:0;line-height:1.6}.campaign-preview{display:flex;flex-direction:column;gap:10px}.campaign-preview>span{font-size:10px}.campaign-preview-card{min-height:130px;background:var(--color-accent);color:var(--color-secondary);padding:19px 16px;display:flex;flex-direction:column;justify-content:center;text-align:center}.campaign-preview-card small{font:8px var(--font-locale-prefix,) 'DM Sans','IBM Plex Sans Arabic',sans-serif;letter-spacing:.12em;color:var(--color-secondary)}.campaign-preview-card strong{font-size:16px;font-weight:400;line-height:1.6;margin:5px 0}.campaign-preview-card p{font-size:9px;margin:0;opacity:.8}.preview-note{font-size:8px;color:var(--muted);line-height:1.7}.campaign-actions .saved{color:#99d6ae}.campaign-actions .error{color:#f6a5a5}
 @media(max-width:850px){.campaign-body{grid-template-columns:1fr}.campaign-preview{grid-row:1}.campaign-preview-card{min-height:105px}}
 @media(max-width:600px){.campaign-body{padding:16px;gap:16px}.campaign-dates{grid-template-columns:1fr}.campaign-actions{align-items:flex-start;flex-direction:column}.campaign-actions p{margin-bottom:4px}}
 
@@ -609,7 +609,7 @@ td {
   display: block;
   font-size: 9px;
   color: var(--muted);
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--font-english-prefix,) 'DM Sans', sans-serif;
   letter-spacing: .05em;
   margin-top: 2px;
 }
@@ -619,7 +619,7 @@ td {
   padding: 3px 8px;
   border-radius: 12px;
   font-size: 9px;
-  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-family: var(--font-locale-prefix,) 'IBM Plex Sans Arabic', sans-serif;
 }
 
 .cat-pill.women {
@@ -985,7 +985,7 @@ body.light .btn-solar-quickfilter:hover, body.light .btn-solar-quickfilter.activ
 }
 
 .product-form-view h2 em {
-  font-family: 'DM Sans', serif;
+  font-family: var(--font-locale-prefix,) 'DM Sans', serif;
   color: var(--color-accent);
 }
 
@@ -1595,7 +1595,7 @@ body.light .btn-set-cover {
   padding: 3px 8px;
   border-radius: 12px;
   font-size: 9px;
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--font-locale-prefix,) 'DM Sans', sans-serif;
   text-decoration: none;
   transition: .2s;
 }
@@ -1625,7 +1625,7 @@ body.light .btn-set-cover {
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--ink);
-  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-family: var(--font-locale-prefix,) 'IBM Plex Sans Arabic', sans-serif;
   font-size: 10px;
   cursor: pointer;
   outline: none;
@@ -1804,7 +1804,7 @@ body.light .btn-set-cover {
 .invoice-total-row strong {
   font-size: 18px;
   color: var(--color-accent);
-  font-family: 'DM Sans', sans-serif;
+  font-family: var(--font-locale-prefix,) 'DM Sans', sans-serif;
 }
 
 .invoice-actions {
@@ -1848,7 +1848,7 @@ body.light .btn-set-cover {
   height: 30px !important;
   padding: 0 10px !important;
   border-radius: 15px !important;
-  font-family: 'DM Sans', 'IBM Plex Sans Arabic', sans-serif;
+  font-family: var(--font-english-prefix,) 'DM Sans', 'IBM Plex Sans Arabic', sans-serif;
   font-size: 11px !important;
   font-weight: 600;
   display: inline-flex !important;
@@ -1869,7 +1869,7 @@ body.light .btn-set-cover {
 }
 
 html[dir="ltr"] body {
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-english-prefix,) 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 html[dir="ltr"] .side-link.selected {
@@ -2409,6 +2409,22 @@ body.light .financial-summary-card h4 {
   gap: 14px;
   flex-wrap: wrap;
   margin-bottom: 16px;
+}
+
+.admin-save-status {
+  margin: 0;
+}
+
+.admin-save-status:not(:empty) {
+  margin-block: .75rem;
+}
+
+.admin-save-status.error {
+  color: #9e3023;
+}
+
+.inventory-quantity-draft {
+  color: var(--muted);
 }
 
 .inv-search-wrap {
@@ -3392,7 +3408,7 @@ body.light {
 }
 
 .side-link b {
-  font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif;
+  font-family: var(--font-english-prefix,) 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', sans-serif;
   font-size: 11px;
   font-weight: 700;
   min-width: 24px;

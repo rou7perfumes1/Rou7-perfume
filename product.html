@@ -11,10 +11,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="product.css">
   <link rel="stylesheet" href="luxury-glass.css">
+  <link rel="stylesheet" href="store-pages.css">
+  <link rel="stylesheet" href="visual-editor.css">
 </head>
 <body class="light">
   <div class="loader" id="loader" aria-label="جاري التحميل">
@@ -37,8 +40,8 @@
       <div class="header-nav-actions-group">
         <nav class="desktop-nav" aria-label="التنقل الرئيسي">
           <a href="index.html" data-i18n="nav_home">الرئيسية</a>
-          <a href="index.html#collection" data-i18n="nav_collection">تسوق العطور</a>
-          <a href="index.html#story" data-i18n="nav_story">حكايتنا</a>
+          <a href="index.html?page=shop" data-i18n="nav_collection">تسوق العطور</a>
+          <a href="index.html?page=about" data-i18n="nav_story">حكايتنا</a>
           <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
         </nav>
         <div class="header-actions">
@@ -56,26 +59,37 @@
     </div>
     <div class="mobile-menu" id="mobileMenu">
       <a href="index.html" data-i18n="nav_home">الرئيسية</a>
-      <a href="index.html#collection" data-i18n="nav_collection">تسوق العطور</a>
-      <a href="index.html#story" data-i18n="nav_story">حكايتنا</a>
+      <a href="index.html?page=shop" data-i18n="nav_collection">تسوق العطور</a>
+      <a href="index.html?page=about" data-i18n="nav_story">حكايتنا</a>
       <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
       <button id="mobileLangToggle" class="mobile-lang-btn">🌐 <span id="mobileLangText">English</span></button>
     </div>
   </header>
 
+  <div class="store-preview-note" role="region" aria-label="Store preview">
+    <span class="store-preview-message" data-i18n="preview_notice">معاينة خاصة. التغييرات لسه ما اتنشرتش.</span>
+    <span class="store-preview-expired" data-i18n="preview_expired">المعاينة انتهت. افتح معاينة جديدة من المحرّر.</span>
+    <a class="store-preview-back" href="admin.html#homepage-panel" data-i18n="preview_back">الرجوع للمحرّر</a>
+  </div>
   <main class="product-page-main">
-    <div class="product-page-container">
+    <div class="product-page-container" data-store-main data-product-state="loading">
       <!-- Breadcrumb -->
       <nav class="product-breadcrumbs" aria-label="المسار">
         <a href="index.html" data-i18n="nav_home">الرئيسية</a>
         <span>/</span>
-        <a href="index.html#collection" data-i18n="nav_collection">العطور</a>
+        <a href="index.html?page=shop" data-i18n="nav_collection">العطور</a>
         <span>/</span>
         <span class="bc-current" id="bcProductName">...</span>
       </nav>
 
+      <section class="pdp-product-message" aria-live="polite">
+        <h1 id="pdpMessageTitle">جاري تحميل العطر…</h1>
+        <p id="pdpMessageDetail"></p>
+        <a class="button button-primary" href="index.html?page=shop" data-i18n="nav_collection">العطور</a>
+      </section>
+
       <!-- Main Product Hero Grid -->
-      <section class="prod-hero-grid">
+      <section class="prod-hero-grid" data-store-section="product-details">
         <!-- Visual Column with Floating Scent Notes -->
         <div class="prod-visual-stage">
           <div class="prod-stage-halo"></div>
@@ -122,7 +136,7 @@
         <!-- Info & Buy Column -->
         <div class="prod-info-col">
           <div class="prod-meta-strip">
-            <span class="prod-cat-pill" id="prodCategoryPill">عطر فاخر · للجميع</span>
+            <span class="prod-cat-pill" id="prodCategoryPill">عطر فاخر · للجنسين</span>
             <span class="prod-brand-pill" id="prodBrandPill" hidden></span>
           </div>
           <h1 class="prod-main-title" id="prodMainTitle">...</h1>
@@ -184,39 +198,14 @@
             </a>
           </div>
 
-          <!-- Trust Badges Strip -->
-          <div class="prod-trust-strip">
-            <div class="trust-item">
-              <span>🚚</span>
-              <div>
-                <strong>شحن سريع</strong>
-                <small>لكل المحافظات</small>
-              </div>
-            </div>
-            <div class="trust-item">
-              <span>💵</span>
-              <div>
-                <strong>دفع عند الاستلام</strong>
-                <small>عاين قبل الدفع</small>
-              </div>
-            </div>
-            <div class="trust-item">
-              <span>⭐</span>
-              <div>
-                <strong>ثبات وفوحان</strong>
-                <small>زيوت نقية 100%</small>
-              </div>
-            </div>
-          </div>
         </div>
       </section>
 
       <!-- ══════════════════════════════════════════════════════════════
            IN-DEPTH SCENT ANALYSIS (Exact match to reference images)
            ══════════════════════════════════════════════════════════════ -->
-      <section class="scent-analysis-section">
+      <section class="scent-analysis-section" data-store-section="product-notes">
         <div class="section-title-wrap">
-          <p class="eyebrow"><span></span> <span data-i18n="analysis_eyebrow">تحليل عميق ومفصل</span></p>
           <h2 class="analysis-heading" data-i18n-html="analysis_heading">البصمة العطرية <em>والهرم العطري</em></h2>
           <p class="analysis-subtext" data-i18n="analysis_subtext">اكتشف تدرّج العطر على بشرتك مع الوقت ونسب مكوناته ودرجات أدائه وثباته.</p>
         </div>
@@ -325,9 +314,8 @@
       </section>
 
       <!-- RELATED FRAGRANCES SECTION -->
-      <section class="related-section">
+      <section class="related-section" data-store-section="product-related">
         <div class="section-title-wrap">
-          <p class="eyebrow"><span></span> <span data-i18n="related_eyebrow">مجموعات مختارة</span></p>
           <h2 class="analysis-heading" data-i18n-html="related_heading">عطور أخرى <em>قد تلامس روحك</em></h2>
         </div>
         <div class="related-grid" id="relatedGrid"></div>
@@ -345,15 +333,15 @@
     <div class="cart-empty" id="cartEmpty">
       <p data-i18n="bag_empty_title">حقيبتك فارغة الآن</p>
       <small data-i18n="bag_empty_text">استكشف مجموعتنا واختر عطرك المفضل.</small>
-      <a href="index.html#collection" class="button button-outline" data-i18n="bag_empty_btn">تصفح المجموعة</a>
+      <a href="index.html?page=shop" class="button button-outline" data-i18n="bag_empty_btn">تصفح المجموعة</a>
     </div>
     <div class="cart-summary" id="cartSummary">
       <div>
-        <span data-i18n="total_label">الإجمالي</span>
+        <span data-i18n="total_label">إجمالي العطور</span>
         <strong id="cartTotal">٠ ج.م</strong>
       </div>
       <button class="button button-primary" id="checkoutBtn"><span data-i18n="checkout_btn">إتمام الطلب الآن</span> <span class="arrow-icon">←</span></button>
-      <small data-i18n="checkout_note">الدفع عند الاستلام · تأكيد عبر واتساب</small>
+      <small data-i18n="checkout_note">الشحن ١٠٠ ج.م، و١٣٠ ج.م لمحافظات الصعيد. الدفع عند الاستلام.</small>
     </div>
   </aside>
   <div class="overlay" id="overlay"></div>
@@ -366,8 +354,9 @@
         <p data-i18n-html="footer_tagline">عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.</p>
       </div>
       <div class="footer-links">
-        <a href="index.html#collection" data-i18n="nav_collection">تسوق العطور</a>
-        <a href="index.html#story" data-i18n="nav_story">حكايتنا</a>
+        <a href="index.html?page=policies" data-i18n="nav_policies">سياسات المتجر</a>
+        <a href="index.html?page=shop" data-i18n="nav_collection">تسوق العطور</a>
+        <a href="index.html?page=about" data-i18n="nav_story">حكايتنا</a>
         <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
       </div>
       <div class="social-links">
@@ -417,7 +406,10 @@
   <script src="order-security.js" defer></script>
   <script src="perfume-i18n.js" defer></script>
   <script src="analytics.js" defer></script>
+  <script src="visual-layout.js" defer></script>
+  <script src="store-layout.js" defer></script>
   <script src="product.js" defer></script>
+  <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>
 </body>
 </html>

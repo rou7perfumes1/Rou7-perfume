@@ -58,13 +58,19 @@
       nav_collection: 'تسوق العطور',
       nav_story: 'حكايتنا',
       nav_contact: 'تواصل معنا',
-      cat_default: 'عطر فاخر · للجميع',
+      cat_default: 'عطر فاخر',
+    cat_unisex: 'للجنسين',
+    cat_women: 'نسائي',
+    cat_men: 'رجالي',
+    nav_policies: 'سياسات المتجر',
+    preview_notice: 'معاينة خاصة. التغييرات لسه ما اتنشرتش.',
+    preview_expired: 'المعاينة انتهت. افتح معاينة جديدة من المحرّر.',
+    preview_back: 'الرجوع للمحرّر',
       stock_in: 'متوفر في المخزون ✓',
       stock_out: 'غير متوفر حالياً',
       inspired_by_label: 'INSPIRED BY',
       add_to_bag: 'أضف إلى السلة',
       wa_order_btn: 'طلب مباشر عبر WhatsApp',
-      analysis_eyebrow: 'تحليل عميق ومفصل',
       analysis_heading: 'البصمة العطرية <em>والهرم العطري</em>',
       analysis_subtext: 'اكتشف تدرّج العطر على بشرتك مع الوقت ونسب مكوناته ودرجات أدائه وثباته.',
       pyramid_title: 'Scent pyramid',
@@ -82,16 +88,15 @@
       perf_subtitle: 'تقييم الثبات والفوحان',
       longevity_tag: 'LONGEVITY · الثبات',
       sillage_tag: 'SILLAGE · الفوحان',
-      related_eyebrow: 'مجموعات مختارة',
       related_heading: 'عطور أخرى <em>قد تلامس روحك</em>',
       view_fragrance: 'تفاصيل العطر',
       bag_title: 'حقيبة التسوق',
       bag_empty_title: 'حقيبتك فارغة الآن',
       bag_empty_text: 'استكشف مجموعتنا واختر عطرك المفضل.',
       bag_empty_btn: 'تصفح المجموعة',
-      total_label: 'الإجمالي',
+      total_label: 'إجمالي العطور',
       checkout_btn: 'إتمام الطلب الآن',
-      checkout_note: 'الدفع عند الاستلام · تأكيد عبر واتساب',
+      checkout_note: `${DELIVERY_TERMS.ar.fee} ${DELIVERY_TERMS.ar.payment}`,
       footer_tagline: 'عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.',
       footer_rights: '© ٢٠٢٦ رُوح | Rou7-perfume. جميع الحقوق محفوظة.',
       footer_made: 'صُنع بحب في مصر',
@@ -118,7 +123,14 @@
       nav_collection: 'Shop Fragrances',
       nav_story: 'Our Story',
       nav_contact: 'Contact',
-      cat_default: 'Luxury Fragrance · Unisex',
+      cat_default: 'Luxury fragrance',
+    cat_unisex: 'Unisex',
+    cat_women: 'For her',
+    cat_men: 'For him',
+    nav_policies: 'Store policies',
+    preview_notice: 'Private preview. Changes are still a draft.',
+    preview_expired: 'This preview has expired. Open a new preview from the editor.',
+    preview_back: 'Back to the editor',
       stock_in: 'In Stock ✓',
       stock_out: 'Out of Stock',
       inspired_by_label: 'INSPIRED BY',
@@ -134,7 +146,6 @@
       sillage_moderate_desc: 'Pleasant aura projecting 1-2 meters around you',
       sillage_intimate: 'Intimate Sillage',
       sillage_intimate_desc: 'Soft and close to the skin, ideal for personal moments',
-      analysis_eyebrow: 'Deep Fragrance Analysis',
       analysis_heading: 'Scent DNA <em>& Fragrance Pyramid</em>',
       analysis_subtext: 'Discover the evolution of the fragrance on your skin, key notes, and tested performance.',
       pyramid_title: 'Scent pyramid',
@@ -152,16 +163,15 @@
       perf_subtitle: 'Tested and rated by our team.',
       longevity_tag: 'LONGEVITY',
       sillage_tag: 'SILLAGE',
-      related_eyebrow: 'Curated Selections',
       related_heading: 'Other Fragrances <em>You Might Love</em>',
       view_fragrance: 'View Fragrance',
       bag_title: 'Shopping Bag',
       bag_empty_title: 'Your bag is empty',
       bag_empty_text: 'Explore our collection and pick your signature scent.',
       bag_empty_btn: 'Browse Fragrances',
-      total_label: 'Total',
+      total_label: 'Fragrances subtotal',
       checkout_btn: 'Proceed to Checkout',
-      checkout_note: 'Cash on delivery · Order confirmation via WhatsApp',
+      checkout_note: `${DELIVERY_TERMS.en.fee} ${DELIVERY_TERMS.en.payment}`,
       footer_tagline: 'In every note a story, in every trace a memory.<br>A scent crafted to resemble you.',
       footer_rights: '© 2026 Rou7-perfume. All rights reserved.',
       footer_made: 'Crafted with love in Egypt',
@@ -210,7 +220,9 @@
   }
 
   // ── State ────────────────────────────────────────────────────
-  let currentLang = localStorage.getItem(LANG_KEY) || 'ar';
+  const productLayout = window.Rou7StoreLayout;
+  const productLayoutPreview = productLayout?.preview();
+  let currentLang = productLayoutPreview?.lang || localStorage.getItem(LANG_KEY) || 'ar';
   let allProducts = [];
   let currentProduct = null;
   let cart = [];
@@ -236,28 +248,6 @@
       (b.name_en && s.includes(b.name_en.toLowerCase().trim()))
     );
   }
-
-  const DEFAULT_FALLBACK_PRODUCT = {
-    id: 'd6973def-50dd-4e75-8005-8ee22eb23872',
-    name: 'نود كورال دايموند',
-    latin: 'Nude Coral Diamond',
-    brand: 'Matière Première',
-    price: 1600,
-    tag: 'الأكثر طلباً · Best Seller',
-    category: 'عطور شرقية',
-    image_url: 'assets/products/nude-coral-png.webp',
-    in_stock: true,
-    notes: 'عطر يأخذ الصدارة كنغمة مضيئة في سيمفونية الغروب. يرقص البرغموت مع الزعفران، تلتقي بهما زهرة البرتقال وجوز الهند، بينما دفء الكشميران والفانيليا يكتمل بهما هذا الأثر العطري البديع.',
-    top_notes: 'Bergamot, Apple, Saffron',
-    middle_notes: 'Orange Blossom, Coconut, Guaiac Wood',
-    base_notes: 'Vanilla, Amber, Cashmeran',
-    inspired_by: 'Vanilla Powder - Matière Première',
-    longevity: 4,
-    sillage: 4,
-    main_accord: 'Vanilla',
-    accords: 'Vanilla, Sweet, Oriental, Powdery, Amber',
-    seasons: 'winter,fall,night'
-  };
 
   // Early loader dismissal failsafe
   setTimeout(() => {
@@ -706,6 +696,22 @@
   }
 
   // ── Render Product Page ──────────────────────────────────────
+  function renderProductState(state) {
+    const container = $('[data-product-state]');
+    container.dataset.productState = state;
+    if (state === 'ready') return;
+    const messages = {
+      loading: [['جاري تحميل العطر…', ''], ['Loading fragrance…', '']],
+      missing: [['العطر غير موجود', 'ممكن يكون الرابط اتغيّر أو العطر اتشال من المتجر.'], ['Fragrance not found', 'The link may have changed or the fragrance may have been removed.']],
+      error: [['تعذر تحميل بيانات العطر', 'حدّث الصفحة أو ارجع لتصفّح العطور.'], ['Could not load the fragrance', 'Reload the page or return to the shop.']],
+    };
+    const [title, detail] = messages[state][currentLang === 'ar' ? 0 : 1];
+    $('#pdpMessageTitle').textContent = title;
+    $('#pdpMessageDetail').textContent = detail;
+    $('#bcProductName').textContent = title;
+    if (state !== 'loading') document.title = `${title} — ${I18N[currentLang].site_title}`;
+  }
+
   function renderProductDetails(p) {
     if (!p) return;
     currentProduct = p;
@@ -779,7 +785,9 @@
     renderFloatingNotes(d);
 
     // Info Column
-    $('#prodCategoryPill').textContent = p.category ? `${p.category} · ${t.cat_default}` : t.cat_default;
+    const category = String(p.category || 'unisex').trim().toLowerCase();
+    const categoryLabel = { unisex: t.cat_unisex, women: t.cat_women, men: t.cat_men }[category] || p.category;
+    $('#prodCategoryPill').textContent = [t.cat_default, categoryLabel].filter(Boolean).join(' · ');
     const brandPill = $('#prodBrandPill');
     if (brandPill) {
       const bObj = findBrand(d.brand || p.brand);
@@ -825,6 +833,8 @@
 
     const pdpAddBagBtn = $('#pdpAddBagBtn');
     const smAddBtn = $('#smAddBtn');
+    const directOrder = $('#pdpWaBtn');
+    if (directOrder) directOrder.hidden = isOutOfStock;
     if (isOutOfStock) {
       if (pdpAddBagBtn) {
         pdpAddBagBtn.disabled = true;
@@ -899,6 +909,7 @@
 
     // Related Fragrances
     renderRelatedFragrances();
+    productLayout?.apply(campaignSettings, currentLang, productLayoutPreview);
   }
 
   // ── Floating Notes ───────────────────────────────────────────
@@ -1215,7 +1226,7 @@
     if (!grid) return;
 
     const currentId = currentProduct ? String(currentProduct.id) : '';
-    const related = allProducts.filter(p => String(p.id) !== currentId).slice(0, 4);
+    const related = allProducts.filter(p => String(p.id) !== currentId && p.in_stock !== false).slice(0, 4);
 
     if (!related.length) {
       grid.innerHTML = `<p class="no-results" style="grid-column:1/-1; text-align:center;">${currentLang === 'ar' ? 'مجموعة رُوح الحصرية ستكتمل قريباً' : 'Rou7 collection coming soon'}</p>`;
@@ -1258,8 +1269,8 @@
     const localizedSize = pricing.selectedSize ? localizeSizeLabel(pricing.selectedSize, currentLang) : '';
     const sizeNote = localizedSize ? (currentLang === 'ar' ? ` (حجم: ${localizedSize})` : ` (Size: ${localizedSize})`) : '';
     const text = currentLang === 'ar'
-      ? `مرحباً رُوح، أود طلب عطر "${prodName}"${sizeNote} عدد (${arabicDigits(currentQty)}) عبوة.\nالقيمة الإجمالية: ${totalPrice} ج.م.\nبرجاء تأكيد الطلب ومعلومات الشحن.`
-      : `Hello Rou7, I would like to order "${prodName}"${sizeNote} quantity (${currentQty}).\nTotal Price: ${totalPrice} EGP.\nPlease confirm order and shipping details.`;
+      ? `مرحباً رُوح، أود طلب عطر "${prodName}"${sizeNote} عدد (${arabicDigits(currentQty)}) عبوة.\nإجمالي العطور: ${money(totalPrice)}\n${DELIVERY_TERMS.ar.fee}`
+      : `Hello Rou7, I would like to order "${prodName}"${sizeNote} quantity (${currentQty}).\nFragrances subtotal: ${money(totalPrice)}\n${DELIVERY_TERMS.en.fee}`;
     waBtn.href = `${WHATSAPP_BASE_URL}&text=${encodeURIComponent(text)}`;
   }
 
@@ -1417,7 +1428,7 @@
   // ── Language & Theme Setup ───────────────────────────────────
   function setLanguage(lang) {
     currentLang = lang;
-    localStorage.setItem(LANG_KEY, lang);
+    if (!productLayoutPreview) localStorage.setItem(LANG_KEY, lang);
     document.documentElement.lang = lang;
     document.documentElement.dir  = lang === 'ar' ? 'rtl' : 'ltr';
 
@@ -1447,6 +1458,10 @@
     // Re-render product details with new language
     if (currentProduct) {
       renderProductDetails(currentProduct);
+    }
+    if (!currentProduct) {
+      productLayout?.apply(campaignSettings, currentLang, productLayoutPreview);
+      renderProductState($('[data-product-state]').dataset.productState);
     }
     updateCartUI();
   }
@@ -1514,36 +1529,26 @@
       })
       .catch(() => {});
 
-    // 2. Read Cached Products first (sanitized)
-    try {
-      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
-      if (Array.isArray(cached) && cached.length) {
-        allProducts = window.RoohPrivacy
-          ? window.RoohPrivacy.sanitizePublicCatalog(cached)
-          : cached.filter(p => !p.name.startsWith('__system_'));
+    const targetId = new URLSearchParams(window.location.search).get('id');
+    if (!targetId) {
+      renderProductState('missing');
+    } else {
+      try {
+        allProducts = await window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: false });
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(allProducts.filter(p => p.in_stock !== false)));
+        } catch (_) {}
+        const match = allProducts.find(p => String(p.id) === targetId);
+        if (match) {
+          renderProductDetails(match);
+          renderProductState('ready');
+        } else {
+          renderProductState('missing');
+        }
+      } catch (err) {
+        console.warn('Could not load the product catalog:', err);
+        renderProductState('error');
       }
-    } catch (_) {}
-
-    // 3. Find target product by ID
-    const urlParams = new URLSearchParams(window.location.search);
-    const targetId  = urlParams.get('id');
-
-    const initialMatch = allProducts.find(p => String(p.id) === String(targetId)) || allProducts[0] || DEFAULT_FALLBACK_PRODUCT;
-    renderProductDetails(initialMatch);
-
-    // 4. Fetch fresh sanitized catalog via server RPC
-    try {
-      const liveProducts = window.RoohPrivacy
-        ? await window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: true })
-        : [];
-      if (Array.isArray(liveProducts) && liveProducts.length) {
-        allProducts = liveProducts;
-        localStorage.setItem(CACHE_KEY, JSON.stringify(allProducts));
-        const match = allProducts.find(p => String(p.id) === String(targetId)) || allProducts[0] || DEFAULT_FALLBACK_PRODUCT;
-        renderProductDetails(match);
-      }
-    } catch (err) {
-      console.warn('Rou7 PDP: Supabase fetch fallback to cache', err);
     }
 
     // 5. Quantity selector
@@ -1695,9 +1700,10 @@
       }
     });
 
-    // Checkout button: redirect to index.html with cart open
+    // Continue to the storefront delivery page.
     $('#checkoutBtn')?.addEventListener('click', () => {
-      window.location.href = 'index.html#collection';
+      const checkout = productLayout?.href('checkout') || 'index.html?page=checkout';
+      location.assign(productLayout?.previewHref(checkout, productLayoutPreview) || checkout);
     });
 
     // 8. Theme & Lang toggles
@@ -2076,7 +2082,7 @@
 
     window.addEventListener('scroll', () => {
       const rect = mainBuyBtn.getBoundingClientRect();
-      if (rect.bottom < 60) {
+      if (currentProduct && $('[data-product-state]').dataset.productState === 'ready' && rect.bottom < 60) {
         stickyBar.classList.add('show');
       } else {
         stickyBar.classList.remove('show');

@@ -54,23 +54,21 @@
       cart_empty_title: 'سلتك فارغة حالياً',
       cart_empty_desc: 'استكشف مجموعتنا واختر عطرك المفضل.',
       cart_continue: 'العودة للمجموعة',
-      cart_total: 'الإجمالي',
+      cart_total: 'إجمالي العطور',
       cart_checkout: 'إتمام الطلب',
-      cart_shipping_note: 'الشحن يُحسب عند إتمام الطلب',
+      cart_shipping_note: DELIVERY_TERMS.ar.fee,
       hero_eyebrow: 'عطور صُنعت لتُشبهك',
       hero_scroll_heading: 'تصفح <em>عطور رُوح</em>',
       hero_title: 'عطرك…<br>حكاية <em>روحك</em>',
       hero_text: 'في كل نفحة حكاية، وفي كل أثر ذكرى. اكتشف عالماً من العطور التي تعبّر عنك وتبقى معك.',
       hero_cta: 'اكتشف مجموعتنا',
       hero_note: 'صُنعت بحب،<br>لتبقى في الذاكرة',
-      hero_scroll: 'اكتشف رُوح',
       hero_featured_tag: 'Rou7 · عطر مميز',
       val_1: 'تركيبات غنية تدوم طويلاً',
       val_2: 'خامات مختارة بعناية',
       val_3: 'صُنع بحب في مصر',
       val_4: 'هدية تحكي عنك',
       val_custom: 'لو في عطر مش موجود ومحتاجه نقدر نوفرهولك',
-      cp_eyebrow: 'خدمة رُوح الخاصة للأصالة والفخامة',
       cp_title: 'لو في عطر مش موجود ومحتاجه… <em>نقدر نوفرهولك</em>',
       cp_desc: 'بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفرهولك فوراً بأفضل سعر وأعلى جودة وأصلية مضمونة 100%.',
       cp_feat_1: 'نوفر لك أي عطر أصلي غير متوفر بالمتجر',
@@ -81,30 +79,21 @@
       nav_custom: 'طلب توفير عطر',
       mood_nature_playing: 'همس الطبيعة: شغال 🍃',
       mood_nature_paused: 'همس الطبيعة',
-      coll_eyebrow: 'اكتشف عطرك',
       coll_title: 'مختارات <em>رُوح</em>',
       coll_all_link: 'كل العطور',
       filter_all: 'الكل',
       filter_women: 'نسائي',
       filter_men: 'رجالي',
-      filter_unisex: 'للجميع',
-      filter_gifts: 'هدايا 🎁',
-      gift_builder_badge: 'خدمة بوكسات رُوح الفاخرة',
-      gift_builder_title: 'صمّم بوكس هدايا ملكي على ذوقك',
-      gift_builder_desc: 'اختر عطورك المفضلة وضعها داخل بوكس رُوح المخملي الفاخر مع كارت إهداء خاص وتغليف إهداء راقٍ.',
-      gift_builder_btn: 'تجميع بوكس جديد الآن ✨',
-      gift_modal_title: 'صمّم بوكس هدايا رُوح الملكي 🎁',
-      gift_tier_2: 'بوكس الثنائيات (عطرين ٥٠ مل)',
-      gift_tier_3: 'بوكس الترويكا (٣ عطور ٥٠ مل)',
-      gift_tier_4: 'بوكس النخبة (٤ عطور ٥٠ مل)',
-      gift_select_fragrances: 'اختر العطور لتضمينها بالبوكس:',
-      gift_card_msg_label: 'رسالة الإهداء الخاصة على الكارت (اختياري):',
-      gift_card_msg_ph: 'اكتب الكلمات التي تريد طباعتها على كارت الإهداء الملكي...',
-      gift_add_to_cart: 'أضف بوكس الهدايا للسلة 🛍️',
-      gift_order_wa: 'اطلب عبر واتساب 💬',
+      nav_policies: 'سياسات المتجر',
+    preview_notice: 'معاينة خاصة. التغييرات لسه ما اتنشرتش.',
+    preview_expired: 'المعاينة انتهت. افتح معاينة جديدة من المحرّر.',
+    preview_back: 'الرجوع للمحرّر',
+    checkout_subtotal: 'إجمالي العطور',
+    checkout_shipping_help: `${DELIVERY_TERMS.ar.fee} ${DELIVERY_TERMS.ar.timing} ${DELIVERY_TERMS.ar.payment}`,
+    checkout_loading_item: 'جاري تحميل العطر',
+    filter_unisex: 'للجنسين',
       quick_add: 'أضيفي إلى السلة',
       no_results: 'ملقيناش عطرك… جرّب كلمة تانية.',
-      story_eyebrow: 'حكايتنا',
       story_title: 'العطر لغةٌ<br>تسبق <em>الكلام</em>',
       story_text: 'بدأت حكايتنا من إيمان بسيط: لكل شخص رائحة تشبه روحه. نمزج نفحات مختارة بعناية لنصنع عطوراً صادقة، قريبة منك، وتترك أثراً جميلاً أينما ذهبت.',
       story_signature: 'مع كل الحب، <span>فريق رُوح</span>',
@@ -119,7 +108,6 @@
       hero_add: '＋ أضف للسلة',
       quote_text: '“بعض الحكايات لا تُروى… <em>بل تُشمّ.</em>”',
       quote_caption: 'رُوح · عطر يلامس أعماقك',
-      news_eyebrow: 'رسائل من رُوح',
       news_title: 'خلي لحكايتك <em>امتداد</em>',
       news_text: 'اشترك لتصلك أخبار مجموعاتنا الجديدة ولمسات صغيرة من عالم العطور.',
       news_label: 'بريدك الإلكتروني',
@@ -128,7 +116,6 @@
       footer_tagline: 'عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.',
       footer_rights: '© ٢٠٢٦ رُوح | Rou7 Perfume. جميع الحقوق محفوظة.',
       footer_made: 'صُنع بحب في مصر',
-      checkout_eyebrow: 'خطوة أخيرة',
       checkout_title: 'بيانات <em>التوصيل</em>',
       checkout_order_total: 'إجمالي طلبك:',
       checkout_name_label: 'الاسم بالكامل',
@@ -138,13 +125,11 @@
       checkout_address_ph: 'المحافظة، المنطقة، الشارع، رقم المنزل',
       checkout_submit: 'تأكيد الطلب',
       checkout_submitting: 'جاري الإرسال…',
-      success_eyebrow: 'وصلت حكايتك إلينا',
       success_title: 'شكراً لاختيارك <em>رُوح</em>',
       success_order_msg: 'تم تسجيل طلبك بنجاح. رقم الطلب:',
       success_wa_note: 'جاري فتح واتساب لإرسال تفاصيل طلبك مباشرةً 💬',
       success_wa_btn: 'إرسال الطلب عبر واتساب 💬',
       success_back_btn: 'العودة للتسوق',
-      track_eyebrow: 'خليك قريب',
       track_title: 'تتبع <em>طلبك</em>',
       track_subtext: 'أدخل رقم الطلب وآخر ٤ أرقام من رقم الهاتف الذي سجّلت به الطلب.',
       track_label: 'رقم الطلب',
@@ -154,12 +139,16 @@
       track_searching: 'جاري البحث…',
       track_not_found: 'لم نجد هذا الطلب. راجع رقم الطلب وآخر ٤ أرقام من الهاتف أو تواصل معنا للمساعدة.',
       checkout_invalid_qty: 'كمية غير صالحة في السلة. يرجى اختيار كمية صحيحة.',
+      checkout_invalid_name: 'اكتب اسمك الكامل.',
+      checkout_invalid_phone: 'راجع رقم التليفون واكتبه كاملًا.',
+      checkout_invalid_address: 'اكتب عنوان التوصيل بالتفصيل.',
       checkout_stock_error: 'الكمية المطلوبة غير متوفرة حالياً في المخزون.',
       checkout_rpc_error: 'تعذر تسجيل الطلب على الخادم. يرجى مراجعة البيانات والمحاولة مرة أخرى.',
       wa_tooltip: 'تواصل معنا عبر واتساب 💬',
       wa_inquiry_msg: 'مرحباً رُوح | Rou7-perfume، أود الاستفسار عن عطوركم 🌸',
       toast_added: 'اتضاف عطرك للسلة',
       toast_newsletter: 'أهلاً بك في حكاية رُوح',
+      toast_newsletter_error: 'تعذر تسجيل الاشتراك. جرّب مرة تانية.',
       lang_btn_code: 'EN',
       lang_btn_mobile: 'English',
       lang_switch_title: 'Switch to English',
@@ -213,23 +202,21 @@
       cart_empty_title: 'Your bag is currently empty',
       cart_empty_desc: 'Explore our collection and pick your signature scent.',
       cart_continue: 'Return to Collection',
-      cart_total: 'Total',
+      cart_total: 'Fragrances subtotal',
       cart_checkout: 'Proceed to Checkout',
-      cart_shipping_note: 'Shipping calculated at checkout',
+      cart_shipping_note: DELIVERY_TERMS.en.fee,
       hero_eyebrow: 'Fragrances Crafted to Resemble You',
       hero_scroll_heading: 'Explore <em>Rou7 Fragrances</em>',
       hero_title: 'Your Scent…<br>The Essence of <em>Your Soul</em>',
       hero_text: 'In every note a story, in every trace a memory. Discover a world of fragrances that express who you are and linger with you.',
       hero_cta: 'Explore Collection',
       hero_note: 'Crafted with love,<br>made to be remembered',
-      hero_scroll: 'Discover Rou7',
       hero_featured_tag: 'Rou7 · FEATURED',
       val_1: 'Long-lasting rich formulas',
       val_2: 'Carefully selected essences',
       val_3: 'Crafted with love in Egypt',
       val_4: 'A gift that speaks of you',
       val_custom: 'Looking for a scent not listed? We can provide it for you',
-      cp_eyebrow: 'Rou7 Exclusive Luxury Sourcing',
       cp_title: 'Can’t find your favorite perfume? <em>We can provide it for you</em>',
       cp_desc: 'Searching for a specific fragrance (designer, niche, or rare) not listed in our store? Message us on WhatsApp with its name or photo and we will source it for you at the best price with 100% authenticity guaranteed.',
       cp_feat_1: 'We source any authentic perfume not listed',
@@ -240,30 +227,21 @@
       nav_custom: 'Request a Scent',
       mood_nature_playing: 'Nature Sounds: On 🍃',
       mood_nature_paused: 'Nature Sounds',
-      coll_eyebrow: 'Discover Your Scent',
       coll_title: 'Rou7 <em>Curations</em>',
       coll_all_link: 'All Fragrances',
       filter_all: 'All',
       filter_women: 'For Her',
       filter_men: 'For Him',
-      filter_unisex: 'Unisex',
-      filter_gifts: 'Gifts 🎁',
-      gift_builder_badge: 'Rou7 Luxury Gift Boxes',
-      gift_builder_title: 'Curate Your Bespoke Gift Box',
-      gift_builder_desc: 'Handpick your favorite fragrances packaged in Rou7 velvet royal box with personalized dedication card.',
-      gift_builder_btn: 'Build Gift Box Now ✨',
-      gift_modal_title: 'Curate Rou7 Royal Gift Box 🎁',
-      gift_tier_2: 'Royal Duo Box (2 Perfumes 50ml)',
-      gift_tier_3: 'Elite Trio Box (3 Perfumes 50ml)',
-      gift_tier_4: 'Masterpiece Box (4 Perfumes 50ml)',
-      gift_select_fragrances: 'Select fragrances for your box:',
-      gift_card_msg_label: 'Personal Dedication Message on Card (Optional):',
-      gift_card_msg_ph: 'Write your heartfelt message to be printed on the royal gold card...',
-      gift_add_to_cart: 'Add Gift Box to Bag 🛍️',
-      gift_order_wa: 'Order via WhatsApp 💬',
+      nav_policies: 'Store policies',
+    preview_notice: 'Private preview. Changes are still a draft.',
+    preview_expired: 'This preview has expired. Open a new preview from the editor.',
+    preview_back: 'Back to the editor',
+    checkout_subtotal: 'Fragrance subtotal',
+    checkout_shipping_help: `${DELIVERY_TERMS.en.fee} ${DELIVERY_TERMS.en.timing} ${DELIVERY_TERMS.en.payment}`,
+    checkout_loading_item: 'Loading fragrance',
+    filter_unisex: 'Unisex',
       quick_add: 'Add to Bag',
       no_results: 'No fragrance found… Try another search.',
-      story_eyebrow: 'Our Story',
       story_title: 'Fragrance is a language<br>before <em>words</em>',
       story_text: 'Our story began with a simple belief: everyone has a scent that mirrors their soul. We blend carefully chosen notes to craft authentic, intimate perfumes that leave a memorable trace wherever you go.',
       story_signature: 'With all love, <span>Rou7 Team</span>',
@@ -278,7 +256,6 @@
       hero_add: '＋ Add to Bag',
       quote_text: '“Some stories aren\'t told… <em>they are smelled.</em>”',
       quote_caption: 'Rou7 · A Scent Touching Your Depths',
-      news_eyebrow: 'Letters from Rou7',
       news_title: 'Let your story <em>unfold</em>',
       news_text: 'Subscribe to receive our latest collections and subtle touches from the world of fragrance.',
       news_label: 'Your Email Address',
@@ -287,7 +264,6 @@
       footer_tagline: 'A scent that touches your depths.<br>A fragrance like you, a memory that lasts.',
       footer_rights: '© 2026 Rou7 Perfume. All rights reserved.',
       footer_made: 'Crafted with love in Egypt',
-      checkout_eyebrow: 'One Last Step',
       checkout_title: 'Delivery <em>Details</em>',
       checkout_order_total: 'Order total:',
       checkout_name_label: 'Full Name',
@@ -297,13 +273,11 @@
       checkout_address_ph: 'City, Area, Street, Building / Apt',
       checkout_submit: 'Confirm Order',
       checkout_submitting: 'Submitting…',
-      success_eyebrow: 'Your story has reached us',
       success_title: 'Thank you for choosing <em>Rou7</em>',
       success_order_msg: 'Your order was registered successfully. Order number:',
       success_wa_note: 'Opening WhatsApp to send your order details directly 💬',
       success_wa_btn: 'Send Order via WhatsApp 💬',
       success_back_btn: 'Continue Shopping',
-      track_eyebrow: 'Stay Connected',
       track_title: 'Track <em>Your Order</em>',
       track_subtext: 'Enter your order number and the last 4 digits of the order phone number.',
       track_label: 'Order Number',
@@ -313,12 +287,16 @@
       track_searching: 'Searching…',
       track_not_found: 'Order not found. Please check the order number and last 4 phone digits.',
       checkout_invalid_qty: 'Invalid quantity in your bag. Please choose a valid integer quantity.',
+      checkout_invalid_name: 'Enter your full name.',
+      checkout_invalid_phone: 'Check that your phone number is complete.',
+      checkout_invalid_address: 'Enter your full delivery address.',
       checkout_stock_error: 'Requested quantity is currently unavailable in stock.',
       checkout_rpc_error: 'Could not register order on server. Please verify your details and try again.',
       wa_tooltip: 'Chat with us on WhatsApp 💬',
       wa_inquiry_msg: 'Hello Rou7-perfume, I would like to inquire about your fragrances 🌸',
       toast_added: 'Added to your shopping bag',
       toast_newsletter: 'Welcome to the story of Rou7',
+      toast_newsletter_error: 'Could not subscribe. Please try again.',
       lang_btn_code: 'عربي',
       lang_btn_mobile: 'العربية',
       lang_switch_title: 'التبديل إلى اللغة العربية',
@@ -360,8 +338,12 @@
     }
   };
 
+  const storeLayout = window.Rou7StoreLayout;
+  const storePage = storeLayout?.currentPage() || 'home';
+  const storeLayoutPreview = storeLayout?.preview();
+  let checkoutSubmitting = false;
   let currentLang = 'ar';
-  try { currentLang = localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
+  try { currentLang = storeLayoutPreview?.lang || localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
 
   const DEFAULT_PRODUCTS = [
     {
@@ -577,16 +559,11 @@
     products = [...DEFAULT_PRODUCTS];
   }
   const PROMO_KEY = 'rooh-promo';
-  const defaultPromo = { title: 'شحن مجاني للطلبات فوق ١٥٠٠ جنيه', details: '', startsAt: '', endsAt: '', active: true };
   const arabicDigits = value => String(value).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const formatDigits = value => currentLang === 'ar' ? arabicDigits(value) : String(value);
-  const money = value => {
-    const num = Number(value || 0);
-    if (currentLang === 'ar') {
-      return `${arabicDigits(num.toLocaleString('en-US'))} ج.م`;
-    }
-    return `${num.toLocaleString('en-US')} EGP`;
-  };
+  const moneyAmount = value => formatDigits(Number(value || 0).toLocaleString('en-US'));
+  const moneyCurrency = () => currentLang === 'ar' ? 'ج.م' : 'EGP';
+  const money = value => `${moneyAmount(value)} ${moneyCurrency()}`;
 
   let cart = [];
   try {
@@ -595,7 +572,7 @@
   } catch (_) {}
   let activeFilter = 'all';
   let activeBrand  = 'all';
-  let query = '';
+  let query = (new URLSearchParams(location.search).get('q') || '').slice(0, 120);
   let toastTimer;
 
   // ── Brands Registry Setup ──────────────────────────────────────────────────
@@ -695,7 +672,7 @@
       waFloat.href = `${WHATSAPP_BASE_URL}&text=${encodeURIComponent(t.wa_inquiry_msg)}`;
     }
 
-    if (persist) {
+    if (persist && !storeLayoutPreview) {
       try { localStorage.setItem('rooh-lang', currentLang); } catch (_) {}
     }
 
@@ -707,7 +684,7 @@
     if (typeof quizModal !== 'undefined' && quizModal && quizModal.classList.contains('open')) {
       renderQuizStep();
     }
-    if (typeof applyHomeLayout === 'function') applyHomeLayout();
+    applyStoreLayout();
   }
 
   function updateMoodPortalLang() {
@@ -1206,6 +1183,7 @@
   let currentSpotlightPerfume = null;
 
   function renderStorySpotlight() {
+    if (storePage !== 'home') return;
     const storySection = $('#story');
     if (!storySection) return;
 
@@ -1536,84 +1514,34 @@
     step();
   }
 
-  const HOME_DEFAULT_ORDER = ['customPerfumeSection', 'collection', 'story', 'quoteBand', 'newsletterSection'];
-
-  function formatHomeText(str) {
-    return escapeHtml(str).replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+  function formatHomeText(value) {
+    return escapeHtml(value).replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
   }
 
   function getHomeText(sectionId, field) {
-    const val = currentAnnouncements?.home_layout?.sections?.[sectionId]?.[`${field}_${currentLang}`];
-    return typeof val === 'string' ? val.trim() : '';
+    const config = storeLayoutPreview?.layout || currentAnnouncements?.store_layout;
+    const section = (config?.pages?.home || currentAnnouncements?.home_layout)?.sections?.[sectionId];
+    const value = section?.[field + '_' + currentLang];
+    return typeof value === 'string' ? value.trim() : '';
   }
 
-  function applyHomeLayout() {
-    const layout = currentAnnouncements && currentAnnouncements.home_layout;
-    if (!layout) return;
+  function applyStoreLayout() {
+    storeLayout?.apply(currentAnnouncements, currentLang, storeLayoutPreview);
+    const legacyCollection = currentAnnouncements?.home_layout?.sections?.collection;
+    const finder = $('#scentFinderBanner');
+    const mood = $('#moodPortalSection');
+    if (finder) finder.style.display = legacyCollection?.show_finder === false ? 'none' : '';
+    if (mood) mood.style.display = legacyCollection?.show_mood === false ? 'none' : '';
+  }
 
-    const main = document.querySelector('main');
-    const hero = document.getElementById('home');
-    if (main) {
-      const rawOrder = Array.isArray(layout.order) ? layout.order : [];
-      const order = [];
-      rawOrder.forEach(id => {
-        if (HOME_DEFAULT_ORDER.includes(id) && !order.includes(id)) order.push(id);
-      });
-      HOME_DEFAULT_ORDER.forEach(id => {
-        if (!order.includes(id)) order.push(id);
-      });
-      order.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) main.appendChild(el);
-      });
-      if (hero && main.firstElementChild !== hero) {
-        main.insertBefore(hero, main.firstElementChild);
-      }
-    }
-
-    const sections = layout.sections || {};
-    HOME_DEFAULT_ORDER.forEach(id => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const sec = sections[id] || {};
-      el.style.display = sec.visible === false ? 'none' : '';
-    });
-
-    const collSec = sections.collection || {};
-    const finderEl = document.getElementById('scentFinderBanner');
-    if (finderEl) finderEl.style.display = collSec.show_finder === false ? 'none' : '';
-    const moodEl = document.getElementById('moodPortalSection');
-    if (moodEl) moodEl.style.display = collSec.show_mood === false ? 'none' : '';
-
-    const setField = (root, selector, value, isHtml = false) => {
-      if (!root || !value) return;
-      const target = root.querySelector(selector);
-      if (!target) return;
-      if (isHtml) target.innerHTML = formatHomeText(value);
-      else target.textContent = value;
-    };
-
-    const cpEl = document.getElementById('customPerfumeSection');
-    setField(cpEl, '[data-i18n="cp_eyebrow"]', getHomeText('customPerfumeSection', 'eyebrow'));
-    setField(cpEl, '[data-i18n-html="cp_title"]', getHomeText('customPerfumeSection', 'title'), true);
-    setField(cpEl, '[data-i18n="cp_desc"]', getHomeText('customPerfumeSection', 'text'));
-    setField(cpEl, '[data-i18n="cp_cta"]', getHomeText('customPerfumeSection', 'cta'));
-
-    const collEl = document.getElementById('collection');
-    setField(collEl, '[data-i18n="coll_eyebrow"]', getHomeText('collection', 'eyebrow'));
-    setField(collEl, '[data-i18n-html="coll_title"]', getHomeText('collection', 'title'), true);
-
-    const storyEl = document.getElementById('story');
-    setField(storyEl, '#storyEyebrow', getHomeText('story', 'eyebrow'));
-
-    const quoteEl = document.getElementById('quoteBand');
-    setField(quoteEl, '[data-i18n-html="quote_text"]', getHomeText('quoteBand', 'text'), true);
-    setField(quoteEl, '[data-i18n="quote_caption"]', getHomeText('quoteBand', 'caption'));
-
-    const newsEl = document.getElementById('newsletterSection');
-    setField(newsEl, '[data-i18n="news_eyebrow"]', getHomeText('newsletterSection', 'eyebrow'));
-    setField(newsEl, '[data-i18n-html="news_title"]', getHomeText('newsletterSection', 'title'), true);
-    setField(newsEl, '[data-i18n="news_text"]', getHomeText('newsletterSection', 'text'));
+  function scrollToCollection() {
+    const collection = $('#collection');
+    if (collection?.hidden && storeLayout) {
+      const target = new URL(storeLayout.href('shop'), location.href);
+      if (query) target.searchParams.set('q', query);
+      target.hash = 'collection';
+      location.assign(target.href);
+    } else collection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function applyAnnouncements(data) {
@@ -1677,7 +1605,7 @@
     }
 
     // 5. Dynamic Homepage Sections Layout & Overrides
-    applyHomeLayout();
+    applyStoreLayout();
   }
 
   function loadAnnouncements() {
@@ -1704,7 +1632,8 @@
           storewide_discount_scope: parsed.storewide_discount_scope || 'only_no_custom',
           storewide_discount_badge: parsed.storewide_discount_badge || '',
           values_strip: parsed.values_strip || null,
-          home_layout: parsed.home_layout || null
+          home_layout: parsed.home_layout || null,
+          store_layout: parsed.store_layout
         });
       }
     } catch (_) {}
@@ -2340,6 +2269,7 @@
 
   function startHeroAutoCycle() {
     clearInterval(heroAutoTimer);
+    if (storeLayoutPreview?.mode === 'visual') return;
     if (heroSlidesList.length <= 1) {
       heroAutoTimer = null;
       return;
@@ -2367,7 +2297,8 @@
     const addBtn = hero.querySelector('#hstageAddBtn');
 
     if (priceNowEl) {
-      priceNowEl.textContent = money(pricing.price);
+      priceNowEl.querySelector('.hstage-price-amount').textContent = moneyAmount(pricing.price);
+      priceNowEl.querySelector('.hstage-price-currency').textContent = moneyCurrency();
       if (animatePop) {
         priceNowEl.classList.remove('is-pop');
         void priceNowEl.offsetWidth;
@@ -2484,7 +2415,7 @@
           <div class="hstage-col-meta">
             <div class="hstage-meta-top">
               <div class="hstage-price-block">
-                <span class="hstage-price-now" id="hstagePriceNow"></span>
+                <span class="hstage-price-now" id="hstagePriceNow"><bdi class="hstage-price-amount" dir="ltr"></bdi> <span class="hstage-price-currency"></span></span>
                 <div class="hstage-price-old-row" id="hstagePriceOldRow" hidden>
                   <del class="hstage-price-old" id="hstagePriceOld"></del>
                   <span class="hstage-discount-badge" id="hstageDiscountBadge"></span>
@@ -2696,6 +2627,7 @@
   }
 
   function renderHeroProduct(slideDir = 0) {
+    if (storePage !== 'home') return;
     const hero = $('#heroProduct');
     if (!hero) return;
     const isAr = currentLang === 'ar';
@@ -3374,7 +3306,7 @@
           $('#searchBar')?.classList.remove('open');
           query = trimmed;
           renderProducts();
-          document.querySelector('#collection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          scrollToCollection();
         });
       }
     } else {
@@ -3426,7 +3358,7 @@
           if (input) input.value = '';
           query = '';
           renderProducts();
-          document.querySelector('#collection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          scrollToCollection();
         });
       }
     }
@@ -3523,6 +3455,7 @@
   }
 
   function renderProducts() {
+    if (storePage !== 'home' && storePage !== 'shop') return;
     const t = I18N[currentLang];
 
     // Update Brand Filter Dropdown & Chips
@@ -3573,31 +3506,6 @@
       brandChipsBar.innerHTML = chipsHtml;
     }
 
-    // Toggle Gifts & Custom Box Builder Banner
-    const giftsBanner = $('#giftsBuilderBanner');
-    if (giftsBanner) {
-      if (activeFilter === 'gifts') {
-        giftsBanner.style.display = 'block';
-        giftsBanner.innerHTML = `
-          <div class="gifts-builder-banner">
-            <div class="gbb-glow" aria-hidden="true"></div>
-            <div class="gbb-content">
-              <span class="gbb-badge"><span>🎁</span> ${t.gift_builder_badge}</span>
-              <h3 class="gbb-title">${t.gift_builder_title}</h3>
-              <p class="gbb-desc">${t.gift_builder_desc}</p>
-            </div>
-            <button type="button" class="btn-open-gift-builder" id="btnOpenGiftBuilder">
-              <span>✨</span> ${t.gift_builder_btn}
-            </button>
-          </div>
-        `;
-        $('#btnOpenGiftBuilder')?.addEventListener('click', openGiftBuilderModal);
-      } else {
-        giftsBanner.style.display = 'none';
-        giftsBanner.innerHTML = '';
-      }
-    }
-
     const visible = products.filter(product => {
       if (product.name.startsWith('__system_') || product.in_stock === false) return false;
       const d = unpackProduct(product);
@@ -3608,12 +3516,8 @@
         : (pCat === 'women' || pCat.includes('نسائ') || pCat.includes('her')) ? 'women'
         : (pCat === 'men' || pCat.includes('رجال') || pCat.includes('him')) ? 'men' : 'unisex';
 
-      // 1. Gender / Category Filter: 'all', 'women', 'men', 'unisex', 'gifts'
-      // Unisex fragrances appear in Women and Men, and appear alone when Unisex is selected
-      // Gifts appear when 'gifts' is active or in 'all'
-      if (activeFilter === 'gifts') {
-        if (normCat !== 'gifts') return false;
-      } else if (activeFilter === 'women') {
+      // Unisex fragrances also appear under the Women and Men filters.
+      if (activeFilter === 'women') {
         if (normCat !== 'women' && normCat !== 'unisex') return false;
       } else if (activeFilter === 'men') {
         if (normCat !== 'men' && normCat !== 'unisex') return false;
@@ -3770,7 +3674,7 @@
       activeBrand = brandBadge.dataset.brandFilter;
       if ($('#collectionBrandFilter')) $('#collectionBrandFilter').value = activeBrand;
       renderProducts();
-      document.querySelector('#collection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToCollection();
     }
   });
 
@@ -3813,7 +3717,6 @@
           })()}
         </div>
         <div class="detail-title-col">
-          <p class="eyebrow"><span></span> ${currentLang === 'ar' ? 'تفاصيل العطر' : 'Fragrance Profile'}</p>
           <h2 id="detailProdName">${escapeHtml(prodName)}</h2>
           ${prodSub ? `<p class="detail-sub">${escapeHtml(prodSub)}</p>` : ''}
           <div class="detail-price-row">
@@ -3867,14 +3770,18 @@
     }
   });
 
+  let catalogReceived = false;
   let lastCatalogSignature = products.length ? JSON.stringify(products) : '';
   window.roohStore = {
     setProducts(rows) {
       const cleaned = window.RoohPrivacy
         ? window.RoohPrivacy.sanitizePublicCatalog(rows)
         : (Array.isArray(rows) ? rows.filter(p => !String(p?.name || '').startsWith('__system_')) : []);
+      const firstLoad = !catalogReceived;
+      catalogReceived = true;
       const nextSig = JSON.stringify(cleaned);
       if (nextSig === lastCatalogSignature && products.length) {
+        if (firstLoad) updateCart();
         return;
       }
       lastCatalogSignature = nextSig;
@@ -3958,12 +3865,15 @@
     }, 650);
   }
 
+  const GIFT_TIERS = window.RoohConstants?.GIFT_TIERS || window.RoohOrderSecurity?.DEFAULT_GIFT_TIERS || {};
+
   function resolveCartItemPricing(row) {
     if (!row) return { price: 0, originalPrice: 0, hasDiscount: false };
     if (row.is_custom_box) {
       const tierId = window.RoohOrderSecurity?.resolveGiftTierId(row, GIFT_TIERS) || Number(row.tier_id) || 2;
       const tier = GIFT_TIERS[tierId] || GIFT_TIERS[2];
-      return { price: Number(tier.price || 0), originalPrice: Number(tier.price || 0), hasDiscount: false };
+      const price = Number(tier?.price || 0);
+      return { price, originalPrice: price, hasDiscount: false };
     }
     const product = products.find(item => String(item.id) === String(row.id));
     if (!product) return { price: 0, originalPrice: 0, hasDiscount: false };
@@ -3996,6 +3906,32 @@
     return { price: activePrice, originalPrice, hasDiscount };
   }
 
+  function updateCheckoutPage(count, total) {
+    if (storePage !== 'checkout') return;
+    const summary = $('#checkoutPageItems');
+    const complete = $('#orderSuccess')?.hidden === false;
+    const empty = count === 0 && !storeLayoutPreview && !complete;
+    const pendingProducts = cart.some(row => !row.is_custom_box && !products.some(p => String(p.id) === String(row.id)));
+    $('#checkoutPageEmpty').hidden = !empty;
+    $('#checkoutFormView').hidden = empty || complete;
+    $('#checkoutModal').hidden = empty;
+    const submit = $('#checkoutForm button[type="submit"]');
+    if (submit) submit.disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pendingProducts;
+    $('#checkoutPageSubtotal').textContent = money(total);
+    const rows = cart.map(row => {
+      const product = products.find(p => String(p.id) === String(row.id));
+      const name = row.is_custom_box ? row.name : (currentLang === 'en' ? product?.latin || product?.name : product?.name);
+      const line = document.createElement('li');
+      const details = document.createElement('span');
+      details.textContent = [name || I18N[currentLang].checkout_loading_item, row.selectedSize, '× ' + formatDigits(row.qty)].filter(Boolean).join(' · ');
+      const price = document.createElement('strong');
+      price.textContent = product || row.is_custom_box ? money(resolveCartItemPricing(row).price * row.qty) : '—';
+      line.append(details, price);
+      return line;
+    });
+    summary.replaceChildren(...rows);
+  }
+
   function updateCart() {
     if (window.RoohOrderSecurity) {
       cart = window.RoohOrderSecurity.sanitizeCartArray(cart);
@@ -4003,7 +3939,7 @@
     cart = cart.filter(row => {
       const qty = Number(row.qty);
       if (!Number.isInteger(qty) || qty < 1 || qty > 50) return false;
-      return row.is_custom_box || products.some(product => String(product.id) === String(row.id));
+      return row.is_custom_box || !catalogReceived || products.some(product => String(product.id) === String(row.id));
     });
     const count = cart.reduce((sum, row) => sum + row.qty, 0);
     $('#cartCount').textContent = formatDigits(count);
@@ -4061,35 +3997,7 @@
     const total = cart.reduce((sum, row) => sum + resolveCartItemPricing(row).price * row.qty, 0);
     $('#cartTotal').textContent = money(total);
     $('#checkoutTotal').textContent = money(total);
-
-    // Free shipping tracker
-    const freeShipThreshold = 1500;
-    const freeShipBar = $('#freeShippingBar');
-    const freeShipFill = $('#freeShippingFill');
-    const freeShipLabel = $('#freeShippingLabel');
-    if (freeShipBar && freeShipFill && freeShipLabel) {
-      const remaining = freeShipThreshold - total;
-      if (count === 0) {
-        freeShipBar.classList.remove('fs-unlocked');
-        freeShipFill.style.width = '0%';
-        freeShipLabel.innerHTML = currentLang === 'ar'
-          ? `متبقي <strong>${money(freeShipThreshold)}</strong> للحصول على شحن مجاني 🚚`
-          : `Add <strong>${money(freeShipThreshold)}</strong> more for FREE shipping 🚚`;
-      } else if (remaining <= 0) {
-        freeShipBar.classList.add('fs-unlocked');
-        freeShipFill.style.width = '100%';
-        freeShipLabel.innerHTML = currentLang === 'ar'
-          ? '🎉 <strong>مبروك!</strong> طلبك مؤهل للشحن المجاني بالكامل!'
-          : '🎉 <strong>Congrats!</strong> You unlocked FREE shipping!';
-      } else {
-        freeShipBar.classList.remove('fs-unlocked');
-        const pct = Math.min(Math.max((total / freeShipThreshold) * 100, 0), 100);
-        freeShipFill.style.width = `${pct}%`;
-        freeShipLabel.innerHTML = currentLang === 'ar'
-          ? `متبقي <strong>${money(remaining)}</strong> للحصول على شحن مجاني 🚚`
-          : `Add <strong>${money(remaining)}</strong> more for FREE shipping 🚚`;
-      }
-    }
+    updateCheckoutPage(count, total);
 
     saveCart();
   }
@@ -4155,235 +4063,6 @@
     activeFilter = button.dataset.filter;
     renderProducts();
   }));
-
-  // ── Custom Gift Box Interactive Builder ──────────────────────────────────
-  const giftModal = $('#giftBoxBuilderModal');
-  const giftContainer = $('#giftBuilderContainer');
-  let giftSelectedTier = 2; // Default 2 perfumes
-  let giftSelectedPerfumeIds = [];
-  let giftCardMessage = '';
-
-  const GIFT_TIERS = {
-    2: { id: 2, key: 'gift_tier_2', title_ar: 'بوكس الثنائيات الملكي (عطرين ٥٠ مل)', title_en: 'Royal Duo Box (2 Perfumes 50ml)', price: 2800, max: 2, sub_ar: 'اختر عطرين فاخرين مع كارت إهداء وتغليف ملكي', sub_en: 'Choose 2 luxury fragrances + card & velvet box' },
-    3: { id: 3, key: 'gift_tier_3', title_ar: 'بوكس الترويكا الملكي (٣ عطور ٥٠ مل)', title_en: 'Elite Trio Box (3 Perfumes 50ml)', price: 3900, max: 3, sub_ar: 'اختر ٣ عطور مفضلة مع كارت إهداء وتغليف ملكي', sub_en: 'Choose 3 favorite fragrances + card & velvet box' },
-    4: { id: 4, key: 'gift_tier_4', title_ar: 'بوكس النخبة الملكي (٤ عطور ٥٠ مل)', title_en: 'Masterpiece Box (4 Perfumes 50ml)', price: 4900, max: 4, sub_ar: 'المجموعة الكاملة ٤ عطور مع كارت إهداء وتغليف ملكي', sub_en: 'Complete 4-perfume collection + card & velvet box' }
-  };
-
-  function openGiftBuilderModal() {
-    giftSelectedTier = 2;
-    giftSelectedPerfumeIds = [];
-    giftCardMessage = '';
-    renderGiftBuilder();
-    if (giftModal) {
-      giftModal.classList.add('open');
-      document.body.classList.add('modal-open');
-    }
-  }
-
-  function closeGiftBuilderModal() {
-    if (giftModal) {
-      giftModal.classList.remove('open');
-      document.body.classList.remove('modal-open');
-    }
-  }
-
-  function renderGiftBuilder() {
-    if (!giftContainer) return;
-    const isAr = currentLang === 'ar';
-    const t = I18N[currentLang];
-    const currentTier = GIFT_TIERS[giftSelectedTier] || GIFT_TIERS[2];
-
-    // Selectable perfumes: In-stock non-gift fragrances
-    const candidatePerfumes = products.filter(p => {
-      if (p.name.startsWith('__system_') || p.in_stock === false) return false;
-      const pCat = (p.category || '').toLowerCase();
-      if (pCat === 'gifts' || pCat.includes('هد') || pCat.includes('gift') || pCat.includes('box')) return false;
-      return true;
-    });
-
-    const isComplete = giftSelectedPerfumeIds.length === currentTier.max;
-
-    giftContainer.innerHTML = `
-      <div class="gb-header">
-        <span class="gb-badge"><span>🎁</span> ${t.gift_builder_badge}</span>
-        <h2 class="gb-title" id="giftBuilderTitle">${t.gift_modal_title}</h2>
-        <p class="gb-desc">${t.gift_builder_desc}</p>
-      </div>
-
-      <!-- Tiers Selection -->
-      <div class="gb-tiers-row">
-        ${[2, 3, 4].map(tierId => {
-          const tier = GIFT_TIERS[tierId];
-          const isAct = giftSelectedTier === tierId ? 'active' : '';
-          return `
-            <div class="gb-tier-card ${isAct}" data-tier-id="${tierId}" role="button" tabindex="0">
-              <div class="gb-tier-name">${isAr ? tier.title_ar : tier.title_en}</div>
-              <div class="gb-tier-sub">${isAr ? tier.sub_ar : tier.sub_en}</div>
-              <div class="gb-tier-price">${money(tier.price)}</div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-
-      <!-- Perfumes Selection -->
-      <div class="gb-picker-status">
-        <span>${t.gift_select_fragrances}</span>
-        <span class="gb-picker-counter">${isAr ? `تم اختيار: ${arabicDigits(giftSelectedPerfumeIds.length)} من ${arabicDigits(currentTier.max)} عطور` : `Selected: ${giftSelectedPerfumeIds.length} of ${currentTier.max}`}</span>
-      </div>
-
-      <div class="gb-perfumes-grid">
-        ${candidatePerfumes.map(p => {
-          const isSel = giftSelectedPerfumeIds.includes(String(p.id));
-          const pName = isAr ? p.name : (p.latin || p.name);
-          const pBrand = p.brand || 'رُوح';
-          const safeGbImg = safeMediaUrl(p.image_url, '');
-          return `
-            <div class="gb-perfume-chip ${isSel ? 'selected' : ''}" data-perfume-id="${escapeHtml(p.id)}" role="button" tabindex="0">
-              <span class="gb-chip-check">${isSel ? '✓' : '＋'}</span>
-              ${safeGbImg ? `<img src="${escapeHtml(safeGbImg)}" class="gb-chip-thumb" alt="${escapeHtml(pName)}" loading="lazy">` : '<span style="font-size:24px;">🧴</span>'}
-              <span class="gb-chip-name">${escapeHtml(pName)}</span>
-              <small class="gb-chip-brand">${escapeHtml(pBrand)}</small>
-            </div>
-          `;
-        }).join('')}
-      </div>
-
-      <!-- Dedication Card Message -->
-      <div class="gb-card-field">
-        <label for="gbCardInput" style="display:block; font-size:12px; margin-bottom:6px; font-weight:600; color:var(--ink);">
-          💌 ${t.gift_card_msg_label}
-        </label>
-        <textarea id="gbCardInput" class="gb-card-input" placeholder="${escapeHtml(t.gift_card_msg_ph)}">${escapeHtml(giftCardMessage)}</textarea>
-      </div>
-
-      <!-- Footer & Actions -->
-      <div class="gb-footer">
-        <div class="gb-price-block">
-          <span class="gb-price-label">${isAr ? 'السعر الإجمالي للبوكس الملكي:' : 'Total Box Price:'}</span>
-          <span class="gb-price-val">${money(currentTier.price)}</span>
-        </div>
-        <div class="gb-actions-row">
-          <button type="button" class="btn-gb-cart" id="btnGbAddToCart" ${!isComplete ? 'disabled' : ''}>
-            ${t.gift_add_to_cart}
-          </button>
-          <button type="button" class="btn-gb-wa" id="btnGbOrderWa" ${!isComplete ? 'disabled' : ''}>
-            <span>💬</span> ${t.gift_order_wa}
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  // Handle Gift Builder Interactions
-  giftContainer?.addEventListener('click', e => {
-    // 1. Tier Card Selection
-    const tierCard = e.target.closest('.gb-tier-card');
-    if (tierCard) {
-      const newTierId = parseInt(tierCard.dataset.tierId, 10);
-      if (newTierId && GIFT_TIERS[newTierId]) {
-        giftSelectedTier = newTierId;
-        const max = GIFT_TIERS[newTierId].max;
-        if (giftSelectedPerfumeIds.length > max) {
-          giftSelectedPerfumeIds = giftSelectedPerfumeIds.slice(0, max);
-        }
-        renderGiftBuilder();
-      }
-      return;
-    }
-
-    // 2. Perfume Chip Toggle
-    const chip = e.target.closest('.gb-perfume-chip');
-    if (chip) {
-      const pId = String(chip.dataset.perfumeId);
-      const currentTier = GIFT_TIERS[giftSelectedTier] || GIFT_TIERS[2];
-      const idx = giftSelectedPerfumeIds.indexOf(pId);
-      if (idx !== -1) {
-        giftSelectedPerfumeIds.splice(idx, 1);
-      } else {
-        if (giftSelectedPerfumeIds.length < currentTier.max) {
-          giftSelectedPerfumeIds.push(pId);
-        } else {
-          showToast(currentLang === 'ar' ? `لقد اكتمل عدد عطور البوكس (${arabicDigits(currentTier.max)} عطور)` : `Box capacity reached (${currentTier.max} perfumes)`);
-          return;
-        }
-      }
-      renderGiftBuilder();
-      return;
-    }
-
-    // 3. Add to Cart Button
-    const addCartBtn = e.target.closest('#btnGbAddToCart');
-    if (addCartBtn && !addCartBtn.disabled) {
-      const currentTier = GIFT_TIERS[giftSelectedTier] || GIFT_TIERS[2];
-      const isAr = currentLang === 'ar';
-      const selectedNames = giftSelectedPerfumeIds.map(id => {
-        const p = products.find(prod => String(prod.id) === String(id));
-        return p ? (isAr ? p.name : (p.latin || p.name)) : '';
-      }).filter(Boolean);
-
-      const customBoxRow = {
-        id: `custom_box_${Date.now()}`,
-        tier_id: currentTier.id,
-        name: isAr ? currentTier.title_ar : currentTier.title_en,
-        latin: currentTier.title_en,
-        is_custom_box: true,
-        qty: 1,
-        perfume_ids: [...giftSelectedPerfumeIds],
-        box_items: selectedNames,
-        card_message: giftCardMessage.trim()
-      };
-
-      cart.push(customBoxRow);
-      updateCart();
-      closeGiftBuilderModal();
-      drawer(true);
-      showToast(isAr ? 'تمت إضافة بوكس الهدايا الملكي إلى سلتك 🎁' : 'Royal Gift Box added to your bag 🎁');
-      return;
-    }
-
-    // 4. WhatsApp Direct Order Button
-    const waBtn = e.target.closest('#btnGbOrderWa');
-    if (waBtn && !waBtn.disabled) {
-      const currentTier = GIFT_TIERS[giftSelectedTier] || GIFT_TIERS[2];
-      const isAr = currentLang === 'ar';
-      const selectedNames = giftSelectedPerfumeIds.map(id => {
-        const p = products.find(prod => String(prod.id) === String(id));
-        return p ? (isAr ? p.name : (p.latin || p.name)) : '';
-      }).filter(Boolean);
-
-      let msg = '';
-      if (isAr) {
-        msg = `مرحباً رُوح، أود طلب بوكس هدايا ملكي مخصص:\n` +
-          `🎁 *البوكس:* ${currentTier.title_ar}\n` +
-          `🌸 *العطور المختارة:*\n${selectedNames.map((n, i) => `  ${i + 1}. ${n}`).join('\n')}\n` +
-          (giftCardMessage.trim() ? `💌 *رسالة كارت الإهداء:* "${giftCardMessage.trim()}"\n` : '') +
-          `💰 *السعر الإجمالي:* ${money(currentTier.price)}\n` +
-          `أرجو تأكيد الطلب والتوصيل 🌸`;
-      } else {
-        msg = `Hello Rou7, I would like to order a curated Royal Gift Box:\n` +
-          `🎁 *Box:* ${currentTier.title_en}\n` +
-          `🌸 *Selected Fragrances:*\n${selectedNames.map((n, i) => `  ${i + 1}. ${n}`).join('\n')}\n` +
-          (giftCardMessage.trim() ? `💌 *Card Message:* "${giftCardMessage.trim()}"\n` : '') +
-          `💰 *Total Price:* ${money(currentTier.price)}\n` +
-          `Please confirm my order 🌸`;
-      }
-      window.open(`${WHATSAPP_BASE_URL}&text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-      closeGiftBuilderModal();
-      return;
-    }
-  });
-
-  // Keep card message updated on typing
-  giftContainer?.addEventListener('input', e => {
-    if (e.target.id === 'gbCardInput') {
-      giftCardMessage = e.target.value;
-    }
-  });
-
-  $('#giftBuilderClose')?.addEventListener('click', closeGiftBuilderModal);
-  giftModal?.addEventListener('click', e => {
-    if (e.target === giftModal) closeGiftBuilderModal();
-  });
 
   $('#productGrid')?.addEventListener('click', event => {
     const qvBtn = event.target.closest('[data-quickview], [data-explore]');
@@ -4928,7 +4607,7 @@
       if (dropdown) dropdown.hidden = true;
       $('#searchBar')?.classList.remove('open');
       renderProducts();
-      document.querySelector('#collection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToCollection();
     } else if (event.key === 'Escape') {
       $('#searchBar')?.classList.remove('open');
       const dropdown = $('#searchLiveDropdown');
@@ -4968,32 +4647,34 @@
 
   $('#newsletterForm')?.addEventListener('submit', async event => {
     event.preventDefault();
-    const email = $('#emailInput').value.trim();
-    if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
-      try {
-        await supaFetch('newsletter', { method: 'POST', body: { email } });
-      } catch (err) {
-        if (!err.message.includes('duplicate')) console.warn('Newsletter:', err);
+    const form = event.currentTarget;
+    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    const input = form.querySelector('#emailInput');
+    const email = input.value.trim();
+    submit.disabled = true;
+    try {
+      await supaFetch('newsletter', { method: 'POST', body: { email } });
+    } catch (err) {
+      if (!/23505|duplicate/i.test(err.message)) {
+        showToast(I18N[currentLang].toast_newsletter_error);
+        return;
       }
+    } finally {
+      submit.disabled = false;
     }
-    event.currentTarget.reset();
+    if (input.value.trim() === email) form.reset();
     showToast(I18N[currentLang].toast_newsletter);
   });
 
   $('#checkoutButton')?.addEventListener('click', () => {
     if (!cart.length) return;
-    drawer(false);
-    const modal = $('#checkoutModal');
-    if (modal) modal.classList.add('open');
-    const formView = $('#checkoutFormView');
-    if (formView) formView.hidden = false;
-    const successView = $('#orderSuccess');
-    if (successView) successView.hidden = true;
-
-    // Track checkout visit
-    if (window.RoohAnalytics) {
-      const cartValue = cart.reduce((sum, item) => sum + resolveCartItemPricing(item).price * item.qty, 0);
-      window.RoohAnalytics.trackCheckoutVisit(cartValue, cart.length);
+    if (storePage === 'checkout') {
+      drawer(false);
+      $('#checkoutTitle')?.scrollIntoView({ block: 'center' });
+    } else {
+      const checkout = storeLayout?.href('checkout') || 'index.html?page=checkout';
+      location.assign(storeLayout?.previewHref(checkout, storeLayoutPreview) || checkout);
     }
   });
 
@@ -5002,13 +4683,27 @@
     if (event.target.id === 'checkoutModal') $('#checkoutModal')?.classList.remove('open');
   });
 
+  $('#checkoutForm')?.addEventListener('input', event => {
+    if (event.target.getAttribute('aria-invalid') !== 'true') return;
+    event.target.removeAttribute('aria-invalid');
+    event.target.removeAttribute('aria-describedby');
+    $('#checkoutFormFeedback').textContent = '';
+  });
+
   $('#checkoutForm')?.addEventListener('submit', async event => {
     event.preventDefault();
+    if (checkoutSubmitting || storeLayoutPreview || !cart.length || cart.some(row => !row.is_custom_box && !products.some(p => String(p.id) === String(row.id)))) return;
 
     const form    = event.currentTarget;
     const name    = form.name.value.trim();
     const phone   = form.phone.value.trim();
     const address = form.address.value.trim();
+    const feedback = $('#checkoutFormFeedback');
+    feedback.textContent = '';
+    form.querySelectorAll('[aria-invalid="true"]').forEach(field => {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    });
 
     let validated;
     try {
@@ -5017,7 +4712,22 @@
         : null;
       if (!validated) throw new Error('Order security module missing');
     } catch (valErr) {
-      showToast(valErr?.code === 'INVALID_QUANTITY' ? I18N[currentLang].checkout_invalid_qty : I18N[currentLang].checkout_rpc_error);
+      const fieldErrors = {
+        INVALID_NAME: ['name', 'checkout_invalid_name'],
+        INVALID_PHONE: ['phone', 'checkout_invalid_phone'],
+        INVALID_ADDRESS: ['address', 'checkout_invalid_address'],
+      };
+      const issue = fieldErrors[valErr?.code];
+      if (issue) {
+        const [fieldName, message] = issue;
+        const field = form.elements.namedItem(fieldName);
+        feedback.textContent = I18N[currentLang][message];
+        field.setAttribute('aria-invalid', 'true');
+        field.setAttribute('aria-describedby', feedback.id);
+        field.focus();
+      } else {
+        feedback.textContent = I18N[currentLang][valErr?.code === 'INVALID_QUANTITY' ? 'checkout_invalid_qty' : 'checkout_rpc_error'];
+      }
       return;
     }
 
@@ -5025,8 +4735,10 @@
     try { waWindow = window.open('about:blank', '_blank'); } catch (_) {}
 
     const submitBtn = form.querySelector('[type=submit]');
+    const submitLabel = submitBtn.querySelector('[data-i18n="checkout_submit"]');
+    checkoutSubmitting = true;
     submitBtn.disabled = true;
-    submitBtn.textContent = I18N[currentLang].checkout_submitting;
+    submitLabel.textContent = I18N[currentLang].checkout_submitting;
 
     let orderNumber;
     let items;
@@ -5054,8 +4766,9 @@
       } catch (err) {
         console.error('ROOH: تعذر تسجيل الطلب عبر الخادم:', err);
         try { waWindow?.close(); } catch (_) {}
+        checkoutSubmitting = false;
         submitBtn.disabled = false;
-        submitBtn.innerHTML = `${I18N[currentLang].checkout_submit} <span class="arrow-icon">←</span>`;
+        submitLabel.textContent = I18N[currentLang].checkout_submit;
         if (err?.code === 'INSUFFICIENT_STOCK') {
           showToast(I18N[currentLang].checkout_stock_error);
         } else if (err?.code === 'INVALID_QUANTITY') {
@@ -5087,8 +4800,9 @@
       window.RoohAnalytics.trackOrderPlaced(orderNumber, total, items);
     }
 
+    checkoutSubmitting = false;
     submitBtn.disabled = false;
-    submitBtn.innerHTML = `${I18N[currentLang].checkout_submit} <span class="arrow-icon">←</span>`;
+    submitLabel.textContent = I18N[currentLang].checkout_submit;
 
     $('#orderNumber').textContent = orderNumber;
     $('#checkoutFormView').hidden = true;
@@ -5110,15 +4824,15 @@
 ━━━━━━━━━━━━━━━━━━
 📋 *Order ID:* #${orderNumber}
 👤 *Name:* ${name}
-📱 *Phone:* ${phone}
+📱 *Phone:* ${validated.phone}
 📍 *Address:* ${address}
 
 🛍️ *Ordered Fragrances:*
 ${itemsTextEn}
 
 ━━━━━━━━━━━━━━━━━━
-💰 *Total:* ${money(total)}
-🚚 *Shipping:* Calculated with customer support
+💰 *Fragrances subtotal:* ${money(total)}
+🚚 ${DELIVERY_TERMS.en.fee}
 ━━━━━━━━━━━━━━━━━━
 I would like to confirm my order please 🌸`;
     } else {
@@ -5135,15 +4849,15 @@ I would like to confirm my order please 🌸`;
 ━━━━━━━━━━━━━━━━━━
 📋 *رقم الطلب:* #${orderNumber}
 👤 *الاسم:* ${name}
-📱 *الهاتف:* ${phone}
+📱 *الهاتف:* ${validated.phone}
 📍 *العنوان:* ${address}
 
 🛍️ *تفاصيل العطور المطلوبة:*
 ${itemsTextAr}
 
 ━━━━━━━━━━━━━━━━━━
-💰 *الإجمالي:* ${money(total)}
-🚚 *الشحن:* يُحدد مع خدمة العملاء
+💰 *إجمالي العطور:* ${money(total)}
+🚚 ${DELIVERY_TERMS.ar.fee}
 ━━━━━━━━━━━━━━━━━━
 أود تأكيد طلبي من فضلكم 🌸`;
     }
@@ -5163,24 +4877,46 @@ ${itemsTextAr}
   });
 
   $('#finishOrder')?.addEventListener('click', () => {
+    if (storePage === 'checkout') {
+      location.assign(storeLayout?.href('shop') || 'index.html?page=shop');
+      return;
+    }
     $('#checkoutModal')?.classList.remove('open');
     $('#checkoutForm')?.reset();
     window.scrollTo({top:0, behavior:'smooth'});
   });
 
+  const trackingDialog = $('#trackingModal');
+  let trackingTrigger = null;
+  let trackingRequest = 0;
+
+  function closeTrackingDialog() {
+    if (!trackingDialog?.classList.contains('open')) return;
+    ++trackingRequest;
+    trackingDialog.classList.remove('open');
+    trackingTrigger?.focus();
+    trackingTrigger = null;
+  }
+
   $('#trackingLink')?.addEventListener('click', event => {
     event.preventDefault();
-    $('#trackingModal')?.classList.add('open');
-    const tr = $('#trackingResult');
-    if (tr) tr.textContent = '';
+    trackingTrigger = event.currentTarget;
+    trackingDialog.classList.add('open');
+    $('#trackingResult').textContent = '';
+    requestAnimationFrame(() => {
+      if (trackingDialog.classList.contains('open') && !trackingDialog.contains(document.activeElement)) {
+        $('#trackingInput').focus({ preventScroll: true });
+      }
+    });
   });
-  $('#trackingClose')?.addEventListener('click', () => $('#trackingModal')?.classList.remove('open'));
-  $('#trackingModal')?.addEventListener('click', event => {
-    if (event.target.id === 'trackingModal') $('#trackingModal')?.classList.remove('open');
+  $('#trackingClose')?.addEventListener('click', closeTrackingDialog);
+  trackingDialog?.addEventListener('click', event => {
+    if (event.target === trackingDialog) closeTrackingDialog();
   });
 
   $('#trackingForm')?.addEventListener('submit', async event => {
     event.preventDefault();
+    const request = ++trackingRequest;
     const rawOrder = $('#trackingInput')?.value || '';
     const rawLast4 = $('#trackingPhoneLast4')?.value || '';
     const result  = $('#trackingResult');
@@ -5210,10 +4946,12 @@ ${itemsTextAr}
             p_phone_last4: parsed.phoneLast4,
           }
         );
+        if (request !== trackingRequest) return;
         if (order && order.found) {
           const statusMap = {
             pending:   currentLang === 'ar' ? 'قيد المراجعة — فريق رُوح هيتواصل معاك قريباً' : 'Under Review — Rou7 team will contact you shortly',
             confirmed: currentLang === 'ar' ? 'تم تأكيد الطلب ✓' : 'Order Confirmed ✓',
+            processing: currentLang === 'ar' ? 'طلبك قيد التجهيز' : 'Your order is being prepared',
             shipped:   currentLang === 'ar' ? 'الطلب في الطريق إليك 🚚' : 'Order in transit 🚚',
             delivered: currentLang === 'ar' ? 'تم التسليم بنجاح ✓' : 'Delivered Successfully ✓',
             cancelled: currentLang === 'ar' ? 'تم إلغاء الطلب — تواصل معنا للمساعدة' : 'Order Cancelled — Contact support for assistance',
@@ -5226,6 +4964,7 @@ ${itemsTextAr}
       }
     }
 
+    if (request !== trackingRequest) return;
     let lastOrder = null;
     try { lastOrder = JSON.parse(localStorage.getItem('rooh-last-order') || 'null'); } catch (_) {}
     if (lastOrder?.id === parsed.orderNumber && (!lastOrder.phoneLast4 || lastOrder.phoneLast4 === parsed.phoneLast4)) {
@@ -5237,7 +4976,19 @@ ${itemsTextAr}
     }
   });
 
-  // Apply initial language state
+  if (storePage === 'checkout') {
+    const checkout = $('#checkoutModal');
+    checkout.removeAttribute('role');
+    checkout.removeAttribute('aria-modal');
+    checkout.removeAttribute('aria-labelledby');
+    $('#checkoutDelivery').append(checkout);
+    if (!storeLayoutPreview && cart.length && window.RoohAnalytics) {
+      const cartValue = cart.reduce((sum, item) => sum + resolveCartItemPricing(item).price * item.qty, 0);
+      window.RoohAnalytics.trackCheckoutVisit(cartValue, cart.length);
+    }
+  }
+  if (query && $('#searchInput')) $('#searchInput').value = query;
+  if (storePage !== 'home' && $('#brandHeaderStage')) $('#brandHeaderStage').href = 'index.html';
   setLanguage(currentLang, false);
 
   // ── Robust Loader Dismissal & Keyboard Controls ─────────────────────────
@@ -5287,14 +5038,23 @@ ${itemsTextAr}
   initHeaderBrandCinema();
 
   document.addEventListener('keydown', event => {
+    if (event.key === 'Tab' && trackingDialog?.classList.contains('open')) {
+      const focusable = [...trackingDialog.querySelectorAll('button:not([disabled]), input:not([disabled])')];
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!trackingDialog.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       drawer(false);
       $('#checkoutModal')?.classList.remove('open');
-      $('#trackingModal')?.classList.remove('open');
+      closeTrackingDialog();
       $('#mobileMenu')?.classList.remove('open');
       $('#searchBar')?.classList.remove('open');
-      $('#giftBoxBuilderModal')?.classList.remove('open');
-      if (typeof closeProductDetailModal === 'function') closeProductDetailModal();
+        if (typeof closeProductDetailModal === 'function') closeProductDetailModal();
       if (typeof closeScentQuiz === 'function') closeScentQuiz();
     }
   });

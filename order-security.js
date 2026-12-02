@@ -147,12 +147,15 @@
     });
   }
 
-  /**
-   * Normalizes phone digits and validates delivery checkout inputs before calling server RPC.
-   */
+  function normalizeDigits(value) {
+    const localizedDigits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';
+    return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => String(localizedDigits.indexOf(digit) % 10));
+  }
+
+  /** Normalizes phone digits and validates delivery details before calling the server. */
   function validateCheckoutInput({ name, phone, address, cart, giftTiers = DEFAULT_GIFT_TIERS }) {
     const cleanName = String(name || '').trim();
-    const cleanPhone = String(phone || '').trim();
+    const cleanPhone = normalizeDigits(phone).trim();
     const cleanAddress = String(address || '').trim();
     const phoneDigits = cleanPhone.replace(/[^0-9]/g, '');
 
@@ -179,8 +182,8 @@
    * Validates order number + 4-digit phone verification for IDOR-resistant public order tracking.
    */
   function validateTrackingInput({ orderNumber, phoneLast4 }) {
-    const cleanOrder = String(orderNumber || '').trim().replace(/^#+/, '').toUpperCase();
-    const cleanLast4 = String(phoneLast4 || '').replace(/[^0-9]/g, '');
+    const cleanOrder = normalizeDigits(orderNumber).trim().replace(/^#+/, '').toUpperCase();
+    const cleanLast4 = normalizeDigits(phoneLast4).trim();
     if (!/^RO-[A-Z0-9]{4,16}$/.test(cleanOrder)) {
       throw createValidationError('INVALID_ORDER_NUMBER', 'Invalid order number format');
     }

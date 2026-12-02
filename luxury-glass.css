@@ -27,9 +27,9 @@
   --glass-shadow-hover: 0 28px 64px rgba(75, 90, 60, 0.14), 0 8px 24px rgba(255, 143, 58, 0.12);
 
   /* Typography Pairings */
-  --font-display: "BBH Bogle", "Lalezar", "IBM Plex Sans Arabic", sans-serif;
-  --font-body: "BBH Bogle", "Lalezar", "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif;
-  --font-ui-clean: "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif;
+  --font-display: var(--font-locale-prefix,) "BBH Bogle", "Lalezar", "IBM Plex Sans Arabic", sans-serif;
+  --font-body: var(--font-locale-prefix,) "BBH Bogle", "Lalezar", "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif;
+  --font-ui-clean: var(--font-locale-prefix,) "IBM Plex Sans Arabic", "Plus Jakarta Sans", sans-serif;
 
   /* Motion & Spring Physics */
   --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
@@ -44,6 +44,21 @@
   --sp-8: 64px;
   --sp-10: 80px;
   --sp-12: 96px;
+}
+
+/* Each locale adds its primary family ahead of the existing fallbacks. */
+html:lang(ar) {
+  --font-locale-prefix: "Amiri Quran",;
+  --arabic-line-copy: 1.85;
+  --arabic-line-heading: 1.55;
+  --arabic-line-control: 1.65;
+}
+
+html:lang(en) {
+  --font-locale-prefix: "Google Sans",;
+  --font-english-prefix: var(--font-locale-prefix);
+  font-optical-sizing: auto;
+  font-variation-settings: "GRAD" 0;
 }
 
 /* ── Global Typography, Canvas & Overflow Safety ─────────────────────────── */
@@ -71,7 +86,7 @@ body.light {
 html[lang="en"]:not(:has(.admin-main)) body,
 html[dir="ltr"]:not(:has(.admin-main)) body,
 html[dir="ltr"]:not(:has(.admin-main)) body.light {
-  font-family: "BBH Bogle", "Lalezar", "Plus Jakarta Sans", sans-serif !important;
+  font-family: var(--font-locale-prefix,) "BBH Bogle", "Lalezar", "Plus Jakarta Sans", sans-serif !important;
   font-weight: 400;
   letter-spacing: 0.02em;
 }
@@ -79,7 +94,7 @@ html[dir="ltr"]:not(:has(.admin-main)) body.light {
 html[lang="ar"]:not(:has(.admin-main)) body,
 html[dir="rtl"]:not(:has(.admin-main)) body,
 html[dir="rtl"]:not(:has(.admin-main)) body.light {
-  font-family: "BBH Bogle", "Lalezar", "IBM Plex Sans Arabic", sans-serif !important;
+  font-family: var(--font-display) !important;
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -94,7 +109,7 @@ body:has(.admin-main) button,
 .admin-auth-gate button,
 .admin-sidebar,
 .admin-main {
-  font-family: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', 'Outfit', system-ui, sans-serif !important;
+  font-family: var(--font-locale-prefix,) 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', 'Outfit', system-ui, sans-serif !important;
   letter-spacing: 0 !important;
 }
 
@@ -358,7 +373,6 @@ main,
 .button,
 .btn-custom-order,
 .hero-bottle-trigger-btn,
-.quick-add,
 .btn-explore-notes,
 .btn-atomizer-spray,
 .btn-stock-save,
@@ -665,7 +679,7 @@ textarea:focus-visible {
 }
 
 .hero-info-hud,
-.modal-card,
+.modal-card:where(:not(.checkout-page-section *)),
 .cart-drawer {
   background: rgba(248, 243, 234, 0.82) !important;
   backdrop-filter: var(--glass-blur-heavy) !important;
@@ -675,7 +689,7 @@ textarea:focus-visible {
 }
 
 .hero-info-hud,
-.modal-card {
+.modal-card:where(:not(.checkout-page-section *)) {
   border-radius: 28px !important;
 }
 
@@ -730,7 +744,6 @@ body.light .prod-visual-stage {
 
 .pdp-inspired-card,
 .prod-desc-block,
-.trust-item,
 .pdp-card,
 .perf-pill-box,
 .sillage-hud {
@@ -1273,6 +1286,11 @@ html[dir="rtl"] .hero .hero-editorial-stage h1.hstage-title {
   letter-spacing: 0 !important;
 }
 
+html:lang(ar) .hero .hero-editorial-stage h1.hstage-title {
+  line-height: var(--arabic-line-heading) !important;
+  margin-block-end: .55em !important;
+}
+
 .hstage-inspired {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.88);
@@ -1557,8 +1575,23 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
   padding-block: 8px 2px;
 }
 
+.hstage-meta-top {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.hstage-price-block {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
 .hstage-price-now {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  column-gap: .25em;
   font-family: var(--font-display);
   font-size: clamp(30px, 3vw, 44px);
   font-weight: 400;
@@ -1567,15 +1600,22 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
   font-variant-numeric: tabular-nums;
 }
 
+.hstage-price-currency {
+  font-size: .55em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
 .hstage-price-now.is-pop {
   animation: hstagePricePop 0.36s var(--ease-luxury);
 }
 
 .hstage-price-old-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .hstage-price-old-row[hidden] {
@@ -1584,18 +1624,22 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 
 .hstage-price-old {
   font-size: 16px;
-  color: rgba(255, 255, 255, 0.52);
+  color: rgba(255, 255, 255, 0.72);
   text-decoration: line-through;
+  white-space: nowrap;
 }
 
 .hstage-discount-badge {
   font-size: 11px;
   font-weight: 700;
+  line-height: var(--arabic-line-control, 1.4);
   padding: 3px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
   border: 1px solid rgba(255, 255, 255, 0.28);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .hstage-size-block {
@@ -1913,6 +1957,15 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
     gap: 8px;
   }
 
+  .hstage-price-block {
+    justify-items: start;
+  }
+
+  .hstage-price-now,
+  .hstage-price-old-row {
+    justify-content: flex-start;
+  }
+
   .hstage-price-now {
     font-size: 24px;
   }
@@ -1999,6 +2052,77 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 }
 
 /* ── Reduced Motion Support ──────────────────────────────────────────────── */
+/* Amiri Quran needs room for descenders and marks in both text and controls. */
+html:lang(ar) body {
+  line-height: var(--arabic-line-copy);
+  word-spacing: .055em;
+}
+
+html:lang(ar) :is(
+  h1, h2, h3, h4, .prod-title-link, .hero-scroll-heading, .hero-product-title,
+  .mood-title, .hstage-price-now
+) {
+  line-height: var(--arabic-line-heading);
+  letter-spacing: normal;
+}
+
+html:lang(ar) :is(.prod-main-title, .analysis-heading, .admin-auth-card h1) {
+  margin-block-end: .45em;
+}
+
+html:lang(ar) :is(
+  .button, .desktop-nav a, .mobile-menu a, .filter, .brand-chip,
+  .hstage-pill-btn, .hstage-note-chip, .hstage-inspired, .hstage-tagline,
+  .hstage-cta-primary, .hstage-cta-secondary, .hstage-size-btn, .pdp-size-btn,
+  .fn-badge-phase, .fn-badge-name, .card-mood-match-pill, .status-pill, .cat-pill,
+  .p-level-meta strong, .p-level-meta small,
+  .dna-donut-center strong, .ppm-val, input, textarea, select
+) {
+  line-height: var(--arabic-line-control);
+  word-spacing: inherit;
+}
+
+html:lang(ar) :is(
+  .cp-consult-note, .quiz-opt-text small, .mood-subtitle, .mood-desc,
+  .cart-custom-box-notes, .cart-custom-box-card,
+  .pni-copy p, .admin-auth-sub, .admin-auth-error, .order-items-summary
+) {
+  line-height: var(--arabic-line-copy);
+}
+
+html:lang(ar) .hstage-inspired {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+html:lang(ar) #checkoutForm label {
+  font-size: 12px;
+}
+
+html:lang(ar) #checkoutForm :is(input, textarea) {
+  margin-block-start: 8px;
+}
+
+@media (max-width: 440px) {
+  html:lang(ar) body {
+    min-inline-size: 0;
+  }
+
+  html:lang(ar) :is(.filters, .collection-actions, .product-meta) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  html:lang(ar) .cp-action-col {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  html:lang(ar) .btn-custom-order {
+    white-space: normal;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rooh-orb,
   .hstage-bottle-wrap,

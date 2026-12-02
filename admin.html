@@ -7,7 +7,11 @@
   <meta name="theme-color" content="#E3D8C5"><meta name="description" content="لوحة إدارة رُوح | Rou7 Perfume">
   <title>لوحة رُوح | Rou7 Perfume</title><link rel="icon" type="image/png" href="assets/branding/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet"><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="luxury-glass.css">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="luxury-glass.css">
+  <link rel="stylesheet" href="store-editor.css">
 </head>
 <body class="light">
   <section class="admin-auth-gate" id="adminAuthGate" aria-labelledby="adminAuthTitle">
@@ -44,7 +48,7 @@
     </div>
   </section>
 
-  <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> تنسيق الصفحة الرئيسية</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span class="sidebar-user-meta"><strong>فريق رُوح</strong><small id="adminUserEmail" dir="ltr">مساحة الإدارة</small></span><button type="button" class="btn-admin-logout js-admin-logout" id="adminLogoutBtn" title="تسجيل الخروج">خروج</button></div></aside>
+  <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> محرّر المتجر</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span class="sidebar-user-meta"><strong>فريق رُوح</strong><small id="adminUserEmail" dir="ltr">مساحة الإدارة</small></span><button type="button" class="btn-admin-logout js-admin-logout" id="adminLogoutBtn" title="تسجيل الخروج">خروج</button></div></aside>
   <main class="admin-main" id="overview">
     <header class="admin-topbar">
       <div><span class="crumb">رُوح /</span> <span id="adminTopTitle">نظرة عامة</span></div>
@@ -73,10 +77,10 @@
       <div class="admin-table-filters">
         <input type="search" id="adminProdSearch" class="admin-search-input" placeholder="🔍 بحث في العطور بالاسم، البراند، أو التصنيف...">
         <select id="adminCatFilter" class="admin-filter-select" aria-label="تصنيف العطور">
-          <option value="all">كل الأصناف (نسائي / رجالي / للجميع / هدايا)</option>
+          <option value="all">كل الأصناف (نسائي / رجالي / للجنسين / هدايا)</option>
           <option value="women">نسائي</option>
           <option value="men">رجالي</option>
-          <option value="unisex">للجميع</option>
+          <option value="unisex" data-unisex-label>للجنسين</option>
           <option value="gifts">🎁 بوكسات وهدايا</option>
           <option value="__featured__">⭐ الأكثر مبيعاً (الواجهة)</option>
         </select>
@@ -234,7 +238,7 @@
           <small style="display:block; margin-bottom:6px; color:var(--admin-muted); font-size:11px;">عطر اليوم في قسم حكايتنا:</small>
           <div class="campaign-preview-card" id="spotlightPreviewCard" style="display:flex; gap:12px; align-items:center;">
             <div id="spotlightPreviewImgWrap" style="width:52px; height:52px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid var(--admin-line); display:grid; place-items:center; overflow:hidden; flex-shrink:0;">
-              <img id="spotlightPreviewImg" src="assets/bottles/coral-orange.png" style="max-width:100%; max-height:100%; object-fit:contain;" alt="">
+              <img id="spotlightPreviewImg" src="assets/products/nude-coral-png.webp" style="max-width:100%; max-height:100%; object-fit:contain;" alt="">
             </div>
             <div style="flex:1;">
               <span id="spotlightPreviewBadge" style="display:inline-block; font-size:9px; background:var(--pink); color:var(--navy); padding:2px 7px; border-radius:10px; font-weight:700; margin-bottom:3px;">✨ مختاراتنا اليوم</span>
@@ -247,21 +251,8 @@
       </div>
     </section>
 
-    <section class="homepage-panel" id="homepage-panel" style="margin-top:48px;">
-      <div class="panel-heading">
-        <div><p class="admin-kicker">ترتيب وتعديل أقسام المتجر</p><h2>🧩 تنسيق الصفحة الرئيسية</h2></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="button button-outline" href="index.html" target="_blank" rel="noopener noreferrer" style="padding:10px 14px;">معاينة المتجر ↗</a>
-          <button type="button" class="button button-outline" id="homeLayoutResetBtn" style="padding:10px 14px;">↺ استرجاع الترتيب الافتراضي</button>
-        </div>
-      </div>
-      <p class="home-layout-hint">اسحب الأقسام أو استخدم الأسهم لترتيبها، فعّل/أخفِ أي قسم، واضغط "تعديل النصوص" لتغيير العناوين. اترك أي خانة فاضية لاستخدام النص الافتراضي. اكتب الكلمة بين *نجمتين* لتظهر بالخط البرتقالي المميز.</p>
-      <div class="home-hero-pinned">🖼️ الواجهة الرئيسية (صورة العطر 3D) — ثابتة دائماً في أعلى الصفحة</div>
-      <ul class="home-sections-list" id="homeSectionsList"></ul>
-      <div class="campaign-actions">
-        <button class="button button-primary" type="button" id="saveHomeLayoutBtn">حفظ ونشر الترتيب فوراً <span>←</span></button>
-        <p id="homeLayoutStatus" role="status"></p>
-      </div>
+    <section class="store-editor" id="homepage-panel" aria-label="محرّر المتجر">
+      <div id="storeEditor"></div>
     </section>
 
     <section class="orders-panel" id="orders">
@@ -275,6 +266,7 @@
           <span class="local-label" id="ordersCountBadge">٠ طلبات</span>
         </div>
       </div>
+      <p id="orderStatusFeedback" class="admin-save-status" role="status"></p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -439,6 +431,7 @@
       </div>
 
       <!-- جدول إدارة المخزون الفوري -->
+      <p id="inventorySaveStatus" class="admin-save-status" role="status"></p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -621,7 +614,7 @@
         </div>
       </div>
 
-      <!-- KPI Summary Cards -->
+      <p id="trafficFeedback" class="admin-save-status" role="status"></p>
       <div class="sales-kpi-grid" id="trafficKpiGrid">
         <div class="sales-kpi-card">
           <span class="kpi-title">إجمالي الزيارات (Page Views)</span>
@@ -809,7 +802,7 @@
               <select id="prodCategory" name="category" required>
                 <option value="women">نسائي</option>
                 <option value="men">رجالي</option>
-                <option value="unisex">للجميع (Unisex)</option>
+                <option value="unisex" data-unisex-label>للجنسين</option>
                 <option value="gifts">🎁 بوكسات وهدايا فاخرة (Gifts & Boxes)</option>
               </select>
             </label>
@@ -1258,7 +1251,7 @@
       </div>
 
       <div class="invoice-total-row">
-        <span>الإجمالي المستحق:</span>
+        <span>إجمالي العطور</span>
         <strong id="modalOrderTotal">٠ ج.م</strong>
       </div>
 
@@ -1275,6 +1268,9 @@
   <script src="perfume-i18n.js"></script>
   <script src="analytics.js"></script>
   <script src="admin-auth.js"></script>
+  <script src="visual-layout.js"></script>
+  <script src="store-layout.js"></script>
+  <script src="store-editor.js"></script>
   <script src="admin.js"></script>
   <script src="luxury-motion.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>

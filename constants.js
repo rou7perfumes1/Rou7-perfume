@@ -68,8 +68,12 @@ const GIFT_TIERS = {
 // ──────────────────────────────────────────────
 // Thresholds & Limits
 // ──────────────────────────────────────────────
+const DELIVERY_TERMS = {
+  ar: { fee: 'الشحن ١٠٠ ج.م، و١٣٠ ج.م لمحافظات الصعيد.', timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
+  en: { fee: 'Delivery is EGP 100, or EGP 130 to Upper Egypt.', timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
+};
+
 const THRESHOLDS = {
-  FREE_SHIPPING: 1500,
   MAX_GALLERY_IMAGES: 5,
   MAX_RELATED_PRODUCTS: 4,
   MAX_SEARCH_SUGGESTIONS: 5,
@@ -359,6 +363,7 @@ if (typeof window !== 'undefined') {
     WHATSAPP_BASE_URL,
     STORAGE_KEYS,
     GIFT_TIERS,
+    DELIVERY_TERMS,
     THRESHOLDS,
     DEFAULTS,
     SYSTEM_PRODUCTS,

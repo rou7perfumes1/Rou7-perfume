@@ -1,6 +1,10 @@
 (() => {
   // ── Traffic Analytics State (must be declared early to avoid TDZ) ──────────────────────────────────────────
   let trafficTimeRange = 'all';
+  let serverTrafficEvents = null;
+  let trafficRequest = null;
+  let trafficVersion = 0;
+  let storeEditor = null;
 
   // ── Fault-Tolerant Architectural Primitives (fallback if utils.js not loaded) ──────────────────────────────
   const $ = window.RoohUtils?.$ || (selector => { try { return document.querySelector(selector); } catch (_) { return null; } });
@@ -52,7 +56,7 @@
     return adminAuth.getAuthHeaders(extraHeaders);
   }
 
-  async function supaFetch(table, { method = 'GET', filters = '', body = null, select = '*' } = {}) {
+  async function supaFetch(table, { method = 'GET', filters = '', body = null, select = '*', reportPermissionError = false } = {}) {
     const extraHeaders = {
       'Content-Type': 'application/json',
       'Prefer': (method === 'POST' || method === 'PATCH' || method === 'DELETE') ? 'return=representation' : '',
@@ -72,7 +76,7 @@
         body: body ? JSON.stringify(body) : undefined,
       });
       clearTimeout(timeoutId);
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401 || (res.status === 403 && !reportPermissionError)) {
         adminAuth?.handleAuthHttpStatus(res.status);
       }
       if (!res.ok) throw new Error(await res.text());
@@ -288,6 +292,7 @@
   ];
 
   let currentProducts = [];
+  let productRequestVersion = 0;
   try {
     const cachedP = localStorage.getItem('rooh-cached-products');
     if (cachedP) {
@@ -301,26 +306,20 @@
 
   let currentOrders = [];
   let deletedOrderIds = new Set();
-  let orderStatusMap = {};
+  let orderRequestVersion = 0;
+  const pendingOrderUpdates = new Set();
+  const confirmedOrdersKey = 'rooh-confirmed-orders';
   let salesTimeRange = 'all';
 
   function hydrateCachedOrdersAfterAuth() {
     try {
       const savedDel = JSON.parse(localStorage.getItem('rooh-deleted-orders') || '[]');
       if (Array.isArray(savedDel)) deletedOrderIds = new Set(savedDel.map(String));
-      const savedStatuses = JSON.parse(localStorage.getItem('rooh-order-statuses') || '{}');
-      if (savedStatuses && typeof savedStatuses === 'object') orderStatusMap = savedStatuses;
-
-      const cachedO = localStorage.getItem('rooh-cached-orders');
+      const cachedO = sessionStorage.getItem(confirmedOrdersKey);
       if (cachedO) {
         const parsed = JSON.parse(cachedO);
         if (Array.isArray(parsed)) {
-          currentOrders = parsed
-            .filter(o => !deletedOrderIds.has(String(o.id)) && !(o.order_number && deletedOrderIds.has(String(o.order_number))))
-            .map(o => {
-              if (orderStatusMap[o.id]) o.status = orderStatusMap[o.id];
-              return o;
-            });
+          currentOrders = parsed.filter(o => !deletedOrderIds.has(String(o.id)) && !(o.order_number && deletedOrderIds.has(String(o.order_number))));
         }
       }
     } catch (_) {}
@@ -367,12 +366,15 @@
   let inventoryFilter = 'all';
   let inventorySearch = '';
   let selectedInvProductIds = new Set();
+  const inventorySaving = new Map();
+  const inventoryQuantityDrafts = new Map();
+  let inventoryDraftKey = '';
 
   const campaignKey = 'rooh-campaign-settings';
   const defaultCampaign = {
     top_bar: 'شحن لجميع المحافظات · دفع عند الاستلام · ضمان الثبات والفوحان',
     top_bar_active: true,
-    promo_title: 'شحن مجاني للطلبات فوق ١٥٠٠ جنيه',
+    promo_title: '',
     promo_details: '',
     promo_starts_at: '',
     promo_ends_at: '',
@@ -428,6 +430,10 @@
     adminLang = lang === 'en' ? 'en' : 'ar';
     document.documentElement.lang = adminLang;
     document.documentElement.dir  = adminLang === 'ar' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-unisex-label]').forEach(option => {
+      option.textContent = adminLang === 'ar' ? 'للجنسين' : 'Unisex';
+    });
+    storeEditor?.render();
 
     const langText = $('#adminLangText');
     if (langText) langText.textContent = adminLang === 'ar' ? 'EN' : 'عربي';
@@ -448,7 +454,7 @@
       '#orders':          ['الطلبات', 'Orders'],
       '#inventory-panel': ['إدارة المخزون', 'Inventory'],
       '#campaign':        ['عطر اليوم والخصومات', 'Spotlight & Offers'],
-      '#homepage-panel':  ['تنسيق الصفحة الرئيسية', 'Homepage Layout'],
+      '#homepage-panel':  ['محرّر المتجر', 'Store editor'],
       '#sales-panel':     ['تقارير المبيعات والأرباح', 'Sales & Profit'],
       '#traffic-panel':   ['تحليلات الزيارات', 'Visitor Analytics'],
       'index.html#collection': ['متجر رُوح', 'Rou7 Store'],
@@ -546,114 +552,6 @@
   try {
     campaignRaw = JSON.parse(localStorage.getItem(campaignKey) || localStorage.getItem('rooh-announcements') || '{}') || {};
   } catch (_) {}
-
-  const HOME_SECTION_DEFS = [
-    {
-      id: 'customPerfumeSection',
-      icon: '🔍',
-      name: 'طلب توفير عطر',
-      fields: [
-        { key: 'eyebrow', label: 'العنوان الفرعي (Eyebrow)', type: 'text' },
-        { key: 'title', label: 'العنوان الرئيسي', type: 'text' },
-        { key: 'text', label: 'الوصف', type: 'textarea' },
-        { key: 'cta', label: 'نص الزر', type: 'text' }
-      ]
-    },
-    {
-      id: 'collection',
-      icon: '🛍️',
-      name: 'تسوق العطور (المختارات)',
-      fields: [
-        { key: 'eyebrow', label: 'العنوان الفرعي (Eyebrow)', type: 'text' },
-        { key: 'title', label: 'العنوان الرئيسي', type: 'text' }
-      ]
-    },
-    {
-      id: 'story',
-      icon: '📖',
-      name: 'حكايتنا وعطر اليوم',
-      note: 'ملاحظة: لو حددت عنوان أو وصف مخصص في قسم "عطر اليوم"، ستكون له الأولوية على نصوص هذا القسم.',
-      fields: [
-        { key: 'eyebrow', label: 'العنوان الفرعي (Eyebrow)', type: 'text' },
-        { key: 'title', label: 'العنوان الرئيسي', type: 'text' },
-        { key: 'text', label: 'النص الوصفي', type: 'textarea' }
-      ]
-    },
-    {
-      id: 'quoteBand',
-      icon: '✳',
-      name: 'شريط الاقتباس',
-      fields: [
-        { key: 'text', label: 'نص الاقتباس', type: 'text' },
-        { key: 'caption', label: 'النص التعريفي أسفل الاقتباس', type: 'text' }
-      ]
-    },
-    {
-      id: 'newsletterSection',
-      icon: '✉️',
-      name: 'الاشتراك في الرسائل',
-      fields: [
-        { key: 'eyebrow', label: 'العنوان الفرعي (Eyebrow)', type: 'text' },
-        { key: 'title', label: 'العنوان الرئيسي', type: 'text' },
-        { key: 'text', label: 'النص التوضيحي', type: 'textarea' }
-      ]
-    }
-  ];
-
-  function getDefaultHomeLayout() {
-    const sections = {};
-    HOME_SECTION_DEFS.forEach(def => {
-      const sec = { visible: true };
-      def.fields.forEach(f => {
-        sec[`${f.key}_ar`] = '';
-        sec[`${f.key}_en`] = '';
-      });
-      if (def.extras) {
-        def.extras.forEach(ex => { sec[ex.key] = true; });
-      }
-      sections[def.id] = sec;
-    });
-    return {
-      order: HOME_SECTION_DEFS.map(d => d.id),
-      sections
-    };
-  }
-
-  function normalizeHomeLayout(raw) {
-    const def = getDefaultHomeLayout();
-    if (!raw || typeof raw !== 'object') return def;
-
-    const knownIds = def.order;
-    const rawOrder = Array.isArray(raw.order) ? raw.order : [];
-    const order = [];
-    rawOrder.forEach(id => {
-      if (knownIds.includes(id) && !order.includes(id)) order.push(id);
-    });
-    knownIds.forEach(id => {
-      if (!order.includes(id)) order.push(id);
-    });
-
-    const rawSections = (raw.sections && typeof raw.sections === 'object') ? raw.sections : {};
-    const sections = {};
-    HOME_SECTION_DEFS.forEach(d => {
-      const src = (rawSections[d.id] && typeof rawSections[d.id] === 'object') ? rawSections[d.id] : {};
-      const merged = { ...def.sections[d.id], ...src };
-      merged.visible = src.visible !== false;
-      if (d.extras) {
-        d.extras.forEach(ex => {
-          merged[ex.key] = src[ex.key] !== false;
-        });
-      }
-      sections[d.id] = merged;
-    });
-
-    return { order, sections };
-  }
-
-  let homeLayoutDraft = normalizeHomeLayout(campaignRaw.home_layout);
-  let homeLayoutDirty = false;
-  let expandedHomeSections = new Set();
-  let draggedHomeSectionId = null;
 
   function showCampaignPreview() {
     const topBarInput = $('#topBarTextInput');
@@ -804,7 +702,7 @@
               localStorage.setItem(campaignKey, JSON.stringify(data));
               localStorage.setItem('rooh-announcements', JSON.stringify(data));
             } catch (_) {}
-            if (typeof renderHomeLayoutEditor === 'function') renderHomeLayoutEditor();
+            storeEditor?.setPublished(data);
           } catch (e) {
             console.error('Error parsing campaign notes:', e);
           }
@@ -813,11 +711,8 @@
       .catch(err => console.warn('Campaign fetch error:', err));
   }
 
-  async function persistCampaignPayload(obj) {
-    try {
-      localStorage.setItem(campaignKey, JSON.stringify(obj));
-      localStorage.setItem('rooh-announcements', JSON.stringify(obj));
-    } catch (_) {}
+  async function persistCampaignPayload(obj, cacheLocally = true) {
+    if (cacheLocally) cacheCampaignPayload(obj);
 
     try {
       const updatedRows = await supaFetch('products', {
@@ -939,247 +834,34 @@
     });
   }
 
-  // ── 🧩 Homepage Sections Layout Editor (تنسيق الصفحة الرئيسية) ────────────
-  function renderHomeLayoutEditor(forceFromDraft = false) {
-    const listEl = $('#homeSectionsList');
-    if (!listEl) return;
-
-    if (!forceFromDraft && !homeLayoutDirty) {
-      homeLayoutDraft = normalizeHomeLayout(campaignRaw.home_layout);
-    }
-
-    const total = homeLayoutDraft.order.length;
-    listEl.innerHTML = homeLayoutDraft.order.map((id, idx) => {
-      const def = HOME_SECTION_DEFS.find(d => d.id === id);
-      if (!def) return '';
-      const sec = homeLayoutDraft.sections[id] || { visible: true };
-      const isVisible = sec.visible !== false;
-      const isExpanded = expandedHomeSections.has(id);
-
-      const fieldsHtml = def.fields.map(f => {
-        const valAr = escapeHtml(sec[`${f.key}_ar`] || '');
-        const valEn = escapeHtml(sec[`${f.key}_en`] || '');
-        const ctrlAr = f.type === 'textarea'
-          ? `<textarea rows="2" data-field="${f.key}_ar" placeholder="اتركه فارغاً للنص الافتراضي">${valAr}</textarea>`
-          : `<input type="text" data-field="${f.key}_ar" value="${valAr}" placeholder="اتركه فارغاً للنص الافتراضي">`;
-        const ctrlEn = f.type === 'textarea'
-          ? `<textarea rows="2" dir="ltr" data-field="${f.key}_en" placeholder="Leave empty for default text">${valEn}</textarea>`
-          : `<input type="text" dir="ltr" data-field="${f.key}_en" value="${valEn}" placeholder="Leave empty for default text">`;
-        return `
-          <div class="home-field-group">
-            <span class="home-field-label">${escapeHtml(f.label)}</span>
-            <div class="home-field-pair">
-              <label><small>عربي</small>${ctrlAr}</label>
-              <label><small>English</small>${ctrlEn}</label>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      const extrasHtml = def.extras ? `
-        <div class="home-extras-row">
-          ${def.extras.map(ex => `
-            <label class="home-extra-check">
-              <input type="checkbox" data-flag="${ex.key}" ${sec[ex.key] !== false ? 'checked' : ''}>
-              <span>${escapeHtml(ex.label)}</span>
-            </label>
-          `).join('')}
-        </div>
-      ` : '';
-
-      const noteHtml = def.note ? `<p class="home-section-note">${escapeHtml(def.note)}</p>` : '';
-
-      return `
-        <li class="home-section-row ${isVisible ? '' : 'is-hidden'}" draggable="true" data-id="${id}">
-          <div class="home-row-head">
-            <div class="home-row-info">
-              <span class="home-row-num">${arabicNum(idx + 1)}</span>
-              <span class="home-drag-handle" title="اسحب لإعادة الترتيب">⋮⋮</span>
-              <span class="home-row-icon">${def.icon}</span>
-              <strong class="home-row-name">${escapeHtml(def.name)}</strong>
-            </div>
-            <div class="home-row-controls">
-              <button type="button" class="home-move-btn" data-move="-1" title="تحريك لأعلى" ${idx === 0 ? 'disabled' : ''}>↑</button>
-              <button type="button" class="home-move-btn" data-move="1" title="تحريك لأسفل" ${idx === total - 1 ? 'disabled' : ''}>↓</button>
-              <label class="home-vis-switch" title="إظهار أو إخفاء القسم">
-                <input type="checkbox" data-visible ${isVisible ? 'checked' : ''}>
-                <span class="home-vis-label">${isVisible ? 'ظاهر' : 'مخفي'}</span>
-              </label>
-              <button type="button" class="home-edit-toggle ${isExpanded ? 'active' : ''}" data-toggle-edit>✏️ تعديل النصوص</button>
-            </div>
-          </div>
-          <div class="home-section-fields ${isExpanded ? 'open' : ''}">
-            ${noteHtml}
-            ${extrasHtml}
-            ${fieldsHtml}
-          </div>
-        </li>
-      `;
-    }).join('');
+  function cacheCampaignPayload(config) {
+    try {
+      localStorage.setItem(campaignKey, JSON.stringify(config));
+      localStorage.setItem('rooh-announcements', JSON.stringify(config));
+    } catch { /* The storefront can still read the published configuration. */ }
   }
 
-  const homeSectionsListEl = $('#homeSectionsList');
-  if (homeSectionsListEl) {
-    homeSectionsListEl.addEventListener('click', e => {
-      const row = e.target.closest('.home-section-row');
-      if (!row) return;
-      const id = row.dataset.id;
-
-      const moveBtn = e.target.closest('[data-move]');
-      if (moveBtn) {
-        const dir = parseInt(moveBtn.dataset.move, 10);
-        const idx = homeLayoutDraft.order.indexOf(id);
-        const newIdx = idx + dir;
-        if (idx >= 0 && newIdx >= 0 && newIdx < homeLayoutDraft.order.length) {
-          const arr = homeLayoutDraft.order;
-          [arr[idx], arr[newIdx]] = [arr[newIdx], arr[idx]];
-          homeLayoutDirty = true;
-          renderHomeLayoutEditor(true);
-        }
-        return;
-      }
-
-      const editBtn = e.target.closest('[data-toggle-edit]');
-      if (editBtn) {
-        if (expandedHomeSections.has(id)) {
-          expandedHomeSections.delete(id);
-        } else {
-          expandedHomeSections.add(id);
-        }
-        const fieldsBox = row.querySelector('.home-section-fields');
-        if (fieldsBox) fieldsBox.classList.toggle('open', expandedHomeSections.has(id));
-        editBtn.classList.toggle('active', expandedHomeSections.has(id));
-      }
-    });
-
-    const handleFieldChange = e => {
-      const row = e.target.closest('.home-section-row');
-      if (!row) return;
-      const id = row.dataset.id;
-      const sec = homeLayoutDraft.sections[id];
-      if (!sec) return;
-
-      if (e.target.hasAttribute('data-visible')) {
-        sec.visible = e.target.checked;
-        homeLayoutDirty = true;
-        row.classList.toggle('is-hidden', !sec.visible);
-        const lbl = row.querySelector('.home-vis-label');
-        if (lbl) lbl.textContent = sec.visible ? 'ظاهر' : 'مخفي';
-        return;
-      }
-
-      if (e.target.hasAttribute('data-flag')) {
-        const flagKey = e.target.getAttribute('data-flag');
-        sec[flagKey] = e.target.checked;
-        homeLayoutDirty = true;
-        return;
-      }
-
-      if (e.target.hasAttribute('data-field')) {
-        const fieldKey = e.target.getAttribute('data-field');
-        sec[fieldKey] = e.target.value;
-        homeLayoutDirty = true;
-      }
-    };
-
-    homeSectionsListEl.addEventListener('input', handleFieldChange);
-    homeSectionsListEl.addEventListener('change', handleFieldChange);
-
-    homeSectionsListEl.addEventListener('dragstart', e => {
-      const row = e.target.closest('.home-section-row');
-      if (!row) return;
-      draggedHomeSectionId = row.dataset.id;
-      row.classList.add('dragging');
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', draggedHomeSectionId);
-      }
-    });
-
-    homeSectionsListEl.addEventListener('dragend', () => {
-      draggedHomeSectionId = null;
-      homeSectionsListEl.querySelectorAll('.home-section-row').forEach(r => {
-        r.classList.remove('dragging', 'drag-over');
-      });
-    });
-
-    homeSectionsListEl.addEventListener('dragover', e => {
-      e.preventDefault();
-      const targetRow = e.target.closest('.home-section-row');
-      homeSectionsListEl.querySelectorAll('.home-section-row').forEach(r => {
-        if (r !== targetRow) r.classList.remove('drag-over');
-      });
-      if (targetRow && targetRow.dataset.id !== draggedHomeSectionId) {
-        targetRow.classList.add('drag-over');
-      }
-    });
-
-    homeSectionsListEl.addEventListener('dragleave', e => {
-      const row = e.target.closest('.home-section-row');
-      if (row && !row.contains(e.relatedTarget)) {
-        row.classList.remove('drag-over');
-      }
-    });
-
-    homeSectionsListEl.addEventListener('drop', e => {
-      e.preventDefault();
-      const targetRow = e.target.closest('.home-section-row');
-      if (!targetRow || !draggedHomeSectionId) return;
-      const targetId = targetRow.dataset.id;
-      if (targetId === draggedHomeSectionId) return;
-
-      const rect = targetRow.getBoundingClientRect();
-      const after = (e.clientY - rect.top) > (rect.height / 2);
-
-      const order = homeLayoutDraft.order.filter(item => item !== draggedHomeSectionId);
-      let insertIdx = order.indexOf(targetId);
-      if (insertIdx === -1) return;
-      if (after) insertIdx += 1;
-      order.splice(insertIdx, 0, draggedHomeSectionId);
-
-      homeLayoutDraft.order = order;
-      homeLayoutDirty = true;
-      draggedHomeSectionId = null;
-      renderHomeLayoutEditor(true);
-    });
-  }
-
-  $('#homeLayoutResetBtn')?.addEventListener('click', () => {
-    if (!confirm('هل تريد استرجاع الترتيب والنصوص الافتراضية لجميع أقسام الصفحة الرئيسية؟')) return;
-    homeLayoutDraft = getDefaultHomeLayout();
-    homeLayoutDirty = true;
-    renderHomeLayoutEditor(true);
-    const st = $('#homeLayoutStatus');
-    if (st) {
-      st.className = '';
-      st.textContent = 'تم استرجاع الترتيب الافتراضي — اضغط "حفظ ونشر" لتطبيقه على المتجر.';
-    }
-  });
-
-  $('#saveHomeLayoutBtn')?.addEventListener('click', async () => {
-    const st = $('#homeLayoutStatus');
-    if (st) {
-      st.className = '';
-      st.textContent = 'جاري حفظ ونشر ترتيب الصفحة الرئيسية...';
-    }
-    const updated = { ...campaignRaw, home_layout: homeLayoutDraft };
-    const savedRemote = await persistCampaignPayload(updated);
+  async function publishStoreLayout(layout) {
+    if (!document.body.classList.contains('admin-authenticated')) return false;
+    const rows = await supaFetch('products', { select: 'notes', filters: '&name=eq.__system_announcements__&limit=1' });
+    const latest = rows?.[0]?.notes ? JSON.parse(rows[0].notes) : campaignRaw;
+    const updated = { ...latest, store_layout: layout };
+    if (!await persistCampaignPayload(updated, false)) return false;
     campaignRaw = updated;
-    homeLayoutDirty = false;
-    if (st) {
-      if (savedRemote) {
-        st.className = 'saved';
-        st.textContent = 'تم حفظ ونشر ترتيب الصفحة الرئيسية بنجاح ✓';
-      } else {
-        st.className = 'error';
-        st.textContent = 'تم الحفظ محلياً فقط. تحقق من اتصال الإنترنت أو إعدادات Supabase.';
-      }
-    }
-  });
+    cacheCampaignPayload(updated);
+    return true;
+  }
 
-  function initHomeLayoutEditorAfterAuth() {
-    populateCampaignInputs(readCampaignLocal());
-    renderHomeLayoutEditor();
+  function initStoreEditor() {
+    const editorRoot = $('#storeEditor');
+    if (storeEditor || !editorRoot || !window.Rou7StoreEditor) return;
+    storeEditor = window.Rou7StoreEditor.mount(editorRoot, {
+      language: () => adminLang,
+      config: campaignRaw,
+      publish: publishStoreLayout,
+      productId: () => currentProducts.find(product => product.in_stock !== false && !product.name?.startsWith('__system_'))?.id
+        || 'd6973def-50dd-4e75-8005-8ee22eb23872'
+    });
   }
 
   // ── Load orders & products from Supabase ──────────────────────────────────
@@ -1221,7 +903,7 @@
       !deletedOrderIds.has(String(o.id)) &&
       !(o.order_number && deletedOrderIds.has(String(o.order_number)))
     );
-    try { localStorage.setItem('rooh-cached-orders', JSON.stringify(currentOrders)); } catch (_) {}
+    try { sessionStorage.setItem(confirmedOrdersKey, JSON.stringify(currentOrders)); } catch (_) {}
     const count = currentOrders.length;
     $('#statOrders').textContent = arabicNum(count);
     $('#orderBadge').textContent = arabicNum(count);
@@ -1279,7 +961,7 @@
         <td><div class="order-items-summary">${itemsSummary}</div></td>
         <td><strong>${money(o.total || 0)}</strong></td>
         <td>
-          <select class="status-select ${escapeHtml(currentStatus)}" data-status-id="${escapeHtml(o.id)}">
+          <select class="status-select ${escapeHtml(currentStatus)}" data-status-id="${escapeHtml(o.id)}" ${pendingOrderUpdates.has(String(o.id)) ? 'disabled' : ''}>
             ${optionsHtml}
           </select>
         </td>
@@ -1489,11 +1171,9 @@
   async function persistOrdersMeta() {
     try {
       localStorage.setItem('rooh-deleted-orders', JSON.stringify([...deletedOrderIds]));
-      localStorage.setItem('rooh-order-statuses', JSON.stringify(orderStatusMap));
 
       const metaPayload = {
         deleted: [...deletedOrderIds],
-        statuses: orderStatusMap
       };
 
       if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
@@ -1515,11 +1195,12 @@
   }
 
   async function loadOrders(isManual = false) {
+    const requestVersion = ++orderRequestVersion;
     const refreshBtn = $('#refreshOrdersBtn');
     if (refreshBtn && isManual) refreshBtn.classList.add('spinning');
 
     try {
-      // 1. Fetch remote orders metadata (deleted IDs & status overrides)
+      // 1. Fetch deleted order IDs saved by the admin.
       try {
         const metaRows = await supaFetch('products', { filters: '&name=eq.__system_orders_meta__' });
         if (Array.isArray(metaRows) && metaRows.length) {
@@ -1534,36 +1215,20 @@
                   }
                 });
               }
-              if (meta.statuses && typeof meta.statuses === 'object') {
-                orderStatusMap = { ...orderStatusMap, ...meta.statuses };
-              }
             } catch (_) {}
           });
           try {
             localStorage.setItem('rooh-deleted-orders', JSON.stringify([...deletedOrderIds]));
-            localStorage.setItem('rooh-order-statuses', JSON.stringify(orderStatusMap));
           } catch (_) {}
         }
       } catch (_) {}
 
       // 2. Fetch live orders from Supabase
       const rawOrders = await supaFetch('orders', { filters: '&order=created_at.desc&limit=100' });
-      if (Array.isArray(rawOrders)) {
-        const filteredOrders = rawOrders
-          .filter(o =>
-            !deletedOrderIds.has(String(o.id)) &&
-            !(o.order_number && deletedOrderIds.has(String(o.order_number)))
-          )
-          .map(o => {
-            if (orderStatusMap[o.id]) o.status = orderStatusMap[o.id];
-            return o;
-          });
-
-        renderOrders(filteredOrders);
-      }
+      if (requestVersion === orderRequestVersion && Array.isArray(rawOrders)) renderOrders(rawOrders);
     } catch (err) {
       console.error('Admin orders fetch error:', err);
-      if (!currentOrders.length) {
+      if (requestVersion === orderRequestVersion && !currentOrders.length) {
         $('#ordersTable').innerHTML = `<tr><td colspan="7" class="empty-table error">${adminLang === 'ar' ? 'تعذر تحميل الطلبات. تحقق من الاتصال.' : 'Failed to load orders. Check connection.'}</td></tr>`;
       }
     } finally {
@@ -1639,7 +1304,7 @@
     const catLabels = {
       women:  { text: adminLang === 'ar' ? 'نسائي' : 'For Her', class: 'women' },
       men:    { text: adminLang === 'ar' ? 'رجالي' : 'For Him', class: 'men' },
-      unisex: { text: adminLang === 'ar' ? 'للجميع' : 'Unisex', class: 'unisex' },
+      unisex: { text: adminLang === 'ar' ? 'للجنسين' : 'Unisex', class: 'unisex' },
       gifts:  { text: adminLang === 'ar' ? '🎁 بوكسات وهدايا' : '🎁 Gifts & Boxes', class: 'gifts' },
     };
 
@@ -1648,7 +1313,7 @@
       const normCatKey = (pCat === 'gifts' || pCat.includes('هد') || pCat.includes('gift') || pCat.includes('box')) ? 'gifts'
         : (pCat === 'women' || pCat.includes('نسائ')) ? 'women'
         : (pCat === 'men' || pCat.includes('رجال')) ? 'men' : 'unisex';
-      const cat = catLabels[normCatKey] || { text: p.category || (adminLang === 'ar' ? 'للجميع' : 'Unisex'), class: 'unisex' };
+      const cat = catLabels[normCatKey] || { text: p.category || (adminLang === 'ar' ? 'للجنسين' : 'Unisex'), class: 'unisex' };
       const d = unpackProductDetails(p);
       const prodBrand = p.brand || d.brand || 'رُوح';
       const bObj = findBrandObject(prodBrand);
@@ -1740,10 +1405,12 @@
   }
 
   function loadProducts(isManual = false) {
+    const requestVersion = ++productRequestVersion;
     const refreshBtn = $('#refreshProdsBtn');
     if (refreshBtn && isManual) refreshBtn.classList.add('spinning');
-    supaFetch('products', { filters: '&order=sort_order.asc,created_at.desc' })
+    return supaFetch('products', { filters: '&order=sort_order.asc,created_at.desc' })
       .then(rows => {
+        if (requestVersion !== productRequestVersion) return;
         if (Array.isArray(rows) && rows.length) {
           const fetchedIds = new Set(rows.map(r => String(r.id)));
           const remainingLocal = currentProducts.filter(p => !fetchedIds.has(String(p.id)));
@@ -1757,6 +1424,47 @@
       .finally(() => {
         if (refreshBtn) refreshBtn.classList.remove('spinning');
       });
+  }
+
+  function productIdFilter(id) {
+    return `&id=eq.${encodeURIComponent(id)}`;
+  }
+
+  async function fetchProductRow(id) {
+    const rows = await supaFetch('products', { filters: productIdFilter(id) });
+    const product = Array.isArray(rows) && rows.find(row => String(row.id) === String(id));
+    if (!product) throw new Error('The product could not be loaded from the server.');
+    return product;
+  }
+
+  function productNotesObject(notes) {
+    if (!notes) return {};
+    try {
+      const parsed = JSON.parse(notes);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+    return { desc: notes };
+  }
+
+  function unchangedProductNotes(notes) {
+    return notes == null ? '&notes=is.null' : `&notes=eq.${encodeURIComponent(notes)}`;
+  }
+
+  async function saveProductRow(body, id, extraFilters = '') {
+    const rows = await supaFetch('products', {
+      method: id ? 'PATCH' : 'POST',
+      filters: id ? productIdFilter(id) + extraFilters : '',
+      body,
+    });
+    const saved = Array.isArray(rows) && rows.find(row => row.id != null && (!id || String(row.id) === String(id)));
+    if (!saved) {
+      throw new Error(adminLang === 'ar' ? 'الخادم لم يؤكد الحفظ. حدّث بيانات المنتج وحاول تاني.' : 'The server did not confirm the save. Refresh the product data and try again.');
+    }
+    ++productRequestVersion;
+    const index = currentProducts.findIndex(product => String(product.id) === String(saved.id));
+    if (index === -1) currentProducts.push(saved);
+    else currentProducts[index] = saved;
+    return saved;
   }
 
   function escapeHtml(str) {
@@ -3433,6 +3141,7 @@
     formStatus.className = '';
 
     const id = $('#productId').value.trim();
+    const previousQuantity = unpackProductDetails(currentProducts.find(product => String(product.id) === id)).stock_quantity;
     const rawManualImgUrl = currentProductImages[0] || $('#prodImage').value.trim() || manualImg?.value.trim() || '';
     let imageUrl = rawManualImgUrl ? safeMediaUrl(rawManualImgUrl, '', { allowBlob: false }) : null;
     if (rawManualImgUrl && !imageUrl) {
@@ -3580,25 +3289,14 @@
     };
 
     try {
+      let savedProduct;
       try {
-        if (id) {
-          // تحديث عطر موجود
-          await supaFetch('products', {
-            method: 'PATCH',
-            filters: `&id=eq.${encodeURIComponent(id)}`,
-            body: payload,
-          });
-        } else {
-          // إضافة عطر جديد
-          await supaFetch('products', {
-            method: 'POST',
-            body: payload,
-          });
-        }
+        savedProduct = await saveProductRow(payload, id);
       } catch (colErr) {
         // إذا لم تكن الأعمدة الجديدة مضافة في Supabase بعد، نحفظها كـ JSON داخل notes تلقائياً
-        const errMsg = String(colErr?.message || '');
-        if (errMsg.includes('column') || errMsg.includes('42703') || errMsg.includes('sizes') || errMsg.includes('cost_price') || errMsg.includes('top_notes') || errMsg.includes('brand') || errMsg.includes('main_accord') || errMsg.includes('seasons') || errMsg.includes('sale_price') || errMsg.includes('discount') || errMsg.includes('stock_quantity') || errMsg.includes('in_solar')) {
+        let errorCode;
+        try { errorCode = JSON.parse(colErr.message).code; } catch (_) {}
+        if (errorCode === 'PGRST204' || errorCode === '42703') {
           console.warn('Columns not yet in Supabase schema, falling back to JSON notes:', colErr);
           const fallbackPayload = {
             name:        payload.name,
@@ -3645,16 +3343,12 @@
             }),
           };
           if (id) {
-            await supaFetch('products', {
-              method: 'PATCH',
-              filters: `&id=eq.${encodeURIComponent(id)}`,
-              body: fallbackPayload,
-            });
+            const existing = await fetchProductRow(id);
+            const supportedFields = Object.fromEntries(Object.entries(payload).filter(([field]) => Object.hasOwn(existing, field)));
+            supportedFields.notes = JSON.stringify({ ...productNotesObject(existing.notes), ...JSON.parse(fallbackPayload.notes) });
+            savedProduct = await saveProductRow(supportedFields, id, unchangedProductNotes(existing.notes));
           } else {
-            await supaFetch('products', {
-              method: 'POST',
-              body: fallbackPayload,
-            });
+            savedProduct = await saveProductRow(fallbackPayload);
           }
         } else {
           throw colErr;
@@ -3664,6 +3358,10 @@
       formStatus.className = 'saved';
       formStatus.textContent = id ? 'تم حفظ التعديلات بنجاح ✓' : 'تم إضافة العطر بنجاح ✓';
 
+      if (id && String(unpackProductDetails(savedProduct).stock_quantity) !== String(previousQuantity)) {
+        setInventoryQuantityDraft(id, undefined);
+      }
+      renderProductsTable();
       loadProducts();
       setTimeout(closeProductModal, 800);
     } catch (err) {
@@ -3735,30 +3433,37 @@
     if (!select) return;
     const id = select.dataset.statusId;
     const newStatus = select.value;
-    const previousClass = select.className;
-
-    select.className = `status-select ${newStatus}`;
+    const order = currentOrders.find(o => String(o.id) === id);
+    if (!order || pendingOrderUpdates.has(id)) return;
+    const previousStatus = order.status || 'pending';
+    if (previousStatus === newStatus) return;
+    select.value = previousStatus;
     select.disabled = true;
+    pendingOrderUpdates.add(id);
+    const feedback = $('#orderStatusFeedback');
+    feedback.classList.remove('error');
+    feedback.textContent = adminLang === 'ar' ? 'جاري حفظ حالة الطلب…' : 'Saving order status…';
 
     try {
-      orderStatusMap[id] = newStatus;
-      const order = currentOrders.find(o => String(o.id) === String(id));
-      if (order) order.status = newStatus;
-      try { localStorage.setItem('rooh-cached-orders', JSON.stringify(currentOrders)); } catch (_) {}
-
-      await persistOrdersMeta();
-
-      try {
-        await supaFetch('orders', {
-          method: 'PATCH',
-          filters: `&id=eq.${encodeURIComponent(id)}`,
-          body: { status: newStatus },
-        });
-      } catch (_) {}
+      const statusFilter = order.status == null ? '&status=is.null' : `&status=eq.${encodeURIComponent(order.status)}`;
+      const rows = await supaFetch('orders', {
+        method: 'PATCH',
+        filters: `&id=eq.${encodeURIComponent(id)}${statusFilter}`,
+        body: { status: newStatus },
+      });
+      const saved = Array.isArray(rows) && rows.find(row => String(row.id) === id && row.status === newStatus);
+      if (!saved) throw new Error('Order status was not confirmed by the server.');
+      ++orderRequestVersion;
+      const index = currentOrders.findIndex(row => String(row.id) === id);
+      if (index !== -1) currentOrders[index] = { ...currentOrders[index], ...saved };
+      feedback.textContent = adminLang === 'ar' ? 'تم حفظ حالة الطلب.' : 'Order status saved.';
     } catch (err) {
       console.warn('Status change notice:', err);
+      feedback.classList.add('error');
+      feedback.textContent = adminLang === 'ar' ? 'تعذر حفظ حالة الطلب. حدّث الطلبات وحاول تاني.' : 'Could not save the order status. Refresh the orders and try again.';
     } finally {
-      select.disabled = false;
+      pendingOrderUpdates.delete(id);
+      if (document.body.classList.contains('admin-authenticated')) renderOrders(currentOrders);
     }
   });
 
@@ -4549,7 +4254,7 @@
       'products-panel': adminLang === 'ar' ? 'إدارة العطور' : 'Fragrances',
       'brands-panel': adminLang === 'ar' ? 'إدارة البراندات' : 'Brands',
       'campaign': adminLang === 'ar' ? 'عطر اليوم والخصومات' : 'Daily Spotlight & Discounts',
-      'homepage-panel': adminLang === 'ar' ? 'تنسيق الصفحة الرئيسية' : 'Homepage Layout',
+      'homepage-panel': adminLang === 'ar' ? 'محرّر المتجر' : 'Store editor',
       'orders': adminLang === 'ar' ? 'إدارة الطلبات' : 'Orders',
       'inventory-panel': adminLang === 'ar' ? 'إدارة المخزون' : 'Inventory',
       'sales-panel': adminLang === 'ar' ? 'تقارير المبيعات والأرباح' : 'Sales Analytics',
@@ -4562,7 +4267,7 @@
       if (statsGrid) statsGrid.style.display = '';
       ADMIN_PANEL_IDS.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.style.display = '';
+        if (el) el.style.display = id === 'homepage-panel' ? 'none' : '';
       });
     } else {
       // In dedicated view (e.g. Sales Page, Orders, Products, Brands, Campaign, Inventory)
@@ -4624,6 +4329,12 @@
     document.body.classList.remove('admin-authenticated');
     adminDashboardInitialized = false;
     currentOrders = [];
+    ++orderRequestVersion;
+    ++trafficVersion;
+    trafficRequest = null;
+    serverTrafficEvents = null;
+    inventoryDraftKey = '';
+    inventoryQuantityDrafts.clear();
 
     if (realtimePollTimer) {
       clearInterval(realtimePollTimer);
@@ -4637,7 +4348,11 @@
     if ($('#ordersTable')) $('#ordersTable').innerHTML = '';
     if ($('#modalOrderItemsTable')) $('#modalOrderItemsTable').innerHTML = '';
     if ($('#recentVisitorsBody')) $('#recentVisitorsBody').innerHTML = '';
-    try { localStorage.removeItem('rooh-cached-orders'); } catch (_) {}
+    try {
+      sessionStorage.removeItem(confirmedOrdersKey);
+      localStorage.removeItem('rooh-cached-orders');
+      localStorage.removeItem('rooh-order-statuses');
+    } catch (_) {}
     if ($('#adminUserEmail')) $('#adminUserEmail').textContent = adminLang === 'ar' ? 'مساحة الإدارة' : 'Admin';
     const passEl = $('#adminLoginPassword');
     if (passEl) passEl.value = '';
@@ -4659,7 +4374,9 @@
     if (!adminDashboardInitialized) {
       adminDashboardInitialized = true;
       hydrateCachedOrdersAfterAuth();
-      initHomeLayoutEditorAfterAuth();
+      loadInventoryQuantityDrafts(verifiedUser.id);
+      populateCampaignInputs(readCampaignLocal());
+      initStoreEditor();
       switchAdminView();
     }
 
@@ -4668,11 +4385,10 @@
       renderProductsTable(currentProducts);
       renderInventoryPanel();
     }
-    if (currentOrders.length || localStorage.getItem('rooh-cached-orders') !== null) {
+    if (currentOrders.length) {
       renderOrders(currentOrders);
     }
     calculateSalesAnalytics('all');
-    calculateTrafficAnalytics('all');
     renderBrandsTable();
     populateBrandSelects();
 
@@ -4823,12 +4539,58 @@
   })();
   // ── Traffic Analytics ────────────────────────────────────────────────
 
-  function getLocalTrafficEvents() {
-    try {
-      return JSON.parse(localStorage.getItem('rooh-traffic-events') || '[]');
-    } catch (e) {
-      return [];
+  function loadTrafficAnalytics() {
+    if (!document.body.classList.contains('admin-authenticated') || trafficRequest) return;
+    const version = ++trafficVersion;
+    const feedback = $('#trafficFeedback');
+    const refresh = $('#refreshTrafficBtn');
+    const exportBtn = $('#exportTrafficBtn');
+    const updateFeedback = (ar, en, error = false) => {
+      feedback.textContent = adminLang === 'ar' ? ar : en;
+      feedback.classList.toggle('error', error);
+    };
+    updateFeedback('جاري تحميل بيانات الزيارات…', 'Loading visitor analytics…');
+    refresh.disabled = true;
+    exportBtn.disabled = true;
+    refresh.classList.add('spinning');
+    if (serverTrafficEvents === null) {
+      $$('#trafficKpiGrid .kpi-value, #trafficBadge').forEach(element => { element.textContent = '—'; });
     }
+    trafficRequest = (async () => {
+      const events = [];
+      const pageSize = 500;
+      try {
+        for (let offset = 0; ; ) {
+          const rows = await supaFetch('traffic_events', {
+            filters: `&order=timestamp.desc,session_id.asc,event_type.asc&limit=${pageSize}&offset=${offset}`,
+            reportPermissionError: true,
+          });
+          if (version !== trafficVersion) return;
+          if (!Array.isArray(rows)) throw new Error('Invalid analytics response.');
+          if (!rows.length) break;
+          events.push(...rows);
+          offset += rows.length;
+        }
+        serverTrafficEvents = events;
+        calculateTrafficAnalytics();
+        updateFeedback('', '');
+      } catch (err) {
+        if (version !== trafficVersion) return;
+        console.warn('Traffic analytics request failed:', err);
+        updateFeedback(
+          serverTrafficEvents ? 'تعذر تحديث الزيارات. المعروض من آخر تحميل ناجح.' : 'تعذر تحميل بيانات الزيارات من الخادم.',
+          serverTrafficEvents ? 'Could not refresh analytics. Showing the last successful load.' : 'Could not load analytics from the server.',
+          true,
+        );
+      } finally {
+        if (version === trafficVersion) {
+          trafficRequest = null;
+          refresh.disabled = false;
+          exportBtn.disabled = serverTrafficEvents === null;
+          refresh.classList.remove('spinning');
+        }
+      }
+    })();
   }
 
   function filterEventsByRange(events, range) {
@@ -4848,12 +4610,13 @@
     return events;
   }
 
-  function calculateTrafficAnalytics(range) {
-    if (!range) range = trafficTimeRange;
+  function calculateTrafficAnalytics(range = trafficTimeRange) {
     trafficTimeRange = range;
-
-    const events = getLocalTrafficEvents();
-    const filtered = filterEventsByRange(events, range);
+    if (serverTrafficEvents === null) {
+      loadTrafficAnalytics();
+      return;
+    }
+    const filtered = filterEventsByRange(serverTrafficEvents, range);
 
     // Unique visitors by session_id
     const uniqueSessions = new Set(filtered.map(e => e.session_id)).size;
@@ -5103,18 +4866,12 @@
   });
 
   // Refresh Traffic Button
-  $('#refreshTrafficBtn')?.addEventListener('click', () => {
-    const btn = $('#refreshTrafficBtn');
-    btn.classList.add('spinning');
-    // Force re-read from localStorage
-    calculateTrafficAnalytics(trafficTimeRange);
-    setTimeout(() => btn.classList.remove('spinning'), 500);
-  });
+  $('#refreshTrafficBtn')?.addEventListener('click', loadTrafficAnalytics);
 
   // Export Traffic CSV
   $('#exportTrafficBtn')?.addEventListener('click', () => {
-    const events = getLocalTrafficEvents();
-    const filtered = filterEventsByRange(events, trafficTimeRange);
+    if (!serverTrafficEvents) return;
+    const filtered = filterEventsByRange(serverTrafficEvents, trafficTimeRange);
     if (!filtered.length) {
       window.RoohUtils?.showToast(adminLang === 'ar' ? 'لا توجد بيانات للتصدير' : 'No data to export');
       return;
@@ -5148,6 +4905,90 @@
   });
 
   // ── 📦 نظام إدارة المخزون والمستودع التفاعلي وتتبع مصادر البضاعة ───────────
+
+  function loadInventoryQuantityDrafts(userId) {
+    inventoryQuantityDrafts.clear();
+    inventoryDraftKey = `rooh-inventory-quantity:${userId}`;
+    try {
+      const entries = Object.entries(JSON.parse(sessionStorage.getItem(inventoryDraftKey) || '{}'));
+      for (const [id, value] of entries) {
+        if (typeof value === 'string') inventoryQuantityDrafts.set(id, value);
+      }
+    } catch (_) {}
+  }
+
+  function setInventoryQuantityDraft(id, value) {
+    if (value === undefined) inventoryQuantityDrafts.delete(id);
+    else inventoryQuantityDrafts.set(id, value);
+    if (!inventoryDraftKey) return;
+    try {
+      if (inventoryQuantityDrafts.size) {
+        sessionStorage.setItem(inventoryDraftKey, JSON.stringify(Object.fromEntries(inventoryQuantityDrafts)));
+      } else {
+        sessionStorage.removeItem(inventoryDraftKey);
+      }
+    } catch (_) {}
+  }
+
+  function rememberInventoryQuantity(input) {
+    const value = input.value === input.dataset.savedQty ? undefined : input.value;
+    setInventoryQuantityDraft(input.dataset.qtyId, value);
+    const draftLabel = input.closest('td').querySelector('.inventory-quantity-draft');
+    draftLabel.hidden = value === undefined;
+  }
+
+  function setInventorySaveStatus(ar, en, isError = false) {
+    const status = $('#inventorySaveStatus');
+    status.classList.toggle('error', isError);
+    status.textContent = adminLang === 'ar' ? ar : en;
+  }
+
+  async function saveInventoryProduct(id, changes) {
+    if (inventorySaving.has(id)) throw new Error('This product is already being saved.');
+    inventorySaving.set(id, changes);
+    try {
+      const existing = await fetchProductRow(id);
+      const body = { ...changes };
+      const legacy = {};
+      for (const field of ['supplier_source', 'stock_quantity']) {
+        if (Object.hasOwn(changes, field) && !Object.hasOwn(existing, field)) {
+          legacy[field] = body[field];
+          delete body[field];
+        }
+      }
+      const usesNotes = Object.keys(legacy).length > 0;
+      if (usesNotes) body.notes = JSON.stringify({ ...productNotesObject(existing.notes), ...legacy });
+      await saveProductRow(body, id, usesNotes ? unchangedProductNotes(existing.notes) : '');
+      if (Object.hasOwn(changes, 'stock_quantity')) setInventoryQuantityDraft(id, undefined);
+    } finally {
+      inventorySaving.delete(id);
+    }
+  }
+
+  async function applyInventoryChanges(ids, changes) {
+    if (!ids.length) return;
+    setInventorySaveStatus('جاري حفظ تعديلات المخزون…', 'Saving inventory changes…');
+    const requests = ids.map(id => saveInventoryProduct(id, changes));
+    renderInventoryPanel();
+    const results = await Promise.allSettled(requests);
+    const failures = results.filter(result => result.status === 'rejected');
+    renderProductsTable();
+    if (!failures.length) {
+      setInventorySaveStatus('تم حفظ تعديلات المخزون ✓', 'Inventory changes saved ✓');
+    } else {
+      console.warn('Inventory changes not confirmed:', failures.map(result => result.reason));
+      const savedCount = results.length - failures.length;
+      setInventorySaveStatus(
+        savedCount ? `اتحفظ ${arabicNum(savedCount)} من ${arabicNum(results.length)}. حدّث المخزون وحاول تاني.` : 'الخادم ما أكدش الحفظ. حدّث المخزون وحاول تاني.',
+        savedCount ? `Saved ${savedCount} of ${results.length}. Refresh inventory and try again.` : 'The server did not confirm the save. Refresh inventory and try again.',
+        true,
+      );
+    }
+  }
+
+  window.addEventListener('beforeunload', event => {
+    if (inventorySaving.size) event.preventDefault();
+  });
 
   function updateInventorySelectionBar() {
     const bar = $('#invSelectionBar');
@@ -5355,12 +5196,16 @@
 
     tableBody.innerHTML = filtered.map(p => {
       const d = unpackProductDetails(p);
+      const id = String(p.id);
+      const pending = inventorySaving.get(id);
+      const disabled = pending ? 'disabled' : '';
       const isAvail = p.in_stock !== false;
       const qty = d.stock_quantity !== '' && d.stock_quantity !== undefined ? parseInt(d.stock_quantity) : (isAvail ? 10 : 0);
+      const draftQty = inventoryQuantityDrafts.get(id) ?? qty;
       const sellPrice = parseFloat(d.sale_price) || parseFloat(p.price) || 0;
       const costPrice = parseFloat(d.cost_price) || 0;
       const profitPerPiece = Math.max(0, sellPrice - costPrice);
-      const src = d.supplier_source || 'المصدر 1';
+      const src = pending?.supplier_source ?? d.supplier_source;
       const img = p.image_url || 'assets/branding/2.svg';
       const bObj = findBrandObject(p.brand || d.brand);
       const brand = bObj ? (adminLang === 'ar' ? bObj.ar : bObj.en) : (p.brand || d.brand || 'رُوح');
@@ -5395,7 +5240,7 @@
             <span class="brand-pill" style="font-size:10.5px;padding:2px 8px;border-radius:12px;background:rgba(75,90,60,0.08);color:var(--color-secondary);">${escapeHtml(brand)}</span>
           </td>
           <td>
-            <select class="inv-source-select" data-source-id="${escapeHtml(p.id)}" title="تغيير مصدر هذا العطر">
+            <select class="inv-source-select" data-source-id="${escapeHtml(p.id)}" title="تغيير مصدر هذا العطر" ${disabled}>
               <option value="المصدر 1" ${src === 'المصدر 1' ? 'selected' : ''}>🏢 المصدر 1</option>
               <option value="المصدر 2" ${src === 'المصدر 2' ? 'selected' : ''}>🏢 المصدر 2</option>
             </select>
@@ -5417,21 +5262,22 @@
             </div>
           </td>
           <td>
-            <button type="button" class="btn-stock-toggle ${isAvail ? 'in-stock' : 'out-of-stock'}" data-stock-toggle="${escapeHtml(p.id)}" title="${isAvail ? 'انقر لجعله غير متوفر' : 'انقر لجعله متوفر بالمخزن'}">
+            <button type="button" class="btn-stock-toggle ${isAvail ? 'in-stock' : 'out-of-stock'}" data-stock-toggle="${escapeHtml(p.id)}" title="${isAvail ? 'انقر لجعله غير متوفر' : 'انقر لجعله متوفر بالمخزن'}" ${disabled}>
               <span>${isAvail ? '● متوفر' : '○ نفد'}</span>
             </button>
           </td>
           <td>
             <div class="stock-qty-stepper">
-              <button type="button" class="stock-step-btn" data-step="-1" data-target="${escapeHtml(p.id)}">−</button>
-              <input type="number" class="stock-qty-input" data-qty-id="${escapeHtml(p.id)}" value="${escapeHtml(qty)}" min="0">
-              <button type="button" class="stock-step-btn" data-step="1" data-target="${escapeHtml(p.id)}">+</button>
+              <button type="button" class="stock-step-btn" data-step="-1" ${disabled}>−</button>
+              <input type="number" class="stock-qty-input" data-qty-id="${escapeHtml(p.id)}" data-saved-qty="${escapeHtml(qty)}" value="${escapeHtml(draftQty)}" min="0" step="1" required ${disabled}>
+              <button type="button" class="stock-step-btn" data-step="1" ${disabled}>+</button>
             </div>
+            <small class="inventory-quantity-draft" ${String(draftQty) === String(qty) ? 'hidden' : ''}>${adminLang === 'ar' ? 'مسودة · اضغط حفظ' : 'Draft · Click Save'}</small>
           </td>
           <td>
             <div style="display:flex;gap:6px;align-items:center;">
-              <button type="button" class="btn-stock-save" data-save-stock="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حفظ الكمية فوراً' : 'Save Quantity'}">💾 ${adminLang === 'ar' ? 'حفظ' : 'Save'}</button>
-              <button type="button" class="btn-action" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل كافة تفاصيل العطر' : 'Edit Perfume'}">✏️</button>
+              <button type="button" class="btn-stock-save" data-save-stock="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حفظ الكمية فوراً' : 'Save Quantity'}" ${disabled}>${pending ? (adminLang === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (adminLang === 'ar' ? '💾 حفظ' : '💾 Save')}</button>
+              <button type="button" class="btn-action" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل كافة تفاصيل العطر' : 'Edit Perfume'}" ${disabled}>✏️</button>
             </div>
           </td>
         </tr>
@@ -5477,8 +5323,7 @@
   });
 
   $('#refreshInventoryBtn')?.addEventListener('click', () => {
-    loadProducts();
-    window.RoohUtils?.showToast(adminLang === 'ar' ? 'جاري تحديث المخزون...' : 'Refreshing inventory...');
+    void loadProducts();
   });
 
   // Select all checkbox
@@ -5546,111 +5391,19 @@
     // Source Selector
     const srcSelect = e.target.closest('.inv-source-select');
     if (srcSelect) {
-      const id = srcSelect.dataset.sourceId;
-      const targetProduct = currentProducts.find(p => String(p.id) === String(id));
-      if (!targetProduct) return;
-      const newSource = srcSelect.value;
-      targetProduct.supplier_source = newSource;
-
-      // Update packed notes JSON
-      let meta = {};
-      if (targetProduct.notes && typeof targetProduct.notes === 'string') {
-        try { meta = JSON.parse(targetProduct.notes); } catch (_) {}
-      }
-      meta.supplier_source = newSource;
-      targetProduct.notes = JSON.stringify(meta);
-
-      try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
-      window.RoohUtils?.showToast(adminLang === 'ar' ? `تم تحويل العطر إلى ${newSource} ✓` : `Assigned to ${newSource} ✓`);
-
-      try {
-        await supaFetch('products', {
-          method: 'PATCH',
-          filters: `&id=eq.${encodeURIComponent(id)}`,
-          body: {
-            supplier_source: newSource,
-            notes: targetProduct.notes
-          }
-        });
-      } catch (err) {
-        console.warn('Could not sync supplier source to remote:', err);
-      }
-
-      renderInventoryPanel();
-      return;
+      await applyInventoryChanges([srcSelect.dataset.sourceId], { supplier_source: srcSelect.value });
     }
   });
 
-  // Bulk set source 1
-  $('#bulkSetSource1')?.addEventListener('click', async () => {
-    if (!selectedInvProductIds.size) return;
-    const count = selectedInvProductIds.size;
-    selectedInvProductIds.forEach(id => {
-      const p = currentProducts.find(item => String(item.id) === String(id));
-      if (p) {
-        p.supplier_source = 'المصدر 1';
-        let meta = {};
-        if (p.notes && typeof p.notes === 'string') {
-          try { meta = JSON.parse(p.notes); } catch (_) {}
-        }
-        meta.supplier_source = 'المصدر 1';
-        p.notes = JSON.stringify(meta);
-      }
+  for (const [button, source] of [['#bulkSetSource1', 'المصدر 1'], ['#bulkSetSource2', 'المصدر 2']]) {
+    $(button)?.addEventListener('click', async () => {
+      await applyInventoryChanges([...selectedInvProductIds], { supplier_source: source });
     });
+  }
 
-    try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
-    window.RoohUtils?.showToast(adminLang === 'ar' ? `تم تعيين ${arabicNum(count)} عطور إلى المصدر 1 ✓` : `${count} items set to Source 1 ✓`);
-
-    // Async batch sync
-    selectedInvProductIds.forEach(async id => {
-      const p = currentProducts.find(item => String(item.id) === String(id));
-      if (!p) return;
-      try {
-        await supaFetch('products', {
-          method: 'PATCH',
-          filters: `&id=eq.${encodeURIComponent(id)}`,
-          body: { supplier_source: 'المصدر 1', notes: p.notes }
-        });
-      } catch (_) {}
-    });
-
-    renderInventoryPanel();
-  });
-
-  // Bulk set source 2
-  $('#bulkSetSource2')?.addEventListener('click', async () => {
-    if (!selectedInvProductIds.size) return;
-    const count = selectedInvProductIds.size;
-    selectedInvProductIds.forEach(id => {
-      const p = currentProducts.find(item => String(item.id) === String(id));
-      if (p) {
-        p.supplier_source = 'المصدر 2';
-        let meta = {};
-        if (p.notes && typeof p.notes === 'string') {
-          try { meta = JSON.parse(p.notes); } catch (_) {}
-        }
-        meta.supplier_source = 'المصدر 2';
-        p.notes = JSON.stringify(meta);
-      }
-    });
-
-    try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
-    window.RoohUtils?.showToast(adminLang === 'ar' ? `تم تعيين ${arabicNum(count)} عطور إلى المصدر 2 ✓` : `${count} items set to Source 2 ✓`);
-
-    // Async batch sync
-    selectedInvProductIds.forEach(async id => {
-      const p = currentProducts.find(item => String(item.id) === String(id));
-      if (!p) return;
-      try {
-        await supaFetch('products', {
-          method: 'PATCH',
-          filters: `&id=eq.${encodeURIComponent(id)}`,
-          body: { supplier_source: 'المصدر 2', notes: p.notes }
-        });
-      } catch (_) {}
-    });
-
-    renderInventoryPanel();
+  $('#inventoryTable')?.addEventListener('input', event => {
+    const input = event.target.closest('[data-qty-id]');
+    if (input) rememberInventoryQuantity(input);
   });
 
   // Bulk clear selection
@@ -5712,16 +5465,23 @@
 
   // Table actions: stepper, toggle, save
   $('#inventoryTable')?.addEventListener('click', async e => {
+    const editBtn = e.target.closest('[data-edit]');
+    if (editBtn) {
+      const product = currentProducts.find(item => String(item.id) === editBtn.dataset.edit);
+      if (product) openProductModal(product);
+      return;
+    }
+
     // Stepper + or -
     const stepBtn = e.target.closest('[data-step]');
     if (stepBtn) {
       const step = parseInt(stepBtn.dataset.step) || 0;
-      const targetId = stepBtn.dataset.target;
-      const inp = document.querySelector(`input[data-qty-id="${targetId}"]`);
+      const inp = stepBtn.closest('tr').querySelector('[data-qty-id]');
       if (inp) {
         let cur = parseInt(inp.value) || 0;
         cur = Math.max(0, cur + step);
         inp.value = cur;
+        rememberInventoryQuantity(inp);
       }
       return;
     }
@@ -5732,73 +5492,28 @@
       const id = toggleBtn.dataset.stockToggle;
       const targetProduct = currentProducts.find(p => String(p.id) === String(id));
       if (!targetProduct) return;
-      const newInStock = !(targetProduct.in_stock !== false);
-      targetProduct.in_stock = newInStock;
-      try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
-      renderInventoryPanel();
-      renderProductsTable();
-
-      try {
-        await supaFetch('products', {
-          method: 'PATCH',
-          filters: `&id=eq.${encodeURIComponent(id)}`,
-          body: { in_stock: newInStock }
-        });
-        window.RoohUtils?.showToast(newInStock
-          ? (adminLang === 'ar' ? 'تم تعيين العطر كمتوفر بالمخزن ✓' : 'Marked as In Stock ✓')
-          : (adminLang === 'ar' ? 'تم تعيين العطر كغير متوفر ✕' : 'Marked as Out of Stock ✕')
-        );
-      } catch (err) {
-        console.warn('Could not sync stock status to remote:', err);
+      const newInStock = targetProduct.in_stock === false;
+      const quantity = unpackProductDetails(targetProduct).stock_quantity;
+      if (newInStock && quantity !== '' && Number(quantity) === 0) {
+        setInventorySaveStatus('اكتب كمية أكبر من صفر واحفظها عشان العطر يبقى متوفر.', 'Save a quantity above zero to make this product available.', true);
+        return;
       }
+      await applyInventoryChanges([id], { in_stock: newInStock });
       return;
     }
 
     // Save Stock Quantity
     const saveBtn = e.target.closest('[data-save-stock]');
     if (saveBtn) {
-      const id = saveBtn.dataset.saveStock;
-      const targetProduct = currentProducts.find(p => String(p.id) === String(id));
-      if (!targetProduct) return;
-      const inp = document.querySelector(`input[data-qty-id="${id}"]`);
-      const newQty = inp ? Math.max(0, parseInt(inp.value) || 0) : 0;
-      const isNowInStock = newQty > 0;
-
-      targetProduct.stock_quantity = newQty;
-      targetProduct.in_stock = isNowInStock;
-
-      // Also update packed notes
-      let meta = {};
-      if (targetProduct.notes && typeof targetProduct.notes === 'string') {
-        try { meta = JSON.parse(targetProduct.notes); } catch (_) {}
+      const input = saveBtn.closest('tr').querySelector('[data-qty-id]');
+      const quantity = input.valueAsNumber;
+      if (!input.checkValidity() || !Number.isSafeInteger(quantity)) {
+        setInventorySaveStatus('اكتب كمية صحيحة من صفر أو أكبر.', 'Enter a whole number of zero or more.', true);
+        input.reportValidity();
+        return;
       }
-      meta.stock_quantity = newQty;
-      targetProduct.notes = JSON.stringify(meta);
-
-      try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
-
-      saveBtn.classList.add('saved');
-      saveBtn.textContent = '✓ ' + (adminLang === 'ar' ? 'تم' : 'Saved');
-
-      try {
-        await supaFetch('products', {
-          method: 'PATCH',
-          filters: `&id=eq.${encodeURIComponent(id)}`,
-          body: {
-            stock_quantity: newQty,
-            in_stock: isNowInStock,
-            notes: targetProduct.notes
-          }
-        });
-      } catch (err) {
-        console.warn('Could not sync stock quantity to remote:', err);
-      }
-
-      setTimeout(() => {
-        renderInventoryPanel();
-        renderProductsTable();
-      }, 700);
-      return;
+      rememberInventoryQuantity(input);
+      await applyInventoryChanges([saveBtn.dataset.saveStock], { stock_quantity: quantity, in_stock: quantity > 0 });
     }
   });
 

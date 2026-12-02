@@ -5,6 +5,8 @@
 (() => {
   'use strict';
 
+  if (new URLSearchParams(location.search).has('layout-preview')) return;
+
   const ANALYTICS_KEY = 'rooh-analytics-session';
   const SUPABASE_URL = 'https://oyslbombgdvcoyqotyao.supabase.co';
   const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95c2xib21iZ2R2Y295cW90eWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzEwNTksImV4cCI6MjExMDE0NzA1OX0.VxKOxH3MTxC2Pdnf6GSCSHoBd6bWIiEvqTV9dQTh3SU';

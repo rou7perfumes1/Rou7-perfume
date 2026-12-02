@@ -1,0 +1,328 @@
+(() => {
+  'use strict';
+
+  const title = ['العنوان', 'Heading'];
+  const text = ['النص', 'Text'];
+  const field = (key, selector, label = title, multiline = false, defaults) => ({ key, selector, label, multiline, defaults });
+  const section = (id, label, fields = [], required = false) => ({ id, label, fields, required });
+  const copy = (key, ar, en) => field(key, `[data-store-copy="${key}"]`, key === 'title' ? title : text, key !== 'title', [ar, en]);
+  const delivery = window.RoohConstants.DELIVERY_TERMS;
+
+  const pages = {
+    home: {
+      label: ['الرئيسية', 'Home'], templates: [['عرض مميز', 'Showcase'], ['عرض هادئ', 'Compact']],
+      sections: [
+        section('home', ['واجهة العطر المميز', 'Featured fragrance']),
+        section('customPerfumeSection', ['طلب توفير عطر', 'Fragrance sourcing'], [
+          field('title', '[data-i18n-html="cp_title"]'),
+          field('text', '[data-i18n="cp_desc"]', text, true),
+          field('cta', '[data-i18n="cp_cta"]', ['نص الزر', 'Button label'])
+        ]),
+        section('collection', ['مختارات رُوح', 'Rou7 Curations'], [
+          field('title', '[data-i18n-html="coll_title"]')
+        ]),
+        section('story', ['عطر اليوم', 'Fragrance spotlight'], [
+          field('title', '#storyHeading'), field('text', '#storyDescription', text, true)
+        ]),
+        section('quoteBand', ['اقتباس رُوح', 'Brand quote'], [
+          field('text', '[data-i18n-html="quote_text"]', text, true),
+          field('caption', '[data-i18n="quote_caption"]', ['النص التعريفي', 'Attribution'])
+        ]),
+        section('newsletterSection', ['الاشتراك في الرسائل', 'Newsletter'], [
+          field('title', '[data-i18n-html="news_title"]'),
+          field('text', '[data-i18n="news_text"]', text, true)
+        ])
+      ]
+    },
+    shop: {
+      label: ['المتجر', 'Shop'], templates: [['شبكة العطور', 'Catalog grid'], ['كروت واسعة', 'Large cards']],
+      sections: [
+        section('shop-intro', ['مقدمة المتجر', 'Shop introduction'], [
+          copy('title', 'تسوّق العطور', 'Shop fragrances'),
+          copy('text', 'اكتشف عطرًا يناسب ذوقك. صفِّ المجموعة حسب الفئة أو العلامة التجارية.', 'Find a fragrance that suits your taste. Filter by category or brand to explore the collection.')
+        ]),
+        section('collection', ['مجموعة العطور والفلاتر', 'Fragrance catalog and filters'], [
+          field('title', '[data-i18n-html="coll_title"]')
+        ], true)
+      ]
+    },
+    product: {
+      label: ['تفاصيل العطر', 'Product'], templates: [['صورة ومعلومات', 'Editorial split'], ['عرض رأسي', 'Stacked']],
+      sections: [
+        section('product-details', ['الصورة والسعر والشراء', 'Gallery, price, and purchase'], [], true),
+        section('product-notes', ['النوتات والتحليل', 'Fragrance notes'], [field('title', '.analysis-heading')]),
+        section('product-related', ['عطور مقترحة', 'Related fragrances'], [field('title', 'h2')])
+      ]
+    },
+    about: {
+      label: ['عن رُوح', 'About'], templates: [['صورة ونص', 'Editorial split'], ['قصة في المنتصف', 'Centered story']],
+      sections: [
+        section('about-intro', ['واجهة عن رُوح', 'About introduction'], [
+          copy('title', 'عطر يلامس أعماقك', 'A fragrance that feels like you'),
+          copy('text', 'رُوح مساحة لاكتشاف العطور التي تشبهك، من أول نفحة إلى آخر أثر.', 'Rou7 is a place to discover fragrances that feel like you, from the first impression to the notes that linger.')
+        ]),
+        section('about-story', ['حكايتنا', 'Our story'], [
+          copy('title', 'حكاية رُوح', 'Our story'),
+          copy('text', 'بدأت حكايتنا بفكرة بسيطة: لكل شخص رائحة تشبهه. نعرض النوتات والأحجام والتفاصيل حتى تختار عطرك على مهلك.', 'Rou7 started with a simple idea: everyone has a scent that feels like their own. We share notes, sizes, and details so you can choose at your own pace.')
+        ]),
+        section('about-help', ['المساعدة في اختيار العطر', 'Fragrance advice'], [
+          copy('title', 'محتاج مساعدة تختار؟', 'Need help choosing?'),
+          copy('text', 'شاركنا العطور أو النوتات اللي بتحبها، ونساعدك تلاقي اختيار مناسب.', 'Tell us what you like, and we can help you find a fragrance that suits you.')
+        ])
+      ]
+    },
+    policies: {
+      label: ['سياسات المتجر', 'Policies'], templates: [['دليل بسيط', 'Reading guide'], ['بطاقات', 'Policy cards']],
+      sections: [
+        section('policies-intro', ['مقدمة السياسات', 'Policies introduction'], [
+          copy('title', 'سياسات المتجر', 'Store policies'),
+          copy('text', 'معلومات عن التوصيل والدفع والاستبدال والخصوصية.', 'Information about delivery, payment, exchanges, and privacy.')
+        ]),
+        section('policies-delivery', ['الشحن والدفع', 'Delivery and payment'], [
+          copy('title', 'الشحن والدفع', 'Delivery and payment'),
+          copy('text', `${delivery.ar.fee} ${delivery.ar.timing}\n${delivery.ar.payment}`, `${delivery.en.fee} ${delivery.en.timing}\n${delivery.en.payment}`)
+        ]),
+        section('policies-returns', ['الاستبدال والاسترجاع', 'Returns and exchanges'], [
+          copy('title', 'الاستبدال والاسترجاع', 'Returns and exchanges'),
+          copy('text', 'لو عندك شك إن العطر غير أصلي، أو وصلك تالف أو مختلف عن الطلب، تواصل معنا برقم الطلب ووضّح سبب المشكلة وكيف اتحققت منها. أرفق أي صور أو فيديو متاح. بننصح بتصوير فتح الشحنة لتوثيق حالتها.\nالاستبدال متاح في الحالات التي يقررها القانون، وتُطبق حقوق المستهلك المقررة في الاسترجاع.', 'If you believe the fragrance is not authentic, or if your item arrives damaged or differs from your order, contact us with your order number and explain how you identified the issue. Include any photos or video you have. We recommend recording the opening of the parcel to document its condition.\nExchanges and returns are handled in line with applicable consumer rights.')
+        ]),
+        section('policies-privacy', ['الخصوصية', 'Privacy'], [
+          copy('title', 'الخصوصية', 'Privacy'),
+          copy('text', 'بنستخدم اسمك ورقم تليفونك وعنوانك لتسجيل الطلب والتوصيل، وبريدك الإلكتروني لو اخترت الاشتراك في أخبار رُوح. لو أرسلت تفاصيل طلبك عبر واتساب، بتنتقل التفاصيل للخدمة دي.\nعشان نفهم استخدام المتجر، بنسجّل مشاهدات الصفحات وتفاعلات الشراء ومعرّف الجلسة ومعلومات الجهاز. بنستخدم ipapi لتقدير موقع الزيارة من عنوان IP، وبتتخزّن بيانات التحليلات والطلبات في Supabase. للاستمارات أو طلبات الخصوصية، تواصل مع فريق رُوح.', 'We use your name, phone number, and address to process and deliver your order, and your email address if you subscribe. If you send order details via WhatsApp, those details are passed to that service.\nTo understand how people use the store, we record page views, shopping interactions, a session ID, and device information. We use ipapi to estimate visitor location from the IP address. Analytics and order data are stored in Supabase. Contact the Rou7 team about your data or privacy requests.')
+        ])
+      ]
+    },
+    checkout: {
+      label: ['إتمام الطلب', 'Checkout'], templates: [['ملخص بجانب النموذج', 'Form and summary'], ['عرض رأسي', 'Stacked']],
+      sections: [
+        section('checkout-intro', ['مقدمة إتمام الطلب', 'Checkout introduction'], [
+          copy('title', 'إتمام الطلب', 'Checkout'),
+          copy('text', 'راجع العطور في طلبك وأضف بيانات التوصيل.', 'Review your fragrances and add your delivery details.')
+        ]),
+        section('checkout-delivery', ['بيانات التوصيل', 'Delivery form'], [field('title', '#checkoutTitle')], true),
+        section('checkout-review', ['ملخص الطلب', 'Order summary'], [copy('title', 'ملخص الطلب', 'Order summary')], true)
+      ]
+    }
+  };
+
+  const themeFields = {
+    background: ['لون الخلفية', 'Background color'],
+    ink: ['لون النص', 'Text color'],
+    accent: ['لون التمييز', 'Accent color']
+  };
+  const themeDefaults = { background: '#e3d8c5', ink: '#4b5a3c', accent: '#ff8f3a' };
+  const sharedFields = {
+    nav_home: ['رابط الرئيسية', 'Home link'],
+    nav_collection: ['رابط المتجر', 'Shop link'],
+    nav_story: ['رابط حكايتنا', 'About link'],
+    nav_policies: ['رابط السياسات', 'Policies link'],
+    footer_tagline: ['وصف المتجر في التذييل', 'Footer tagline']
+  };
+  const previewKey = 'rooh-layout-preview:';
+  const previewQuery = new URLSearchParams(location.search);
+  const extraSection = id => section(id, ['قسم نصي', 'Text section'], [
+    copy('title', 'عنوان القسم', 'Section heading'), copy('text', '', '')
+  ]);
+  const isExtra = id => typeof id === 'string' && /^text-[a-z0-9-]{1,40}$/.test(id);
+  const local = (pair, lang) => pair[lang === 'en' ? 1 : 0];
+  const toText = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+
+  function definitions(page, state) {
+    return [...pages[page].sections, ...(state?.extras || []).map(extraSection)];
+  }
+
+  function normalize(raw = {}, legacyHome) {
+    const result = { version: 1, pages: {}, theme: {}, shared: {} };
+    for (const id of Object.keys(pages)) {
+      const source = raw?.pages?.[id] || (id === 'home' ? legacyHome : null) || {};
+      const extras = Array.isArray(source.extras) ? [...new Set(source.extras.filter(isExtra))].slice(0, 8) : [];
+      const available = definitions(id, { extras });
+      const ids = available.map(item => item.id);
+      const order = Array.isArray(source.order) ? source.order.filter(key => ids.includes(key)) : [];
+      if (id === 'home' && !raw?.pages?.home && legacyHome && !order.includes('home')) order.unshift('home');
+      const sections = {};
+      for (const def of available) {
+        const item = source.sections?.[def.id];
+        const entry = { visible: def.required || item?.visible !== false };
+        for (const f of def.fields) {
+          for (const lang of ['ar', 'en']) entry[`${f.key}_${lang}`] = toText(item?.[`${f.key}_${lang}`], f.multiline ? 4000 : 180);
+        }
+        sections[def.id] = entry;
+      }
+      result.pages[id] = {
+        order: [...new Set([...order, ...ids])], sections, extras,
+        template: source.template === 'alternate' ? 'alternate' : 'default',
+        elements: window.Rou7VisualLayout?.normalize(source.elements) || {}
+      };
+    }
+    for (const key of Object.keys(themeFields)) {
+      const color = raw?.theme?.[key];
+      result.theme[key] = typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : '';
+    }
+    for (const key of Object.keys(sharedFields)) {
+      for (const lang of ['ar', 'en']) {
+        const fieldName = `${key}_${lang}`;
+        result.shared[fieldName] = toText(raw?.shared?.[fieldName], key === 'footer_tagline' ? 320 : 50);
+      }
+    }
+    return result;
+  }
+
+  function currentPage() {
+    if (location.pathname.endsWith('/product.html')) return 'product';
+    const page = new URLSearchParams(location.search).get('page');
+    return ['shop', 'about', 'policies', 'checkout'].includes(page) ? page : 'home';
+  }
+
+  function href(page, productId) {
+    if (page === 'home') return 'index.html';
+    if (page === 'product') return `product.html${productId ? '?id=' + encodeURIComponent(productId) : ''}`;
+    return `index.html?page=${page}`;
+  }
+
+  function preview(token = previewQuery.get('layout-preview')) {
+    if (!token || !/^[a-z0-9-]{8,60}$/i.test(token)) return null;
+    for (const getStorage of [() => sessionStorage, () => localStorage]) {
+      try {
+        const draft = JSON.parse(getStorage().getItem(previewKey + token));
+        if (draft?.expires > Date.now()) return { ...draft, token };
+      } catch { /* A storage area may be unavailable. */ }
+    }
+    return null;
+  }
+
+  function createPreview(layout, url, lang, mode = 'preview') {
+    const storage = mode === 'visual' ? localStorage : sessionStorage;
+    for (const key of Object.keys(storage)) {
+      if (!key.startsWith(previewKey)) continue;
+      try {
+        if (!(JSON.parse(storage.getItem(key))?.expires > Date.now())) storage.removeItem(key);
+      } catch { storage.removeItem(key); }
+    }
+    const token = crypto.randomUUID();
+    const target = new URL(url, location.href);
+    target.searchParams.set('layout-preview', token);
+    storage.setItem(previewKey + token, JSON.stringify({ layout, lang, mode, expires: Date.now() + (mode === 'visual' ? 14400000 : 900000) }));
+    return target.href;
+  }
+
+  function previewHref(url, activePreview) {
+    if (activePreview?.mode !== 'preview') return url;
+    const target = new URL(url, location.href);
+    const storefrontPaths = ['index.html', 'product.html'].map(file => new URL(file, location.href).pathname);
+    if (target.origin !== location.origin || !storefrontPaths.includes(target.pathname)) return url;
+    target.searchParams.set('layout-preview', activePreview.token);
+    return target.href;
+  }
+
+  const initialPreview = preview();
+  if (initialPreview?.mode === 'preview') {
+    document.addEventListener('click', event => {
+      const link = event.target.closest?.('a[href]:not([download])');
+      if (link) link.href = previewHref(link.href, initialPreview);
+    }, true);
+  }
+
+  function saveVisualDraft(token, page, elements) {
+    const draft = preview(token);
+    if (draft?.mode !== 'visual' || !Object.hasOwn(pages, page)) return false;
+    const layout = normalize(draft.layout);
+    layout.pages[page].elements = window.Rou7VisualLayout.normalize(elements);
+    localStorage.setItem(previewKey + token, JSON.stringify({ ...draft, layout, editedPage: page, saved: Date.now() }));
+    return true;
+  }
+
+  const fieldState = new WeakMap();
+
+  function setField(element, value, lang) {
+    const old = fieldState.get(element);
+    const current = element.innerHTML;
+    const base = old && old.lang === lang && old.applied === current ? old.base : current;
+    if (value && element.matches('[data-i18n-html], #storyHeading')) {
+      const parts = value.trim().split(/(\*[^*]+\*)/);
+      element.replaceChildren(...parts.map(part => {
+        if (!part.startsWith('*') || !part.endsWith('*') || part.length < 3) return part;
+        const emphasis = document.createElement('em');
+        emphasis.textContent = part.slice(1, -1);
+        return emphasis;
+      }));
+    } else if (value) element.textContent = value.trim();
+    else if (current !== base) element.innerHTML = base;
+    fieldState.set(element, { lang, base, applied: element.innerHTML });
+  }
+
+  function addTextSection(main, id) {
+    const block = document.createElement('section');
+    block.dataset.storeSection = id;
+    block.dataset.storeCustom = '';
+    block.className = 'store-text-block';
+    const heading = document.createElement('h2');
+    heading.dataset.storeCopy = 'title';
+    const paragraph = document.createElement('p');
+    paragraph.dataset.storeCopy = 'text';
+    block.append(heading, paragraph);
+    main.append(block);
+    return block;
+  }
+
+  function apply(config, lang, activePreview = preview()) {
+    const main = document.querySelector('[data-store-main]');
+    if (!main) return;
+    const page = currentPage();
+    const layout = normalize(activePreview?.layout || config?.store_layout, config?.home_layout);
+    const state = layout.pages[page];
+    const existing = new Map([...main.children].filter(el => el.dataset.storeSection).map(el => [el.dataset.storeSection, el]));
+    for (const [id, node] of existing) {
+      if (node.hasAttribute('data-store-custom') && !state.extras.includes(id)) {
+        node.remove();
+        existing.delete(id);
+      } else node.hidden = true;
+    }
+    const defs = new Map(definitions(page, state).map(def => [def.id, def]));
+    for (const id of state.order) {
+      const def = defs.get(id);
+      const block = existing.get(id) || (isExtra(id) ? addTextSection(main, id) : null);
+      if (!block) continue;
+      block.hidden = !state.sections[id].visible;
+      main.append(block);
+      for (const f of def.fields) {
+        const element = block.querySelector(f.selector);
+        if (!element) continue;
+        const value = state.sections[id][`${f.key}_${lang}`]?.trim();
+        if (id === 'story' && config?.spotlight_active !== false &&
+            ((f.key === 'title' && config?.spotlight_title) || (f.key === 'text' && config?.spotlight_desc))) continue;
+        if (f.defaults) element.textContent = value || local(f.defaults, lang);
+        else setField(element, value, lang);
+      }
+    }
+    document.body.dataset.storePage = page;
+    document.body.dataset.storeTemplate = state.template;
+    document.body.toggleAttribute('data-store-preview', Boolean(activePreview || previewQuery.has('layout-preview')));
+    document.body.toggleAttribute('data-store-preview-expired', !activePreview && previewQuery.has('layout-preview'));
+    document.querySelector('.store-preview-note')?.setAttribute('aria-label', local(['معاينة المتجر', 'Store preview'], lang));
+    window.Rou7VisualLayout?.use(state.elements, lang);
+    for (const [key, variables] of Object.entries({
+      background: ['--rooh-bg', '--color-primary'], ink: ['--rooh-ink', '--rooh-ink-deep', '--color-secondary'], accent: ['--rooh-accent', '--color-accent']
+    })) {
+      for (const variable of variables) {
+        if (layout.theme[key]) document.documentElement.style.setProperty(variable, layout.theme[key]);
+        else document.documentElement.style.removeProperty(variable);
+      }
+    }
+    for (const nav of document.querySelectorAll('[data-store-nav]')) {
+      const active = nav.dataset.storeNav === page;
+      nav.classList.toggle('active', active);
+      if (active) nav.setAttribute('aria-current', 'page');
+      else nav.removeAttribute('aria-current');
+    }
+    for (const key of Object.keys(sharedFields)) {
+      const value = layout.shared[`${key}_${lang}`]?.trim();
+      for (const element of document.querySelectorAll(`[data-i18n="${key}"], [data-i18n-html="${key}"]`)) {
+        setField(element, value, lang);
+      }
+    }
+    if (page !== 'home' && page !== 'product') document.title = `${local(pages[page].label, lang)} · Rou7 Perfume`;
+  }
+
+  window.Rou7StoreLayout = { pages, themeFields, themeDefaults, sharedFields, definitions, normalize, currentPage, href, local, preview, createPreview, previewHref, saveVisualDraft, apply, previewKey };
+})();
