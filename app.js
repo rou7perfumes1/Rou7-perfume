@@ -127,8 +127,8 @@
       checkout_submitting: 'جاري الإرسال…',
       success_title: 'شكراً لاختيارك <em>رُوح</em>',
       success_order_msg: 'تم تسجيل طلبك بنجاح. رقم الطلب:',
-      success_wa_note: 'جاري فتح واتساب لإرسال تفاصيل طلبك مباشرةً 💬',
-      success_wa_btn: 'إرسال الطلب عبر واتساب 💬',
+      success_wa_note: 'تقدر تتواصل معنا على واتساب لتأكيد رقم طلبك.',
+      success_wa_btn: 'تأكيد الطلب على واتساب',
       success_back_btn: 'العودة للتسوق',
       track_title: 'تتبع <em>طلبك</em>',
       track_subtext: 'أدخل رقم الطلب وآخر ٤ أرقام من رقم الهاتف الذي سجّلت به الطلب.',
@@ -275,8 +275,8 @@
       checkout_submitting: 'Submitting…',
       success_title: 'Thank you for choosing <em>Rou7</em>',
       success_order_msg: 'Your order was registered successfully. Order number:',
-      success_wa_note: 'Opening WhatsApp to send your order details directly 💬',
-      success_wa_btn: 'Send Order via WhatsApp 💬',
+      success_wa_note: 'You can contact us on WhatsApp to confirm your order reference.',
+      success_wa_btn: 'Confirm order on WhatsApp',
       success_back_btn: 'Continue Shopping',
       track_title: 'Track <em>Your Order</em>',
       track_subtext: 'Enter your order number and the last 4 digits of the order phone number.',
@@ -545,13 +545,14 @@
     }
   ];
 
+  const catalogCacheKey = window.RoohConstants?.STORAGE_KEYS?.CACHED_PRODUCTS || 'rooh-public-catalog';
   let products = [];
   try {
-    const cachedP = localStorage.getItem('rooh-cached-products');
-    if (cachedP) {
+    const cachedP = localStorage.getItem(catalogCacheKey);
+    if (cachedP && window.RoohPrivacy) {
       const parsed = JSON.parse(cachedP);
       if (Array.isArray(parsed) && parsed.length) {
-        products = window.RoohPrivacy ? window.RoohPrivacy.sanitizePublicCatalog(parsed) : parsed;
+        products = window.RoohPrivacy.sanitizePublicCatalog(parsed);
       }
     }
   } catch (_) {}
@@ -3774,9 +3775,8 @@
   let lastCatalogSignature = products.length ? JSON.stringify(products) : '';
   window.roohStore = {
     setProducts(rows) {
-      const cleaned = window.RoohPrivacy
-        ? window.RoohPrivacy.sanitizePublicCatalog(rows)
-        : (Array.isArray(rows) ? rows.filter(p => !String(p?.name || '').startsWith('__system_')) : []);
+      if (!window.RoohPrivacy) return;
+      const cleaned = window.RoohPrivacy.sanitizePublicCatalog(rows);
       const firstLoad = !catalogReceived;
       catalogReceived = true;
       const nextSig = JSON.stringify(cleaned);
@@ -3786,7 +3786,7 @@
       }
       lastCatalogSignature = nextSig;
       products = cleaned;
-      try { localStorage.setItem('rooh-cached-products', nextSig); } catch (_) {}
+      try { localStorage.setItem(catalogCacheKey, nextSig); } catch (_) {}
       renderProducts();
       renderHeroProduct();
       renderStorySpotlight();
@@ -4731,146 +4731,57 @@
       return;
     }
 
-    let waWindow = null;
-    try { waWindow = window.open('about:blank', '_blank'); } catch (_) {}
-
     const submitBtn = form.querySelector('[type=submit]');
     const submitLabel = submitBtn.querySelector('[data-i18n="checkout_submit"]');
     checkoutSubmitting = true;
     submitBtn.disabled = true;
     submitLabel.textContent = I18N[currentLang].checkout_submitting;
 
-    let orderNumber;
-    let items;
-    let total;
-
-    if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
-      try {
-        const serverOrder = await window.RoohOrderSecurity.callSupaRpc(
-          SUPABASE_URL,
-          SUPABASE_ANON,
-          'create_public_order',
-          {
-            p_customer_name: validated.customer_name,
-            p_phone: validated.phone,
-            p_address: validated.address,
-            p_items: validated.items,
-          }
-        );
-        if (!serverOrder || !serverOrder.order_number) {
-          throw new Error('Missing server order confirmation');
+    let serverOrder;
+    try {
+      serverOrder = await window.RoohOrderSecurity.callSupaRpc(
+        SUPABASE_URL,
+        SUPABASE_ANON,
+        'create_public_order',
+        {
+          p_customer_name: validated.customer_name,
+          p_phone: validated.phone,
+          p_address: validated.address,
+          p_items: validated.items,
         }
-        orderNumber = serverOrder.order_number;
-        items = Array.isArray(serverOrder.items) ? serverOrder.items : [];
-        total = Number(serverOrder.total || 0);
-      } catch (err) {
-        console.error('ROOH: تعذر تسجيل الطلب عبر الخادم:', err);
-        try { waWindow?.close(); } catch (_) {}
-        checkoutSubmitting = false;
-        submitBtn.disabled = false;
-        submitLabel.textContent = I18N[currentLang].checkout_submit;
-        if (err?.code === 'INSUFFICIENT_STOCK') {
-          showToast(I18N[currentLang].checkout_stock_error);
-        } else if (err?.code === 'INVALID_QUANTITY') {
-          showToast(I18N[currentLang].checkout_invalid_qty);
-        } else {
-          showToast(I18N[currentLang].checkout_rpc_error);
-        }
-        return;
+      );
+      if (!serverOrder?.order_number) throw new Error('Missing server order confirmation');
+    } catch (err) {
+      if (err?.code === 'INSUFFICIENT_STOCK') {
+        showToast(I18N[currentLang].checkout_stock_error);
+      } else if (err?.code === 'INVALID_QUANTITY') {
+        showToast(I18N[currentLang].checkout_invalid_qty);
+      } else {
+        showToast(I18N[currentLang].checkout_rpc_error);
       }
-    } else {
-      orderNumber = window.RoohOrderSecurity.generateStrongOrderCode();
-      items = cart.map(row => {
-        const pricing = resolveCartItemPricing(row);
-        const product = products.find(p => String(p.id) === String(row.id));
-        return row.is_custom_box
-          ? { id: row.id, name: row.name, latin: row.latin, price: pricing.price, qty: row.qty, is_custom_box: true, box_items: row.box_items || [], card_message: row.card_message || '' }
-          : { id: row.id, name: product?.name || row.name, latin: product?.latin || row.latin, price: pricing.price, qty: row.qty, selectedSize: row.selectedSize || null };
-      });
-      total = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 1), 0);
+      return;
+    } finally {
+      checkoutSubmitting = false;
+      submitBtn.disabled = false;
+      submitLabel.textContent = I18N[currentLang].checkout_submit;
     }
 
     // Refresh product catalog & stock from server (stock decrement happened atomically inside create_public_order)
     loadProductsFromSupa();
 
-    try { localStorage.setItem('rooh-last-order', JSON.stringify({ id: orderNumber, phoneLast4: validated.phone.replace(/[^0-9]/g, '').slice(-4), createdAt: new Date().toISOString(), items, total })); } catch (_) {}
+    const orderNumber = serverOrder.order_number;
+    const orderItems = Array.isArray(serverOrder.items) ? serverOrder.items : [];
+    window.RoohAnalytics?.trackOrderPlaced(Number(serverOrder.total || 0), orderItems);
 
-    // Track order placed
-    if (window.RoohAnalytics) {
-      window.RoohAnalytics.trackOrderPlaced(orderNumber, total, items);
-    }
-
-    checkoutSubmitting = false;
-    submitBtn.disabled = false;
-    submitLabel.textContent = I18N[currentLang].checkout_submit;
-
+    form.reset();
     $('#orderNumber').textContent = orderNumber;
     $('#checkoutFormView').hidden = true;
     $('#orderSuccess').hidden = false;
 
-    // Structured WhatsApp order message
-    let waMessage;
-    if (currentLang === 'en') {
-      const itemsTextEn = items.map(i => {
-        if (i.is_custom_box) {
-          const boxed = Array.isArray(i.box_items) ? i.box_items.join(', ') : (i.box_items || '');
-          const card = i.card_message ? ` [Card: "${i.card_message}"]` : '';
-          return `• 🎁 ${i.latin || i.name} (Perfumes: ${boxed})${card} × ${i.qty} — ${money(i.price * i.qty)}`;
-        }
-        return `• ${i.latin || i.name}${i.selectedSize ? ` (Size: ${i.selectedSize})` : ''} × ${i.qty} — ${money(i.price * i.qty)}`;
-      }).join('\n');
-      waMessage =
-`✨ *New Order from Rou7-perfume* ✨
-━━━━━━━━━━━━━━━━━━
-📋 *Order ID:* #${orderNumber}
-👤 *Name:* ${name}
-📱 *Phone:* ${validated.phone}
-📍 *Address:* ${address}
-
-🛍️ *Ordered Fragrances:*
-${itemsTextEn}
-
-━━━━━━━━━━━━━━━━━━
-💰 *Fragrances subtotal:* ${money(total)}
-🚚 ${DELIVERY_TERMS.en.fee}
-━━━━━━━━━━━━━━━━━━
-I would like to confirm my order please 🌸`;
-    } else {
-      const itemsTextAr = items.map(i => {
-        if (i.is_custom_box) {
-          const boxed = Array.isArray(i.box_items) ? i.box_items.join(' + ') : (i.box_items || '');
-          const card = i.card_message ? ` [كارت إهداء: "${i.card_message}"]` : '';
-          return `• 🎁 ${i.name} (العطور: ${boxed})${card} × ${i.qty} — ${money(i.price * i.qty)}`;
-        }
-        return `• ${i.name}${i.selectedSize ? ` (حجم: ${i.selectedSize})` : ''} × ${i.qty} — ${money(i.price * i.qty)}`;
-      }).join('\n');
-      waMessage =
-`✨ *طلب جديد من متجر رُوح | Rou7-perfume* ✨
-━━━━━━━━━━━━━━━━━━
-📋 *رقم الطلب:* #${orderNumber}
-👤 *الاسم:* ${name}
-📱 *الهاتف:* ${validated.phone}
-📍 *العنوان:* ${address}
-
-🛍️ *تفاصيل العطور المطلوبة:*
-${itemsTextAr}
-
-━━━━━━━━━━━━━━━━━━
-💰 *إجمالي العطور:* ${money(total)}
-🚚 ${DELIVERY_TERMS.ar.fee}
-━━━━━━━━━━━━━━━━━━
-أود تأكيد طلبي من فضلكم 🌸`;
-    }
-
+    const waMessage = window.RoohOrderSecurity.buildWhatsAppConfirmation(orderNumber, currentLang);
     const waUrl = `${WHATSAPP_BASE_URL}&text=${encodeURIComponent(waMessage)}`;
     const waBtn = $('#whatsappOrderBtn');
     if (waBtn) waBtn.href = waUrl;
-
-    if (waWindow && !waWindow.closed) {
-      waWindow.location.href = waUrl;
-    } else {
-      window.location.href = waUrl;
-    }
 
     cart = [];
     updateCart();
@@ -4965,15 +4876,7 @@ ${itemsTextAr}
     }
 
     if (request !== trackingRequest) return;
-    let lastOrder = null;
-    try { lastOrder = JSON.parse(localStorage.getItem('rooh-last-order') || 'null'); } catch (_) {}
-    if (lastOrder?.id === parsed.orderNumber && (!lastOrder.phoneLast4 || lastOrder.phoneLast4 === parsed.phoneLast4)) {
-      result.textContent = currentLang === 'ar'
-        ? `طلبك ${lastOrder.id} وصلنا، وفريق رُوح هيتواصل معاك لتأكيد التوصيل.`
-        : `Your order ${lastOrder.id} is received, and the Rou7 team will reach out soon.`;
-    } else {
-      result.textContent = I18N[currentLang].track_not_found;
-    }
+    result.textContent = I18N[currentLang].track_not_found;
   });
 
   if (storePage === 'checkout') {

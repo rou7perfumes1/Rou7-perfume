@@ -56,7 +56,7 @@
   }
 
   /**
-   * Fetches public catalog via server RPC get_public_catalog (or scrubs fallback during rollout).
+   * Fetches the projected catalog from the public RPC.
    */
   async function fetchPublicCatalog(supabaseUrl, supabaseAnon, options = {}) {
     const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
@@ -78,15 +78,6 @@
     if (rpcRes.ok) {
       const data = await rpcRes.json();
       return sanitizePublicCatalog(Array.isArray(data) ? data : []);
-    }
-
-    // Staggered deployment fallback before Migration 003 is executed
-    if (rpcRes.status === 404) {
-      const filter = inStockOnly ? '&in_stock=eq.true&order=sort_order.asc,created_at.desc' : '&order=sort_order.asc,created_at.desc';
-      const fallbackRes = await fetchImpl(`${base}/rest/v1/products?select=*${filter}`, { headers });
-      if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
-      const rows = await fallbackRes.json();
-      return sanitizePublicCatalog(rows);
     }
 
     throw new Error(`Catalog fetch error (${rpcRes.status})`);
@@ -118,19 +109,6 @@
     if (rpcRes.ok) {
       const payload = await rpcRes.json();
       if (payload && payload.found) return payload.data ?? null;
-      return null;
-    }
-
-    if (rpcRes.status === 404) {
-      const fallbackRes = await fetchImpl(
-        `${base}/rest/v1/products?select=notes&name=eq.${encodeURIComponent(configName)}&limit=1`,
-        { headers }
-      );
-      if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
-      const rows = await fallbackRes.json();
-      if (Array.isArray(rows) && rows[0]?.notes) {
-        try { return JSON.parse(rows[0].notes); } catch (_) {}
-      }
       return null;
     }
 

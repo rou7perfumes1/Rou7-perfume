@@ -193,21 +193,10 @@
     return { orderNumber: cleanOrder, phoneLast4: cleanLast4 };
   }
 
-  /**
-   * Generates a CSPRNG-backed fallback order code using Web Crypto / crypto.getRandomValues.
-   */
-  function generateStrongOrderCode(cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : null) {
-    const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') {
-      throw createValidationError('CRYPTO_UNAVAILABLE', 'Secure random generator is required');
-    }
-    const bytes = new Uint8Array(10);
-    cryptoObj.getRandomValues(bytes);
-    let out = 'RO-';
-    for (let i = 0; i < bytes.length; i++) {
-      out += ALPHABET[bytes[i] % ALPHABET.length];
-    }
-    return out;
+  function buildWhatsAppConfirmation(orderNumber, language) {
+    return language === 'en'
+      ? `Hello Rou7, I would like to confirm order #${orderNumber}.`
+      : `مرحباً رُوح، أود تأكيد طلبي رقم #${orderNumber}.`;
   }
 
   /**
@@ -268,7 +257,7 @@
     buildServerOrderItems,
     validateCheckoutInput,
     validateTrackingInput,
-    generateStrongOrderCode,
+    buildWhatsAppConfirmation,
     callSupaRpc,
   };
 });

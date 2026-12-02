@@ -71,13 +71,14 @@
         : `${SUPABASE_URL}/rest/v1/${table}?select=${select}${filters}`;
       const res = await fetch(url, {
         method,
+        cache: 'no-store',
         signal: controller.signal,
         headers,
         body: body ? JSON.stringify(body) : undefined,
       });
       clearTimeout(timeoutId);
       if (res.status === 401 || (res.status === 403 && !reportPermissionError)) {
-        adminAuth?.handleAuthHttpStatus(res.status);
+        adminAuth?.handleAuthHttpStatus(res.status, headers.Authorization);
       }
       if (!res.ok) throw new Error(await res.text());
       if (res.status === 204) return null;
@@ -113,7 +114,7 @@
       body: fileBody,
     });
     if (res.status === 401 || res.status === 403) {
-      adminAuth?.handleAuthHttpStatus(res.status);
+      adminAuth?.handleAuthHttpStatus(res.status, headers.Authorization);
     }
     return res;
   }
@@ -129,7 +130,7 @@
       headers,
     });
     if (res.status === 401 || res.status === 403) {
-      adminAuth?.handleAuthHttpStatus(res.status);
+      adminAuth?.handleAuthHttpStatus(res.status, headers.Authorization);
     }
     return res;
   }
@@ -291,37 +292,19 @@
     }
   ];
 
-  let currentProducts = [];
+  let currentProducts = [...DEFAULT_PRODUCTS];
   let productRequestVersion = 0;
-  try {
-    const cachedP = localStorage.getItem('rooh-cached-products');
-    if (cachedP) {
-      const parsed = JSON.parse(cachedP);
-      if (Array.isArray(parsed) && parsed.length) currentProducts = parsed;
-    }
-  } catch (_) {}
-  if (!currentProducts.length) {
-    currentProducts = [...DEFAULT_PRODUCTS];
-  }
 
   let currentOrders = [];
   let deletedOrderIds = new Set();
   let orderRequestVersion = 0;
   const pendingOrderUpdates = new Set();
-  const confirmedOrdersKey = 'rooh-confirmed-orders';
   let salesTimeRange = 'all';
 
-  function hydrateCachedOrdersAfterAuth() {
+  function loadDeletedOrderIds() {
     try {
       const savedDel = JSON.parse(localStorage.getItem('rooh-deleted-orders') || '[]');
       if (Array.isArray(savedDel)) deletedOrderIds = new Set(savedDel.map(String));
-      const cachedO = sessionStorage.getItem(confirmedOrdersKey);
-      if (cachedO) {
-        const parsed = JSON.parse(cachedO);
-        if (Array.isArray(parsed)) {
-          currentOrders = parsed.filter(o => !deletedOrderIds.has(String(o.id)) && !(o.order_number && deletedOrderIds.has(String(o.order_number))));
-        }
-      }
     } catch (_) {}
   }
 
@@ -903,7 +886,6 @@
       !deletedOrderIds.has(String(o.id)) &&
       !(o.order_number && deletedOrderIds.has(String(o.order_number)))
     );
-    try { sessionStorage.setItem(confirmedOrdersKey, JSON.stringify(currentOrders)); } catch (_) {}
     const count = currentOrders.length;
     $('#statOrders').textContent = arabicNum(count);
     $('#orderBadge').textContent = arabicNum(count);
@@ -937,8 +919,8 @@
       const dateText = formatArabicDateTime(o.created_at);
       const cleanPhone = cleanPhoneForWhatsApp(o.phone);
       const waMsg = encodeURIComponent(adminLang === 'ar'
-        ? `مرحباً أستاذ ${o.customer_name || ''}، معك فريق رُوح بخصوص طلبك رقم ${o.order_number}`
-        : `Hello ${o.customer_name || ''}, this is Rou7 Perfume team regarding your order #${o.order_number}`);
+        ? `مرحباً، معك فريق رُوح بخصوص طلبك رقم ${o.order_number}`
+        : `Hello, this is the Rou7 Perfume team regarding your order #${o.order_number}`);
       const waLink = cleanPhone ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${waMsg}` : '';
 
       const itemsList = parseOrderItems(o.items);
@@ -1227,7 +1209,6 @@
       const rawOrders = await supaFetch('orders', { filters: '&order=created_at.desc&limit=100' });
       if (requestVersion === orderRequestVersion && Array.isArray(rawOrders)) renderOrders(rawOrders);
     } catch (err) {
-      console.error('Admin orders fetch error:', err);
       if (requestVersion === orderRequestVersion && !currentOrders.length) {
         $('#ordersTable').innerHTML = `<tr><td colspan="7" class="empty-table error">${adminLang === 'ar' ? 'تعذر تحميل الطلبات. تحقق من الاتصال.' : 'Failed to load orders. Check connection.'}</td></tr>`;
       }
@@ -1239,7 +1220,6 @@
   function renderProductsTable(products) {
     if (products) {
       currentProducts = (products || []).filter(p => p.name !== '__system_announcements__' && p.name !== '__system_brands__' && p.name !== '__system_orders_meta__');
-      try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
     }
     $('#statProducts').textContent = arabicNum(currentProducts.length);
     $('#prodBadge').textContent     = arabicNum(currentProducts.length);
@@ -2873,7 +2853,6 @@
         }
       }
 
-      localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts));
       renderProductsTable(currentProducts);
       alert(`تم تطبيق خصم ${pct}% بنجاح على جميع عطور المتجر!`);
     } catch (err) {
@@ -2927,7 +2906,6 @@
         }
       }
 
-      localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts));
       renderProductsTable(currentProducts);
       alert('تمت إزالة جميع الخصومات بنجاح واستعادة الأسعار الأصلية لكافة العطور!');
     } catch (err) {
@@ -2950,7 +2928,6 @@
       // Multi-select Best Sellers for the 3D Hero Carousel
       targetProduct.is_featured = willBeFeatured;
 
-      try { localStorage.setItem('rooh-cached-products', JSON.stringify(currentProducts)); } catch (_) {}
       renderProductsTable();
 
       try {
@@ -3390,7 +3367,7 @@
     const waBtn = $('#modalOrderWaBtn');
     if (waBtn) {
       if (cleanPhone) {
-        const waMsg = encodeURIComponent(`مرحباً أستاذ ${order.customer_name || ''}، معك فريق رُوح بخصوص طلبك رقم ${order.order_number}`);
+        const waMsg = encodeURIComponent(`مرحباً، معك فريق رُوح بخصوص طلبك رقم ${order.order_number}`);
         const waHref = safeMediaUrl(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${waMsg}`, '');
         waBtn.href = waHref || '#';
         waBtn.rel = 'noopener noreferrer';
@@ -4328,7 +4305,9 @@
   function lockAdminDashboard(reason = '') {
     document.body.classList.remove('admin-authenticated');
     adminDashboardInitialized = false;
+    currentProducts = [];
     currentOrders = [];
+    ++productRequestVersion;
     ++orderRequestVersion;
     ++trafficVersion;
     trafficRequest = null;
@@ -4345,14 +4324,16 @@
       adminRealtimeClient = null;
     }
 
-    if ($('#ordersTable')) $('#ordersTable').innerHTML = '';
-    if ($('#modalOrderItemsTable')) $('#modalOrderItemsTable').innerHTML = '';
-    if ($('#recentVisitorsBody')) $('#recentVisitorsBody').innerHTML = '';
-    try {
-      sessionStorage.removeItem(confirmedOrdersKey);
-      localStorage.removeItem('rooh-cached-orders');
-      localStorage.removeItem('rooh-order-statuses');
-    } catch (_) {}
+    for (const selector of [
+      '#productsTable', '#inventoryTable', '#ordersTable', '#recentVisitorsBody',
+      '#modalOrderItemsTable', '#modalOrderNumber', '#modalOrderDate', '#modalOrderName',
+      '#modalOrderPhone', '#modalOrderAddress', '#modalOrderTotal',
+    ]) {
+      const element = $(selector);
+      if (element) element.textContent = '';
+    }
+    $('#modalOrderWaBtn')?.removeAttribute('href');
+    $('#productForm')?.reset();
     if ($('#adminUserEmail')) $('#adminUserEmail').textContent = adminLang === 'ar' ? 'مساحة الإدارة' : 'Admin';
     const passEl = $('#adminLoginPassword');
     if (passEl) passEl.value = '';
@@ -4373,7 +4354,7 @@
 
     if (!adminDashboardInitialized) {
       adminDashboardInitialized = true;
-      hydrateCachedOrdersAfterAuth();
+      loadDeletedOrderIds();
       loadInventoryQuantityDrafts(verifiedUser.id);
       populateCampaignInputs(readCampaignLocal());
       initStoreEditor();
@@ -4384,9 +4365,6 @@
     if (currentProducts.length) {
       renderProductsTable(currentProducts);
       renderInventoryPanel();
-    }
-    if (currentOrders.length) {
-      renderOrders(currentOrders);
     }
     calculateSalesAnalytics('all');
     renderBrandsTable();
@@ -4406,8 +4384,9 @@
     if (adminRealtimeClient) return;
     try {
       const token = await getAdminHeaders().then(h => String(h.Authorization || '').replace(/^Bearer\s+/i, ''));
-      if (!token) return;
+      if (!token || !document.body.classList.contains('admin-authenticated')) return;
       const supaClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         global: {
           headers: { Authorization: `Bearer ${token}` },
         },
@@ -4416,7 +4395,6 @@
       adminRealtimeClient = supaClient;
       supaClient.channel('admin-realtime-feed')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, payload => {
-          console.log('Realtime product change:', payload);
           const changedName = payload?.new?.name || payload?.old?.name;
           if (changedName === '__system_orders_meta__') {
             loadOrders();
@@ -4424,13 +4402,10 @@
           }
           loadProducts();
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, payload => {
-          console.log('Realtime order change:', payload);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
           loadOrders();
         })
-        .subscribe((status) => {
-          console.log('Realtime status:', status);
-        });
+        .subscribe();
     } catch (err) {
       console.warn('Realtime initialization error:', err);
     }
@@ -4519,8 +4494,8 @@
   });
 
   $$('.js-admin-logout').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      await adminAuth?.signOut();
+    btn.addEventListener('click', () => {
+      void adminAuth?.signOut();
       lockAdminDashboard('');
     });
   });
@@ -4531,6 +4506,7 @@
       return;
     }
     const status = await adminAuth.restoreAndVerifySession();
+    if (status?.reason === 'superseded') return;
     if (status?.authenticated && status.user) {
       bootstrapAdminDashboard(status.user);
     } else {
@@ -4562,6 +4538,7 @@
       try {
         for (let offset = 0; ; ) {
           const rows = await supaFetch('traffic_events', {
+            select: 'timestamp,event_type,session_id,path,product_id,product_name,product_price,items',
             filters: `&order=timestamp.desc,session_id.asc,event_type.asc&limit=${pageSize}&offset=${offset}`,
             reportPermissionError: true,
           });
@@ -4755,64 +4732,20 @@
       }
     }
 
-    // Geographic Breakdown
-    const countryMap = new Map();
-    filtered.forEach(e => {
-      const country = e.country || 'unknown';
-      if (!countryMap.has(country)) {
-        countryMap.set(country, { visits: 0, sessions: new Set() });
-      }
-      countryMap.get(country).visits++;
-      countryMap.get(country).sessions.add(e.session_id);
-    });
-
-    const sortedCountries = Array.from(countryMap.entries())
-      .sort((a, b) => b[1].visits - a[1].visits)
-      .slice(0, 8);
-
-    const geoWrap = $('#geoBreakdown');
-    if (geoWrap) {
-      if (!sortedCountries.length) {
-        geoWrap.innerHTML = '<small style="color:var(--admin-muted);">لا توجد بيانات جغرافية</small>';
-      } else {
-        const totalVisits = filtered.length || 1;
-        geoWrap.innerHTML = sortedCountries.map(([country, data]) => {
-          const pct = Math.round((data.visits / totalVisits) * 100);
-          return `
-            <div style="margin-bottom:10px;">
-              <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px;">
-                <span>${escapeHtml(country)}</span>
-                <strong>${arabicNum(data.visits)} (${arabicNum(pct)}%)</strong>
-              </div>
-              <div style="height:5px; background:rgba(255,255,255,0.06); border-radius:3px; overflow:hidden;">
-                <div style="width:${pct}%; height:100%; background:var(--pink); border-radius:3px;"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
     // Recent Visitors (last 50 sessions with details)
     const sessionDetails = new Map();
     filtered.forEach(e => {
       const sid = e.session_id;
       if (!sessionDetails.has(sid)) {
         sessionDetails.set(sid, {
-          firstSeen: e.timestamp,
           lastSeen: e.timestamp,
-          ip: e.ip || 'unknown',
-          country: e.country || 'unknown',
-          city: e.city || 'unknown',
           pages: new Set(),
           products: new Set(),
           checkoutVisit: false,
-          orderPlaced: false,
-          referrer: e.referrer || 'direct'
+          orderPlaced: false
         });
       }
       const s = sessionDetails.get(sid);
-      if (new Date(e.timestamp) < new Date(s.firstSeen)) s.firstSeen = e.timestamp;
       if (new Date(e.timestamp) > new Date(s.lastSeen)) s.lastSeen = e.timestamp;
       if (e.path) s.pages.add(e.path);
       if (e.product_name) s.products.add(e.product_name);
@@ -4820,16 +4753,16 @@
       if (e.event_type === 'order_placed') s.orderPlaced = true;
     });
 
-    const sortedVisitors = Array.from(sessionDetails.entries())
-      .sort((a, b) => new Date(b[1].lastSeen) - new Date(a[1].lastSeen))
+    const sortedVisitors = Array.from(sessionDetails.values())
+      .sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen))
       .slice(0, 50);
 
     const recentBody = $('#recentVisitorsBody');
     if (recentBody) {
       if (!sortedVisitors.length) {
-        recentBody.innerHTML = `<tr><td colspan="7" class="empty-table">${adminLang === 'ar' ? 'لا توجد بيانات زوار في هذه الفترة.' : 'No visitor data for this period.'}</td></tr>`;
+        recentBody.innerHTML = `<tr><td colspan="5" class="empty-table">${adminLang === 'ar' ? 'لا توجد بيانات زوار في هذه الفترة.' : 'No visitor data for this period.'}</td></tr>`;
       } else {
-        recentBody.innerHTML = sortedVisitors.map(([sid, data]) => {
+        recentBody.innerHTML = sortedVisitors.map(data => {
           const time = new Date(data.lastSeen);
           const timeStr = `${String(time.getHours()).padStart(2,'0')}:${String(time.getMinutes()).padStart(2,'0')} ${String(time.getDate()).padStart(2,'0')}/${String(time.getMonth()+1).padStart(2,'0')}`;
           const pagesList = Array.from(data.pages).slice(0, 3).join(', ') || '—';
@@ -4837,12 +4770,10 @@
           return `
             <tr>
               <td><span style="font-size:10px;">${timeStr}</span></td>
-              <td><code style="font-size:10px;">${escapeHtml(data.ip)} / ${escapeHtml(data.city)}, ${escapeHtml(data.country)}</code></td>
               <td><span style="font-size:10px;">${escapeHtml(pagesList)}</span></td>
               <td><span style="font-size:10px;">${escapeHtml(productsList)}</span></td>
               <td style="text-align:center;">${data.checkoutVisit ? '<span style="color:#2ecc71;">✓</span>' : '<span style="color:var(--admin-muted);">—</span>'}</td>
               <td style="text-align:center;">${data.orderPlaced ? '<span style="color:#2ecc71;font-weight:bold;">✓ طلب</span>' : '<span style="color:var(--admin-muted);">—</span>'}</td>
-              <td><span style="font-size:10px;">${escapeHtml(data.referrer)}</span></td>
             </tr>
           `;
         }).join('');
@@ -4876,16 +4807,12 @@
       window.RoohUtils?.showToast(adminLang === 'ar' ? 'لا توجد بيانات للتصدير' : 'No data to export');
       return;
     }
-    const headers = ['Timestamp', 'Event Type', 'Session ID', 'IP', 'Country', 'City', 'Path', 'Referrer', 'Product ID', 'Product Name', 'Product Price'];
+    const headers = ['Timestamp', 'Event Type', 'Session ID', 'Path', 'Product ID', 'Product Name', 'Product Price'];
     const rows = filtered.map(e => [
       e.timestamp,
       e.event_type,
       e.session_id,
-      e.ip,
-      e.country,
-      e.city,
       e.path,
-      e.referrer,
       e.product_id || '',
       e.product_name || '',
       e.product_price || ''

@@ -18,7 +18,7 @@ const STORAGE_KEYS = {
   CART: 'rooh-cart',
   THEME: 'rooh-theme',
   LANG: 'rooh-lang',
-  CACHED_PRODUCTS: 'rooh-cached-products',
+  CACHED_PRODUCTS: 'rooh-public-catalog',
   CACHED_BRANDS: 'rooh-cached-brands',
   CACHED_ORDERS: 'rooh-cached-orders',
   DELETED_ORDERS: 'rooh-deleted-orders',
@@ -26,7 +26,6 @@ const STORAGE_KEYS = {
   CAMPAIGN_SETTINGS: 'rooh-campaign-settings',
   ANNOUNCEMENTS: 'rooh-announcements',
   PROMO: 'rooh-promo',
-  LAST_ORDER: 'rooh-last-order',
 };
 
 // ──────────────────────────────────────────────

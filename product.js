@@ -47,7 +47,7 @@
   const STORAGE_KEY = window.RoohConstants?.STORAGE_KEYS?.CART || 'rooh-cart';
   const THEME_KEY   = window.RoohConstants?.STORAGE_KEYS?.THEME || 'rooh-theme';
   const LANG_KEY    = window.RoohConstants?.STORAGE_KEYS?.LANG || 'rooh-lang';
-  const CACHE_KEY   = window.RoohConstants?.STORAGE_KEYS?.CACHED_PRODUCTS || 'rooh-cached-products';
+  const CACHE_KEY   = window.RoohConstants?.STORAGE_KEYS?.CACHED_PRODUCTS || 'rooh-public-catalog';
 
   // ── i18n Dictionary ──────────────────────────────────────────
   const I18N = {
@@ -429,19 +429,6 @@
       savedAmount,
       selectedSize: activeSize ? activeSize.size : null
     };
-  }
-
-  // ── Supabase Fetch Helper ────────────────────────────────────
-  async function supaFetch(table, { filters = '' } = {}) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*${filters}`, {
-      headers: {
-        'apikey': SUPABASE_ANON,
-        'Authorization': `Bearer ${SUPABASE_ANON}`,
-        'Content-Type': 'application/json'
-      }
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
   }
 
   // ── Master Accords & Seasons Catalog ────────────────────────

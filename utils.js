@@ -3,6 +3,13 @@
 // Common functions used across app.js, admin.js, product.js
 // ============================================
 
+try {
+  for (const key of ['rooh-cached-products', 'rooh-cached-orders', 'rooh-order-statuses', 'rooh-last-order']) {
+    localStorage.removeItem(key);
+  }
+} catch (_) {}
+try { sessionStorage.removeItem('rooh-confirmed-orders'); } catch (_) {}
+
 // ──────────────────────────────────────────────
 // Safe DOM Helpers
 // ──────────────────────────────────────────────

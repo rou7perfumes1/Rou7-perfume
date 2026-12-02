@@ -74,6 +74,7 @@
 
     let activeSession = null;
     let refreshPromise = null;
+    let sessionVersion = 0;
 
     function assertConfigured() {
       if (!supabaseUrl || !supabaseAnon) {
@@ -106,11 +107,19 @@
     }
 
     function clearSession() {
+      sessionVersion += 1;
       activeSession = null;
+      refreshPromise = null;
       if (!storage) return;
       try {
         storage.removeItem(SESSION_KEY);
       } catch (_) {}
+    }
+
+    function assertActiveVersion(version) {
+      if (version !== sessionVersion) {
+        throw createAuthError('SESSION_CHANGED', 'The admin session has changed');
+      }
     }
 
     async function verifyUserOnServer(accessToken) {
@@ -120,6 +129,7 @@
       }
       const res = await fetchImpl(`${supabaseUrl}/auth/v1/user`, {
         method: 'GET',
+        cache: 'no-store',
         headers: {
           'apikey': supabaseAnon,
           'Authorization': `Bearer ${accessToken}`,
@@ -141,8 +151,9 @@
     async function revokeTokenBestEffort(accessToken) {
       if (!accessToken || !fetchImpl || !supabaseUrl || !supabaseAnon) return;
       try {
-        await fetchImpl(`${supabaseUrl}/auth/v1/logout`, {
+        await fetchImpl(`${supabaseUrl}/auth/v1/logout?scope=local`, {
           method: 'POST',
+          keepalive: true,
           headers: {
             'apikey': supabaseAnon,
             'Authorization': `Bearer ${accessToken}`,
@@ -151,12 +162,11 @@
       } catch (_) {}
     }
 
-    async function refreshSession(refreshToken) {
+    async function refreshSession(refreshToken, version) {
       if (refreshPromise) return refreshPromise;
-      refreshPromise = (async () => {
+      const pending = (async () => {
         assertConfigured();
         if (!refreshToken) {
-          clearSession();
           throw createAuthError('AUTH_REQUIRED', 'Missing refresh token');
         }
         const res = await fetchImpl(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
@@ -167,19 +177,19 @@
           },
           body: JSON.stringify({ refresh_token: refreshToken }),
         });
+        assertActiveVersion(version);
         if (!res.ok) {
-          clearSession();
           throw createAuthError('SESSION_EXPIRED', 'Failed to refresh session');
         }
         const payload = await res.json();
+        assertActiveVersion(version);
         if (!payload?.access_token) {
-          clearSession();
           throw createAuthError('SESSION_EXPIRED', 'Invalid refresh response');
         }
         const verifiedUser = await verifyUserOnServer(payload.access_token);
+        assertActiveVersion(version);
         if (!isAdminUser(verifiedUser)) {
           await revokeTokenBestEffort(payload.access_token);
-          clearSession();
           throw createAuthError('NOT_ADMIN', 'Admin privilege revoked');
         }
         const stored = {
@@ -191,9 +201,10 @@
         writeStoredSession(stored);
         return stored;
       })().finally(() => {
-        refreshPromise = null;
+        if (refreshPromise === pending) refreshPromise = null;
       });
-      return refreshPromise;
+      refreshPromise = pending;
+      return pending;
     }
 
     async function signInWithPassword(email, password) {
@@ -203,6 +214,8 @@
       if (!cleanEmail || !rawPassword) {
         throw createAuthError('MISSING_CREDENTIALS', 'Email and password are required');
       }
+      clearSession();
+      const version = sessionVersion;
 
       const res = await fetchImpl(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
         method: 'POST',
@@ -212,6 +225,7 @@
         },
         body: JSON.stringify({ email: cleanEmail, password: rawPassword }),
       });
+      assertActiveVersion(version);
 
       if (!res.ok) {
         let detail = '';
@@ -229,14 +243,15 @@
       }
 
       const payload = await res.json();
+      assertActiveVersion(version);
       if (!payload?.access_token) {
         throw createAuthError('AUTH_FAILED', 'No access token returned');
       }
 
       const verifiedUser = await verifyUserOnServer(payload.access_token);
+      assertActiveVersion(version);
       if (!isAdminUser(verifiedUser)) {
         await revokeTokenBestEffort(payload.access_token);
-        clearSession();
         throw createAuthError('NOT_ADMIN', 'This account does not have administrator permissions');
       }
 
@@ -251,6 +266,7 @@
     }
 
     async function restoreAndVerifySession() {
+      const version = sessionVersion;
       const candidate = activeSession || readStoredSession();
       if (!candidate || !candidate.access_token) {
         clearSession();
@@ -258,32 +274,36 @@
       }
 
       try {
-        let sessionToVerify = candidate;
         const expMs = parseExpiryMs(candidate);
         if (expMs > 0 && nowMs() >= expMs - EXPIRY_SKEW_MS) {
           if (!candidate.refresh_token) {
             clearSession();
             return { authenticated: false, reason: 'expired' };
           }
-          sessionToVerify = await refreshSession(candidate.refresh_token);
+          const refreshed = await refreshSession(candidate.refresh_token, version);
+          assertActiveVersion(version);
+          return { authenticated: true, user: refreshed.user, session: refreshed };
         }
 
-        const verifiedUser = await verifyUserOnServer(sessionToVerify.access_token);
+        const verifiedUser = await verifyUserOnServer(candidate.access_token);
+        assertActiveVersion(version);
         if (!isAdminUser(verifiedUser)) {
-          await revokeTokenBestEffort(sessionToVerify.access_token);
+          await revokeTokenBestEffort(candidate.access_token);
+          assertActiveVersion(version);
           clearSession();
           return { authenticated: false, reason: 'forbidden' };
         }
 
         const verifiedSession = {
-          access_token: sessionToVerify.access_token,
-          refresh_token: sessionToVerify.refresh_token || '',
-          expires_at: sessionToVerify.expires_at || 0,
+          access_token: candidate.access_token,
+          refresh_token: candidate.refresh_token || '',
+          expires_at: candidate.expires_at || 0,
           user: verifiedUser,
         };
         writeStoredSession(verifiedSession);
         return { authenticated: true, user: verifiedUser, session: verifiedSession };
       } catch (err) {
+        if (version !== sessionVersion) return { authenticated: false, reason: 'superseded' };
         clearSession();
         if (err && err.code === 'NOT_ADMIN') {
           return { authenticated: false, reason: 'forbidden' };
@@ -296,6 +316,7 @@
     }
 
     async function getValidAccessToken() {
+      const version = sessionVersion;
       let current = activeSession || readStoredSession();
       if (!current || !current.access_token) {
         clearSession();
@@ -311,10 +332,12 @@
           throw createAuthError('SESSION_EXPIRED', 'Admin session expired');
         }
         try {
-          current = await refreshSession(current.refresh_token);
+          current = await refreshSession(current.refresh_token, version);
+          assertActiveVersion(version);
         } catch (err) {
+          assertActiveVersion(version);
           clearSession();
-          onAuthLost(err?.code || 'expired');
+          onAuthLost(err?.code === 'NOT_ADMIN' ? 'forbidden' : 'expired');
           throw err;
         }
       }
@@ -330,7 +353,9 @@
     }
 
     async function getAuthHeaders(extraHeaders = {}) {
+      const version = sessionVersion;
       const token = await getValidAccessToken();
+      assertActiveVersion(version);
       return {
         ...extraHeaders,
         'apikey': supabaseAnon,
@@ -346,10 +371,13 @@
       }
     }
 
-    function handleAuthHttpStatus(status) {
+    function handleAuthHttpStatus(status, authorization) {
       if (status === 401 || status === 403) {
-        clearSession();
-        onAuthLost(status === 403 ? 'forbidden' : 'expired');
+        const current = activeSession || readStoredSession();
+        if (!authorization || authorization === `Bearer ${current?.access_token}`) {
+          clearSession();
+          onAuthLost(status === 403 ? 'forbidden' : 'expired');
+        }
         return true;
       }
       return false;
