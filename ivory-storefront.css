@@ -4,7 +4,7 @@
   --rooh-bg-warm: #f7efe1;
   --rooh-ink: #344537;
   --rooh-ink-deep: #28392d;
-  --rooh-muted: #595e50;
+  --rooh-muted: #4e594c;
   --rooh-accent: #98522f;
   --rooh-accent-deep: #764022;
   --color-primary: var(--rooh-bg);
@@ -153,6 +153,13 @@ body::before {
   color: var(--rooh-ink-deep);
 }
 
+.hero-editorial-stage .hstage-fragrance-picker {
+  color: var(--rooh-ink-deep);
+  background-color: var(--glass-bg-strong);
+  border-color: var(--glass-border-outer);
+  color-scheme: light;
+}
+
 .hstage-bottle-stage::before {
   filter: none;
   opacity: .11;
@@ -160,6 +167,13 @@ body::before {
 
 .hstage-bottle-glow {
   opacity: .4;
+}
+
+@media (max-width: 600px) {
+  .hero-editorial-stage .hstage-cta-primary {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
