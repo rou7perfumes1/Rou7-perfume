@@ -1,0 +1,215 @@
+(() => {
+  'use strict';
+
+  const copy = {
+    ar: {
+      heading: 'شحن بوسطة', open: 'تجهيز شحنة', send: 'إرسال الشحنة إلى بوسطة', loading: 'جاري الاتصال ببوسطة…',
+      city: 'المحافظة في بوسطة', district: 'المنطقة', select: 'اختار', package: 'حجم الطرد',
+      small: 'صغير', medium: 'متوسط', large: 'كبير', payment: 'حالة الدفع', cod: 'دفع عند الاستلام', prepaid: 'مدفوع بالكامل',
+      shipping: 'الشحن المتفق عليه (ج.م)', collection: 'مبلغ التحصيل عند التسليم', tracking: 'رقم التتبع',
+      track: 'تتبع على موقع بوسطة', egp: 'ج.م', confirmed: 'أكّد الطلب أولًا عشان تجهز الشحنة.',
+      connected: 'تم الاتصال بحساب بوسطة والتحقق من وجود موقع استلام.',
+      review: 'راجع الشحنة في حساب بوسطة بمرجع الطلب قبل إعادة الإرسال.',
+      BOSTA_NOT_CONFIGURED: 'الربط محتاج تفعيل مفتاح بوسطة على الخادم.',
+      BOSTA_KEY_REJECTED: 'بوسطة رفضت المفتاح. راجع إن المفتاح شغال وصلاحيته قراءة وكتابة.',
+      BOSTA_PICKUP_REQUIRED: 'راجع إعدادات موقع استلام الشحنات في حساب بوسطة.',
+      BOSTA_REJECTED: 'بوسطة رفضت بيانات الشحنة. راجع العنوان وموقع الاستلام في حسابك.',
+      INVALID_ORDER: 'راجع الاسم ورقم الموبايل المصري والعنوان ومحتويات الطلب.',
+      INVALID_COD: 'راجع مبلغ التحصيل. الحد الأقصى عند بوسطة ٣٠٬٠٠٠ ج.م.',
+      INVALID_DESTINATION: 'المنطقة غير متاحة للتوصيل. اختار منطقة من القائمة.',
+      ORDER_CHANGED: 'حالة الطلب اتغيّرت. حدّث الطلبات وافتح الفاتورة من جديد.',
+      SHIPPING_STORE_UNAVAILABLE: 'تعذّر تسجيل الشحنة في قاعدة الطلبات.',
+      ADMIN_REQUIRED: 'سجّل دخول لوحة الأدمن بالتحقق بخطوتين.',
+      fallback: 'تعذّر تنفيذ الطلب. جرّب تحديث الصفحة.',
+    },
+    en: {
+      heading: 'Bosta shipping', open: 'Prepare shipment', send: 'Send shipment to Bosta', loading: 'Connecting to Bosta…',
+      city: 'Bosta governorate', district: 'District', select: 'Choose', package: 'Parcel size',
+      small: 'Small', medium: 'Medium', large: 'Large', payment: 'Payment status', cod: 'Cash on delivery', prepaid: 'Paid in full',
+      shipping: 'Agreed shipping fee (EGP)', collection: 'Amount to collect on delivery', tracking: 'Tracking number',
+      track: 'Track on Bosta', egp: 'EGP', confirmed: 'Confirm the order to prepare its shipment.',
+      connected: 'Bosta is connected and a pickup location is available.',
+      review: 'Check the shipment in Bosta by the order reference before resending.',
+      BOSTA_NOT_CONFIGURED: 'A Bosta API key needs to be configured on the server.',
+      BOSTA_KEY_REJECTED: 'Bosta rejected the key. Check that it is active and has read/write access.',
+      BOSTA_PICKUP_REQUIRED: 'Check the pickup location in your Bosta account.',
+      BOSTA_REJECTED: 'Bosta rejected the shipment details. Check the address and your pickup location.',
+      INVALID_ORDER: 'Check the customer name, Egyptian mobile number, address and order items.',
+      INVALID_COD: 'Check the collection amount. Bosta’s maximum is EGP 30,000.',
+      INVALID_DESTINATION: 'Bosta cannot deliver to this district. Choose a supported district.',
+      ORDER_CHANGED: 'The order has changed. Refresh orders and reopen the invoice.',
+      SHIPPING_STORE_UNAVAILABLE: 'The shipment could not be saved to the order database.',
+      ADMIN_REQUIRED: 'Sign into the admin dashboard with two-step verification.',
+      fallback: 'The request could not be completed. Refresh the page and try again.',
+    },
+  };
+
+  function createPanel({ panel, getAdminHeaders, onUpdate, connectionButton, connectionFeedback, getLanguage }) {
+    let revision = 0;
+
+    async function request(fields) {
+      const headers = await getAdminHeaders();
+      const response = await fetch('/api/bosta', {
+        method: 'POST', cache: 'no-store',
+        headers: { Authorization: headers.Authorization, 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const error = new Error(result.code);
+        error.code = result.code;
+        error.shipment = result.shipment;
+        throw error;
+      }
+      return result;
+    }
+
+    connectionButton?.addEventListener('click', async () => {
+      const t = copy[getLanguage()] || copy.ar;
+      connectionButton.disabled = true;
+      connectionFeedback.hidden = false;
+      connectionFeedback.classList.remove('error');
+      connectionFeedback.textContent = t.loading;
+      try {
+        await request({ action: 'connection' });
+        connectionFeedback.textContent = t.connected;
+      } catch (error) {
+        connectionFeedback.classList.add('error');
+        connectionFeedback.textContent = t[error.code] || t.fallback;
+      } finally {
+        connectionButton.disabled = false;
+      }
+    });
+
+    return function show(order, lang) {
+      if (!panel) return;
+      const current = ++revision;
+      const t = copy[lang] || copy.ar;
+      const numberFormat = new Intl.NumberFormat(lang === 'en' ? 'en-EG' : 'ar-EG', { maximumFractionDigits: 2 });
+      const placeholder = `<option value="">${t.select}</option>`;
+      panel.innerHTML = `<h3>${t.heading}</h3><div data-bosta-content></div><p role="status" data-bosta-feedback hidden></p>`;
+      const content = panel.querySelector('[data-bosta-content]');
+      const feedback = panel.querySelector('[data-bosta-feedback]');
+      const message = text => { feedback.hidden = !text; feedback.textContent = text; };
+
+      function showShipment({ state, trackingNumber, reference }) {
+        const detail = document.createElement('p');
+        const number = document.createElement('bdi');
+        number.textContent = trackingNumber || reference;
+        detail.append(trackingNumber ? t.tracking + ' ' : '', number);
+        const link = document.createElement('a');
+        link.href = 'https://bosta.co/ar-eg/tracking-shipments';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = t.track;
+        content.replaceChildren(detail);
+        if (trackingNumber) content.append(link);
+        message(state === 'created' ? '' : t.review);
+      }
+
+      if (order.bosta_state) {
+        showShipment({ state: order.bosta_state, trackingNumber: order.bosta_tracking_number, reference: order.order_number });
+        return;
+      }
+      if (order.status !== 'confirmed') {
+        message(t.confirmed);
+        return;
+      }
+
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'button button-outline';
+      open.textContent = t.open;
+      content.replaceChildren(open);
+      open.addEventListener('click', async () => {
+        open.disabled = true;
+        message(t.loading);
+        try {
+          const { cities } = await request({ action: 'cities' });
+          if (current !== revision) return;
+          renderForm(cities);
+          message('');
+        } catch (error) {
+          if (current === revision) message(t[error.code] || t.fallback);
+          open.disabled = false;
+        }
+      });
+
+      function renderForm(cities) {
+        content.innerHTML = `<form class="bosta-order-form">
+          <label>${t.city}<select name="cityId" required>${placeholder}</select></label>
+          <label>${t.district}<select name="districtId" required disabled>${placeholder}</select></label>
+          <label>${t.package}<select name="packageType" required>${placeholder}<option value="SMALL">${t.small}</option><option value="MEDIUM">${t.medium}</option><option value="LARGE">${t.large}</option></select></label>
+          <label>${t.payment}<select name="payment" required>${placeholder}<option value="cod">${t.cod}</option><option value="prepaid">${t.prepaid}</option></select></label>
+          <label data-bosta-fee hidden>${t.shipping}<input name="shipping" type="number" min="0" max="30000" step="0.01" disabled></label>
+          <output></output>
+          <button class="button button-primary" type="submit">${t.send}</button>
+        </form>`;
+        const form = content.querySelector('form');
+        const city = form.elements.cityId;
+        const district = form.elements.districtId;
+        const payment = form.elements.payment;
+        const shipping = form.elements.shipping;
+        const send = form.querySelector('[type="submit"]');
+        const fill = (select, items) => {
+          select.innerHTML = placeholder;
+          for (const item of items) select.add(new Option(lang === 'en' ? item.name : item.nameAr, item.id));
+        };
+        fill(city, cities);
+        let districtRequest = 0;
+        let sending = false;
+        city.addEventListener('change', async () => {
+          const requestVersion = ++districtRequest;
+          district.disabled = true;
+          district.innerHTML = placeholder;
+          if (!city.value) return;
+          message(t.loading);
+          try {
+            const { districts } = await request({ action: 'districts', cityId: city.value });
+            if (revision !== current || requestVersion !== districtRequest) return;
+            fill(district, districts);
+            district.disabled = false;
+            message('');
+          } catch (error) {
+            if (revision === current && requestVersion === districtRequest) message(t[error.code] || t.fallback);
+          }
+        });
+
+        function updateCollection() {
+          const cash = payment.value === 'cod';
+          form.querySelector('[data-bosta-fee]').hidden = !cash;
+          shipping.disabled = !cash;
+          shipping.required = cash;
+          const amount = cash && shipping.value !== '' ? Number(order.total) + Number(shipping.value) : (payment.value === 'prepaid' ? 0 : null);
+          form.querySelector('output').textContent = amount == null ? '' : `${t.collection} ${numberFormat.format(amount)} ${t.egp}`;
+        }
+        payment.addEventListener('change', updateCollection);
+        shipping.addEventListener('input', updateCollection);
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (sending || district.disabled || !form.reportValidity()) return;
+          sending = true;
+          send.disabled = true;
+          message(t.loading);
+          try {
+            const fields = Object.fromEntries(new FormData(form));
+            const { shipment } = await request({ ...fields, action: 'create', orderId: order.id });
+            if (revision === current) showShipment(shipment);
+            onUpdate();
+          } catch (error) {
+            if (error.code === 'SHIPMENT_REVIEW' || error.code === 'ORDER_CHANGED') {
+              if (revision === current) showShipment(error.shipment || { state: 'needs_review', reference: order.order_number });
+              onUpdate();
+              return;
+            }
+            if (revision === current) message(t[error.code] || t.fallback);
+            send.disabled = false;
+            sending = false;
+          }
+        });
+      }
+    };
+  }
+
+  window.Rou7BostaAdmin = { createPanel };
+})();

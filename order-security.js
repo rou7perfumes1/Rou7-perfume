@@ -255,6 +255,7 @@
     sanitizeCartArray,
     resolveGiftTierId,
     buildServerOrderItems,
+    normalizeDigits,
     validateCheckoutInput,
     validateTrackingInput,
     buildWhatsAppConfirmation,

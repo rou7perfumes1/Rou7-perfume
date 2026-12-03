@@ -18,3 +18,12 @@
 - **Instagram:** [roou7_perfume](https://www.instagram.com/roou7_perfume?mdxt=MWR6bnhobnNjNjZjNg==)
 - **Facebook:** [Rou7 Perfume](https://www.facebook.com/share/1ZeZtRoWD5/)
 - **WhatsApp:** [تواصل مباشر](https://wa.me/message/2YHV6BH76ZRGO1)
+
+## تفعيل الشحن مع بوسطة
+
+1. نفّذ [تهيئة حقول الشحن](supabase/bosta-shipping.sql) على مشروع Supabase الخاص بالمتجر.
+2. جهّز موقع استلام في حساب بوسطة، وأنشئ مفتاح API بصلاحية **Read/Write**. [دليل إنشاء المفتاح](https://docs.bosta.co/docs/how-to/get-your-api-key/)
+3. احفظ المفتاح باسم `BOSTA_API_KEY` من نوع **Secret** في بيئة **Production** لمشروع Vercel، ثم أعد النشر. لا يحتاج المفتاح إلى الظهور في الكود أو في المتصفح. يمكن اختيار موقع استلام محدد بإضافة `BOSTA_PICKUP_LOCATION_ID`. [إعداد أسرار Vercel](https://vercel.com/docs/environment-variables/sensitive-environment-variables)
+4. من **إدارة الطلبات** اضغط **اختبار اتصال بوسطة** للتحقق من المفتاح وموقع الاستلام. من فاتورة الطلب المؤكّد، اختر المحافظة والمنطقة وحجم الطرد وراجع الدفع والرسوم المتفق عليها، ثم اضغط **إرسال الشحنة إلى بوسطة**. يظهر رقم التتبع في نفس الفاتورة.
+
+إذا ظهرت رسالة المراجعة، ابحث عن الشحنة بمرجع الطلب في حساب بوسطة قبل اتخاذ أي إجراء. إنشاء الشحنة في بوسطة يسبق عادةً تسليم الطرد لشركة الشحن، ولذلك يمكن تحديث حالة الطلب في لوحة رُوح بعد الاستلام الفعلي.

@@ -3660,3 +3660,59 @@ td {
   }
 }
 
+.bosta-order-panel {
+  display: grid;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.bosta-order-panel h3,
+.bosta-order-panel p {
+  margin: 0;
+}
+
+.bosta-order-panel p {
+  overflow-wrap: anywhere;
+}
+
+.bosta-order-panel .button {
+  justify-self: start;
+}
+
+.bosta-order-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 10px;
+}
+
+.bosta-order-form label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+
+.bosta-order-form :is(select, input) {
+  min-height: 42px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.bosta-order-form :is(.button, output) {
+  grid-column: 1 / -1;
+}
+
+.bosta-order-panel a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.bosta-order-panel [hidden] {
+  display: none;
+}

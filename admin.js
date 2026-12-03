@@ -3369,6 +3369,14 @@
 
   // ── Order Details & Invoice Modal ─────────────────────────────────────────
   const orderDetailsModal = $('#orderDetailsModal');
+  const renderBostaOrder = window.Rou7BostaAdmin?.createPanel({
+    panel: $('#bostaOrderPanel'),
+    getAdminHeaders,
+    connectionButton: $('#bostaConnectionBtn'),
+    connectionFeedback: $('#bostaConnectionFeedback'),
+    getLanguage: () => adminLang,
+    onUpdate: () => { void loadOrders(); },
+  });
 
   function openOrderInvoice(order) {
     if (!order) return;
@@ -3378,6 +3386,7 @@
     $('#modalOrderPhone').textContent = order.phone || 'غير مسجل';
     $('#modalOrderAddress').textContent = order.address || 'لم يتم إدخال عنوان محدد';
     $('#modalOrderTotal').textContent = money(order.total || 0);
+    renderBostaOrder?.(order, adminLang);
 
     const cleanPhone = cleanPhoneForWhatsApp(order.phone);
     const waBtn = $('#modalOrderWaBtn');

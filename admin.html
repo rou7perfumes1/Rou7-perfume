@@ -289,12 +289,14 @@
           <p class="admin-kicker">متابعة المتجر والمبيعات</p>
           <h2>إدارة الطلبات الواردة</h2>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button class="button button-outline" id="bostaConnectionBtn" type="button">اختبار اتصال بوسطة</button>
           <button class="button button-outline" id="refreshOrdersBtn" style="padding:10px 14px;" title="تحديث الطلبات"><span>🔄</span> تحديث</button>
           <span class="local-label" id="ordersCountBadge">٠ طلبات</span>
         </div>
       </div>
       <p id="orderStatusFeedback" class="admin-save-status" role="status"></p>
+      <p id="bostaConnectionFeedback" class="admin-save-status" role="status" hidden></p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1274,6 +1276,8 @@
         <strong id="modalOrderTotal">٠ ج.م</strong>
       </div>
 
+      <section class="bosta-order-panel no-print" id="bostaOrderPanel" aria-label="شحن بوسطة"></section>
+
       <div class="invoice-actions no-print">
         <button class="button button-primary" id="printInvoiceBtn"><span>🖨️</span> طباعة الفاتورة</button>
         <button class="button button-outline" id="closeInvoiceBtn">إغلاق</button>
@@ -1290,6 +1294,7 @@
   <script src="visual-layout.js"></script>
   <script src="store-layout.js"></script>
   <script src="store-editor.js"></script>
+  <script src="admin-bosta.js"></script>
   <script src="admin.js"></script>
   <script src="luxury-motion.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>

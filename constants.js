@@ -356,6 +356,10 @@ const NOTES_AR_TO_EN = Object.fromEntries(
 // ──────────────────────────────────────────────
 // Export to window namespace for global access
 // ──────────────────────────────────────────────
+if (typeof module === 'object' && module.exports) {
+  module.exports = { SUPABASE_URL, SUPABASE_ANON };
+}
+
 if (typeof window !== 'undefined') {
   window.RoohConstants = {
     SUPABASE_URL,

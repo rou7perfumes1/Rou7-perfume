@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createBostaHandler } from '../api/bosta.mjs';
+
+const authorization = 'Bearer integration-test-session-token';
+const form = {
+  action: 'create', orderId: 'order-1', cityId: 'city-1', districtId: 'district-1',
+  packageType: 'SMALL', payment: 'cod', shipping: '130',
+};
+
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false } = {}) {
+  const calls = [];
+  const order = {
+    id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
+    customer_name: 'Test Customer', phone: '٠١٠٠٠٠٠٠٠٠٠', address: '12 Example Street',
+    items: [{ qty: 2 }], bosta_state: null,
+  };
+  const fetchImpl = async (rawUrl, init) => {
+    const url = new URL(rawUrl);
+    const body = init.body && JSON.parse(init.body);
+    calls.push({ url, method: init.method, body, headers: init.headers });
+    if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(admin);
+    if (url.pathname === '/api/v2/pickup-locations') return Response.json({ success: true, data: [{ _id: 'pickup-1' }] });
+    if (url.pathname === '/rest/v1/orders') {
+      if (init.method === 'PATCH') {
+        const claim = url.searchParams.get('bosta_state');
+        if (claim === 'is.null' && order.bosta_state) return Response.json([]);
+        if (claim === 'eq.creating' && order.bosta_state !== 'creating') return Response.json([]);
+        Object.assign(order, body);
+      }
+      return Response.json([{ ...order }]);
+    }
+    if (url.pathname === '/api/v2/cities') return Response.json({ success: true, data: { list: [{ _id: 'city-1', name: 'Cairo', dropOffAvailability: true }] } });
+    if (url.pathname === '/api/v2/cities/city-1/districts') return Response.json({
+      success: true, data: [{ districtId: 'district-1', districtName: 'Example', dropOffAvailability: true }],
+    });
+    if (url.pathname === '/api/v2/deliveries') {
+      if (failure) throw new Error('request timed out');
+      return Response.json({ success: true, data: { _id: 'delivery-1', trackingNumber: 70123456 } });
+    }
+    throw new Error('Unexpected request');
+  };
+  const handler = createBostaHandler({ fetchImpl, env: { BOSTA_API_KEY: key } });
+  async function run(body, auth = authorization) {
+    const result = {};
+    const response = {
+      statusCode: 0,
+      setHeader() {},
+      end(value) { result.body = JSON.parse(value); },
+    };
+    await handler({ method: 'POST', headers: { authorization: auth }, body }, response);
+    return { status: response.statusCode, ...result };
+  }
+  return { run, order, calls, deliveries: () => calls.filter(call => call.url.pathname === '/api/v2/deliveries') };
+}
+
+test('shipping requires an authenticated admin before calling Bosta', async () => {
+  const service = fixture({ admin: false });
+  assert.equal((await service.run(form, '')).status, 401);
+  assert.equal((await service.run(form)).status, 403);
+  assert.equal(service.calls.length, 1);
+  assert.equal(service.deliveries().length, 0);
+});
+
+test('an unset server-side Bosta key leaves shipping inactive', async () => {
+  const service = fixture({ key: '' });
+  assert.deepEqual(await service.run(form), { status: 503, body: { code: 'BOSTA_NOT_CONFIGURED' } });
+  assert.equal(service.deliveries().length, 0);
+});
+
+test('connection check reads pickup locations without booking a shipment', async () => {
+  const service = fixture();
+  assert.deepEqual(await service.run({ action: 'connection' }), { status: 200, body: { connected: true } });
+  assert.equal(service.deliveries().length, 0);
+  assert.equal(service.calls.at(-1).method, 'GET');
+});
+
+test('concurrent requests send one shipment with server-side order details and the reviewed shipping fee', async () => {
+  const service = fixture();
+  const responses = await Promise.all([
+    service.run({ ...form, cod: 1, receiver: { phone: 'invalid' } }),
+    service.run(form),
+  ]);
+  assert.ok(responses.some(response => response.status === 201));
+  assert.equal(service.deliveries().length, 1);
+  const request = service.deliveries()[0];
+  assert.equal(request.headers.Authorization, 'fake-bosta-key');
+  assert.equal(request.body.cod, 1130);
+  assert.equal(request.body.type, 10);
+  assert.equal(request.body.allowToOpenPackage, false);
+  assert.equal(request.body.businessReference, 'RO-00001');
+  assert.deepEqual(request.body.receiver, { firstName: 'Test', lastName: 'Customer', phone: '01000000000' });
+  assert.equal(request.body.specs.packageDetails.itemsCount, 2);
+  assert.equal((await service.run(form)).body.shipment.trackingNumber, '70123456');
+  assert.equal(service.deliveries().length, 1);
+});
+
+test('an unknown Bosta response requires review and cannot create another shipment', async () => {
+  const service = fixture({ failure: true });
+  assert.equal((await service.run(form)).body.code, 'SHIPMENT_REVIEW');
+  assert.equal(service.order.bosta_state, 'needs_review');
+  assert.equal((await service.run(form)).status, 409);
+  assert.equal(service.deliveries().length, 1);
+});
+
+test('unavailable districts and unconfirmed orders do not initiate shipping', async () => {
+  const service = fixture();
+  assert.equal((await service.run({ ...form, districtId: 'elsewhere' })).body.code, 'INVALID_DESTINATION');
+  service.order.status = 'pending';
+  assert.equal((await service.run(form)).body.code, 'CONFIRM_ORDER_FIRST');
+  assert.equal(service.order.bosta_state, null);
+  assert.equal(service.deliveries().length, 0);
+});
+
+test('a fully prepaid order creates a shipment with no collection', async () => {
+  const service = fixture();
+  assert.equal((await service.run({ ...form, payment: 'prepaid' })).status, 201);
+  assert.equal(service.deliveries()[0].body.cod, 0);
+});
