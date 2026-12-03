@@ -1495,12 +1495,27 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
   --hstage-photo-height: clamp(17.5rem, 45vh, 25rem);
   --hstage-photo-clearance: 4rem;
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
   perspective: 1100px;
   min-block-size: calc(var(--hstage-photo-height) + var(--hstage-photo-clearance));
   width: 100%;
+}
+
+.hstage-bottle-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: auto;
+  inline-size: min(92%, calc(var(--hstage-photo-height) + 7rem));
+  block-size: 100%;
+  background: url("assets/branding/logo-light.png") center / contain no-repeat;
+  filter: brightness(0) invert(1);
+  opacity: .14;
+  pointer-events: none;
 }
 
 .hstage-bottle-glow {
@@ -1516,6 +1531,7 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 
 .hstage-bottle-wrap {
   position: relative;
+  z-index: 2;
   max-inline-size: min(calc(100% - 3rem), calc(var(--hstage-photo-height) + 2rem));
   transform-style: preserve-3d;
   will-change: transform;
@@ -1538,7 +1554,6 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 
 .hstage-bottle-link {
   display: block;
-  transform: rotate(-10deg);
   outline: none;
 }
 
