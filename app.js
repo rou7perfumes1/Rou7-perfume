@@ -90,6 +90,7 @@
     preview_back: 'الرجوع للمحرّر',
     checkout_subtotal: 'إجمالي العطور',
     checkout_shipping_help: DELIVERY_TERMS.ar.timing,
+    checkout_forward_arrow: '←',
     checkout_shipping_standard: 'الشحن لباقي المحافظات',
     checkout_shipping_upper: 'الشحن لمحافظات الصعيد',
     checkout_total_standard: 'الدفع عند الاستلام لباقي المحافظات',
@@ -242,6 +243,7 @@
     preview_back: 'Back to the editor',
     checkout_subtotal: 'Fragrance subtotal',
     checkout_shipping_help: DELIVERY_TERMS.en.timing,
+    checkout_forward_arrow: '→',
     checkout_shipping_standard: 'Delivery outside Upper Egypt',
     checkout_shipping_upper: 'Delivery to Upper Egypt',
     checkout_total_standard: 'Pay on delivery outside Upper Egypt',
@@ -3268,6 +3270,7 @@
     const activeBrandsList = Array.from(brandMap.values());
 
     if (brandSel) {
+      brandSel.setAttribute('aria-label', currentLang === 'ar' ? 'تصفية حسب العلامة التجارية' : 'Filter by brand');
       const prevBrandVal = brandSel.value || activeBrand || 'all';
       let optHtml = `<option value="all">${currentLang === 'ar' ? 'كل العلامات التجارية' : 'All brands'}</option>`;
       activeBrandsList.forEach(b => {
@@ -3417,6 +3420,8 @@
       ? `${arabicDigits(visible.length)} ${visible.length === 1 ? 'عطر' : 'عطور'}`
       : `${visible.length} ${visible.length === 1 ? 'fragrance' : 'fragrances'}`;
     $('#resultCount').textContent = countText;
+    $('#collectionSort')?.setAttribute('aria-label', currentLang === 'ar' ? 'ترتيب العطور' : 'Sort fragrances');
+    $('.collection-tools .filters')?.setAttribute('aria-label', currentLang === 'ar' ? 'تصنيف العطور' : 'Fragrance category');
   }
 
   // Collection sort listener
