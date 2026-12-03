@@ -2,67 +2,79 @@
   position: relative;
   isolation: isolate;
   inline-size: min(100%, 350px);
-  aspect-ratio: 1.15;
-  margin: 0 auto 20px;
+  aspect-ratio: 1;
+  margin: 0 auto 12px;
   direction: ltr;
-  filter: drop-shadow(0 9px 12px rgb(78 62 40 / 15%));
+}
+
+.scent-glass::before {
+  content: "";
+  position: absolute;
+  inset: 87% 5% 0 7%;
+  background:
+    radial-gradient(ellipse at 48% 55%, rgb(74 58 39 / 20%), transparent 59%),
+    radial-gradient(ellipse at 55% 61%, rgb(74 58 39 / 10%), transparent 73%);
+  filter: blur(3px);
+}
+
+.scent-glass-shell {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.scent-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: url("assets/scent-pyramid/crystal.webp") center / contain no-repeat;
+  clip-path: polygon(49.4% 5%, 50.7% 5%, 51.1% 96.5%, 49.6% 96.5%);
+  opacity: .7;
+  pointer-events: none;
 }
 
 .scent-glass-tier {
   position: absolute;
   inset: 0;
-  clip-path: var(--facet);
-  background: linear-gradient(105deg, #fff9ed 2%, #a3978766 37%, #fffdf3 52%, #968b777d 82%, #fdf5e4);
+  z-index: 2;
+  clip-path: var(--chamber);
 }
 
 .scent-glass-tier[data-tier="0"] {
-  --facet: polygon(50% 0, 67% 33%, 50% 39%, 33% 33%);
-  --facet-center: 50% 24%;
-  --image-top: 17%;
-  --image-width: 30%;
-  --ingredient-width: 48%;
-  --tint: #f3efc8;
+  --chamber: polygon(50% 11%, 68% 34.4%, 50% 37%, 32% 34.4%);
+  --image-bottom: 63.9%;
+  --image-width: 33%;
+  --ingredient-width: 45%;
 }
 
 .scent-glass-tier[data-tier="1"] {
-  --facet: polygon(32% 35%, 50% 41%, 68% 35%, 83% 64%, 50% 71%, 17% 64%);
-  --facet-center: 50% 54%;
-  --image-top: 37%;
-  --image-width: 58%;
-  --ingredient-width: 38%;
-  --tint: #eed8c6;
+  --chamber: polygon(30% 40.6%, 50% 43.2%, 69.8% 40.6%, 78.5% 57.8%, 50% 61.5%, 20.2% 57.8%);
+  --image-bottom: 39.6%;
+  --image-width: 55%;
+  --ingredient-width: 35%;
 }
 
 .scent-glass-tier[data-tier="2"] {
-  --facet: polygon(16% 66%, 50% 73%, 84% 66%, 99% 94%, 50% 100%, 1% 94%);
-  --facet-center: 50% 84%;
-  --image-top: 67%;
-  --image-width: 86%;
+  --chamber: polygon(19% 63.7%, 50% 68.3%, 80.8% 63.7%, 91.2% 86.4%, 50% 91.4%, 8.2% 86.4%);
+  --image-bottom: 10%;
+  --image-width: 76%;
   --ingredient-width: 31%;
-  --tint: #d9bf9f;
-}
-
-.scent-glass-tier::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  clip-path: var(--facet);
-  transform: scale(.981, .944);
-  transform-origin: var(--facet-center);
-  background:
-    linear-gradient(164deg, rgb(255 255 255 / 70%) 12%, transparent 57%),
-    radial-gradient(ellipse at var(--facet-center), var(--tint), #f8eee0 66%);
 }
 
 .scent-glass-ingredients {
   position: absolute;
-  inset-block-start: var(--image-top);
+  inset-block-end: var(--image-bottom);
   left: 50%;
   inline-size: var(--image-width);
   transform: translateX(-50%);
   display: flex;
   justify-content: center;
-  align-items: center;
+  align-items: flex-end;
 }
 
 .scent-ingredient {
@@ -78,30 +90,17 @@
 
 .scent-ingredient:first-child { margin-inline-start: 0; }
 .scent-ingredient:last-child { margin-inline-end: 0; }
-.scent-ingredient:nth-child(even) { transform: translateY(7%); }
+.scent-ingredient:nth-child(even) { transform: translateY(-7%); }
 .scent-glass-tier[data-tier="0"] .scent-ingredient:not(:only-child) { flex-basis: 38%; }
-.scent-glass-tier[data-tier="1"] .scent-ingredient { flex-basis: 37%; }
 .scent-ingredient.is-selected {
   position: relative;
   z-index: 1;
   transform: scale(1.12);
+  transform-origin: center bottom;
 }
 
 .scent-ingredient--fresh { --ingredient-image: url("assets/scent-pyramid/fresh.webp"); }
 .scent-ingredient--warm { --ingredient-image: url("assets/scent-pyramid/warm.webp"); }
-
-.scent-glass-facets {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgb(255 255 247 / 12%) 49.6%, #fff8 50%, #5b493a30 50.25%, transparent 50.6%),
-    linear-gradient(119deg, transparent 28%, #fff4 37%, transparent 48%);
-  pointer-events: none;
-}
-
-.scent-glass-tier.is-active .scent-glass-facets {
-  background-color: rgb(255 240 212 / 16%);
-}
 
 .scent-pyramid-card .sp-level-row {
   flex-wrap: wrap;

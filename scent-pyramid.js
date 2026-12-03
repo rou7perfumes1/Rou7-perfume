@@ -89,18 +89,18 @@
     if (!levels.some(level => level.length)) return '';
 
     return `<div class="scent-glass" aria-hidden="true">
+      <img class="scent-glass-shell" src="assets/scent-pyramid/crystal.webp" width="900" height="900" alt="" loading="lazy" decoding="async">
       ${levels.map((notes, level) => {
         const chosen = level === activeLevel ? notes[activeNote]?.art : null;
         const arranged = new Map();
         const images = notes.map(note => note.art).filter(Boolean);
         for (const art of chosen ? [chosen, ...images] : images) arranged.set(art.key, art);
         const visible = [...arranged.values()].slice(0, level === 0 ? 3 : 4);
-        return `<div class="scent-glass-tier${level === activeLevel ? ' is-active' : ''}" data-tier="${level}">
+        return `<div class="scent-glass-tier" data-tier="${level}">
           <div class="scent-glass-ingredients">
             ${visible.map(art => `<span class="scent-ingredient scent-ingredient--${art.sheet}${art.key === chosen?.key ? ' is-selected' : ''}"
               data-ingredient="${art.key}" style="--note-x:${(art.index % 5) * 25}%;--note-y:${Math.floor(art.index / 5) * 25}%"></span>`).join('')}
           </div>
-          <div class="scent-glass-facets"></div>
         </div>`;
       }).join('')}
     </div>`;
