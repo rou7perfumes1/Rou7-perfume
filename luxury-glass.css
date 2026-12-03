@@ -623,6 +623,38 @@ textarea:focus-visible {
   border: 1px solid rgba(255, 255, 255, 0.55);
 }
 
+.product-card .product-image,
+.prod-bottle-frame,
+.detail-media {
+  isolation: isolate;
+}
+
+.product-card .product-image::after,
+.prod-bottle-frame::before,
+.detail-media::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: url("assets/branding/logo-light.png") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.product-card .product-image::after {
+  inset: 8% 8% 18%;
+  opacity: .08;
+}
+
+.prod-bottle-frame::before {
+  inset: 4% 0;
+  opacity: .11;
+}
+
+.detail-media::before {
+  inset: 7px 10px auto;
+  block-size: 88px;
+  opacity: .09;
+}
+
 .product-image img {
   transition: transform 0.55s var(--ease-luxury), filter 0.45s var(--ease-luxury);
 }
