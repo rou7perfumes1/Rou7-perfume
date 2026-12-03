@@ -212,7 +212,7 @@
         <div>
           <h2 data-i18n-html="coll_title">مختارات <em>رُوح</em></h2>
         </div>
-        <a class="text-link" href="index.html?page=shop#collection"><span data-i18n="coll_all_link">كل العطور</span> <span class="arrow-icon">←</span></a>
+        <a class="text-link collection-all-link" href="index.html?page=shop#collection"><span data-i18n="coll_all_link">كل العطور</span> <span class="arrow-icon">←</span></a>
       </div>
 
       <div class="collection-tools">
@@ -224,13 +224,13 @@
         </div>
         <div class="collection-actions">
           <div class="collection-brand-wrap">
-            <select id="collectionBrandFilter" class="collection-brand-select" aria-label="تصفية حسب البراند">
-              <option value="all">كل البراندات (All Brands)</option>
+          <select id="collectionBrandFilter" class="collection-brand-select" aria-label="تصفية حسب العلامة التجارية">
+              <option value="all">كل العلامات التجارية</option>
             </select>
           </div>
           <div class="collection-sort-wrap">
             <select id="collectionSort" class="collection-sort-select" aria-label="ترتيب العطور">
-              <option value="featured" data-i18n="sort_featured">الأكثر تميزاً ⭐</option>
+              <option value="featured" data-i18n="sort_featured">الأكثر تميزًا</option>
               <option value="price-asc" data-i18n="sort_price_asc">السعر: من الأقل للأعلى</option>
               <option value="price-desc" data-i18n="sort_price_desc">السعر: من الأعلى للأقل</option>
               <option value="name" data-i18n="sort_name">الاسم أبجدياً</option>
@@ -239,9 +239,6 @@
           <span class="result-count" id="resultCount">٠ عطور</span>
         </div>
       </div>
-      <!-- Brand Quick Filter Chips -->
-      <div class="brand-chips-bar" id="brandChipsBar" aria-label="تصفية سريعة بالبراندات"></div>
-
       <div class="product-grid" id="productGrid"></div>
     </section>
 
@@ -340,11 +337,11 @@
     </section>
     <section class="store-page-panel" id="delivery" data-store-section="policies-delivery" hidden>
       <h2 data-store-copy="title">الشحن والدفع</h2>
-      <p data-store-copy="text"></p>
+      <ul data-store-copy="text" class="store-policy-list"></ul>
     </section>
     <section class="store-page-panel" id="returns" data-store-section="policies-returns" hidden>
       <h2 data-store-copy="title">الاستبدال والاسترجاع</h2>
-      <p data-store-copy="text"></p>
+      <ul data-store-copy="text" class="store-policy-list"></ul>
     </section>
     <section class="store-page-panel" id="privacy" data-store-section="policies-privacy" hidden>
       <h2 data-store-copy="title">الخصوصية</h2>
@@ -363,9 +360,32 @@
     <section class="checkout-page-section" data-store-section="checkout-review" hidden>
       <h2 data-store-copy="title">ملخص الطلب</h2>
       <ul class="checkout-preview-summary" id="checkoutPageItems"></ul>
-      <p class="checkout-page-subtotal"><span data-i18n="checkout_subtotal">إجمالي العطور</span><strong id="checkoutPageSubtotal"></strong></p>
+      <dl class="checkout-payment">
+        <div class="checkout-payment-row">
+          <dt data-i18n="checkout_subtotal">إجمالي العطور</dt>
+          <dd id="checkoutPageSubtotal"></dd>
+        </div>
+        <div class="checkout-payment-row">
+          <dt data-i18n="checkout_shipping_standard">الشحن لباقي المحافظات</dt>
+          <dd id="checkoutShippingStandard"></dd>
+        </div>
+        <div class="checkout-payment-row">
+          <dt data-i18n="checkout_shipping_upper">الشحن لمحافظات الصعيد</dt>
+          <dd id="checkoutShippingUpper"></dd>
+        </div>
+        <div class="checkout-payment-row checkout-payment-total">
+          <dt data-i18n="checkout_total_standard">الدفع عند الاستلام لباقي المحافظات</dt>
+          <dd id="checkoutTotalStandard"></dd>
+        </div>
+        <div class="checkout-payment-row checkout-payment-total">
+          <dt data-i18n="checkout_total_upper">الدفع عند الاستلام في الصعيد</dt>
+          <dd id="checkoutTotalUpper"></dd>
+        </div>
+      </dl>
+      <p class="checkout-page-note" data-i18n="checkout_shipping_help">التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.</p>
       <a class="text-link" href="index.html?page=policies" data-i18n="nav_policies">سياسات المتجر</a>
     </section>
+    <div class="checkout-actions" id="checkoutActions" hidden></div>
   </main>
 
   <footer class="site-footer">
@@ -428,9 +448,8 @@
           <label><span data-i18n="checkout_name_label">الاسم بالكامل</span><input name="name" required autocomplete="name" placeholder="اسمك" data-i18n-ph="checkout_name_ph"></label>
           <label><span data-i18n="checkout_phone_label">رقم الهاتف</span><input name="phone" type="tel" required autocomplete="tel" placeholder="01xxxxxxxxx"></label>
           <label><span data-i18n="checkout_address_label">العنوان بالتفصيل</span><textarea name="address" required rows="3" placeholder="المحافظة، المنطقة، الشارع، رقم المنزل" data-i18n-ph="checkout_address_ph"></textarea></label>
-          <p class="checkout-page-note" data-i18n="checkout_shipping_help">الشحن ١٠٠ ج.م، و١٣٠ ج.م لمحافظات الصعيد. التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد. الدفع عند الاستلام.</p>
           <p id="checkoutFormFeedback" role="status"></p>
-          <button class="button button-primary" type="submit"><span data-i18n="checkout_submit">تأكيد الطلب</span> <span class="arrow-icon">←</span></button>
+          <button class="button button-primary" type="submit" id="checkoutSubmit" form="checkoutForm"><span data-i18n="checkout_submit">تأكيد الطلب</span> <span class="arrow-icon">←</span></button>
         </form>
       </div>
       <div class="order-success" id="orderSuccess" hidden>

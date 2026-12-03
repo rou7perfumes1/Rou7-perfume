@@ -513,6 +513,8 @@
       : 'Sign in with an authorized administrator account to access the dashboard.');
     setTxt('#adminAuthEmailLabel', isAr ? 'البريد الإلكتروني' : 'Email Address');
     setTxt('#adminAuthPassLabel', isAr ? 'كلمة المرور' : 'Password');
+    const passwordToggle = $('#adminTogglePwVisibility');
+    passwordToggle?.setAttribute('aria-label', isAr ? 'إظهار كلمة المرور' : 'Show password');
     setTxt('#adminLoginBtnText', isAr ? 'تسجيل الدخول' : 'Sign In');
     setTxt('#adminAuthNote', isAr
       ? 'يتم التحقق من الجلسة وصلاحيات الإدارة مباشرة عبر خادم Supabase Auth.'
@@ -4401,7 +4403,11 @@
     $('#productForm')?.reset();
     if ($('#adminUserEmail')) $('#adminUserEmail').textContent = adminLang === 'ar' ? 'مساحة الإدارة' : 'Admin';
     const passEl = $('#adminLoginPassword');
-    if (passEl) passEl.value = '';
+    if (passEl) {
+      passEl.type = 'password';
+      passEl.value = '';
+    }
+    $('#adminTogglePwVisibility')?.setAttribute('aria-pressed', 'false');
 
     document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
     showAdminAuthError(getAuthReasonMessage(reason));
@@ -4569,7 +4575,7 @@
     if (!passInput) return;
     const isHidden = passInput.type === 'password';
     passInput.type = isHidden ? 'text' : 'password';
-    if (toggleBtn) toggleBtn.textContent = isHidden ? '🙈' : '👁️';
+    toggleBtn?.setAttribute('aria-pressed', String(isHidden));
   });
 
   $('#adminLoginForm')?.addEventListener('submit', async event => {

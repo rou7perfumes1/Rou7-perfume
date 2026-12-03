@@ -86,7 +86,7 @@
 }
 
 [data-store-page="shop"] .store-shop-intro {
-  padding-block: clamp(1.25rem, 2.8vw, 2.25rem) 1.125rem;
+  padding-block: clamp(1rem, 2vw, 1.5rem);
   border-block-end: 1px solid var(--glass-border-outer);
 }
 
@@ -106,9 +106,21 @@
   line-height: 1.2;
 }
 
+[data-store-page="shop"] .collection-all-link {
+  display: none;
+}
+
+[data-store-page="shop"]:not([data-store-preview]) .collection:not(.has-custom-catalog-heading) .section-heading {
+  display: none;
+}
+
 [data-store-page="shop"] .collection-tools {
-  margin-block: .875rem .5rem;
-  padding-block-end: .625rem;
+  margin-block: .75rem .5rem;
+  padding-block-end: .5rem;
+}
+
+html:lang(ar) .product-card .quick-add {
+  letter-spacing: 0;
 }
 
 html:lang(ar) [data-store-page="shop"] :is(.store-shop-intro h1, .collection .section-heading h2) {
@@ -125,6 +137,71 @@ html:lang(ar) [data-store-page="shop"] .store-shop-intro h1 {
 
 [data-store-page="home"][data-store-template="alternate"] .hero-editorial-stage {
   min-height: 0;
+}
+
+.hero-editorial-stage .hstage-topbar {
+  justify-content: space-between;
+  min-block-size: 2.5rem;
+}
+
+.hero-editorial-stage .hstage-brand-cue {
+  position: static;
+  display: inline-flex;
+  letter-spacing: 0;
+}
+
+.hstage-fragrance-picker {
+  color-scheme: dark;
+  max-inline-size: min(55%, 17rem);
+  min-block-size: 2.5rem;
+  padding-inline: .75rem;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: .625rem;
+  background: #232529;
+  color: #fff;
+}
+
+.hero-editorial-stage .hstage-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(1rem, 4vw, 3.5rem);
+}
+
+.hero-editorial-stage .hstage-col-bottle {
+  grid-column: auto;
+  order: 2;
+}
+
+.hero-editorial-stage .hstage-col-info {
+  order: 1;
+}
+
+.hero-editorial-stage .hstage-meta-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.5rem;
+  margin-block: 1rem;
+}
+
+.hero-editorial-stage :is(.hstage-price-now, .hstage-price-old-row, .hstage-size-list) {
+  justify-content: flex-start;
+}
+
+.hero-editorial-stage .hstage-price-block {
+  justify-items: start;
+}
+
+.hero-editorial-stage .hstage-arrows-row {
+  direction: inherit;
+}
+
+html[dir="rtl"] .hstage-arrow-btn svg {
+  transform: scaleX(-1);
+}
+
+.hero-editorial-stage :is(.hstage-bottle-wrap, .hstage-bottle-shadow, .hstage-price-now.is-pop) {
+  animation: none;
 }
 
 .store-about-intro {
@@ -171,6 +248,14 @@ html:lang(ar) [data-store-page="shop"] .store-shop-intro h1 {
   width: min(100% - 2rem, 780px);
 }
 
+.store-policy-list {
+  max-inline-size: 68ch;
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
 [data-store-page="policies"][data-store-template="alternate"] .store-page-panel {
   padding: clamp(1rem, 3vw, 2rem);
   background: var(--glass-bg);
@@ -183,6 +268,48 @@ html:lang(ar) [data-store-page="shop"] .store-shop-intro h1 {
   grid-template-columns: minmax(0, 1fr);
   max-width: 760px;
   margin-inline: auto;
+}
+
+.prod-experience {
+  grid-column: 1 / -1;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--glass-border-outer);
+}
+
+.prod-experience .sillage-hud {
+  position: static;
+  margin: .75rem auto 0;
+  transform: none;
+}
+
+:is(body, body.light) .prod-experience .btn-atomizer-spray {
+  background: transparent;
+  color: var(--rooh-ink-deep);
+  border: 1px solid var(--glass-border-outer);
+  box-shadow: none;
+  border-radius: .625rem;
+  transform: none;
+  min-block-size: 2.75rem;
+  font-size: .875rem;
+}
+
+.prod-experience .spray-hint-text {
+  font-size: .8125rem;
+}
+
+.prod-gallery-strip {
+  overflow-y: hidden;
+  justify-content: safe center;
+}
+
+:is(.pdp-gallery-thumb:hover, .pdp-gallery-thumb.active) {
+  transform: none;
+  box-shadow: none;
+}
+
+.pdp-gallery-thumb:focus-visible {
+  outline: 2px solid var(--rooh-ink);
+  outline-offset: 2px;
 }
 
 [data-store-page="checkout"] [data-store-main] {
@@ -284,10 +411,20 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
   text-align: right;
 }
 
-.checkout-page-section #checkoutForm .button {
+.checkout-actions {
+  grid-column: 1 / -1;
+}
+
+.checkout-actions .button {
+  inline-size: 100%;
   min-block-size: 3rem;
-  margin-block-start: .25rem;
   gap: .625rem;
+  background: var(--rooh-ink-deep);
+  color: #fff;
+}
+
+[data-store-page="checkout"] #whatsappFloat {
+  display: none;
 }
 
 .checkout-page-section :is(#checkoutClose, .modal-brand, .checkout-total) {
@@ -307,7 +444,7 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
 }
 
 .checkout-preview-summary li,
-.checkout-page-subtotal {
+.checkout-payment-row {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -319,9 +456,28 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
   border-block-end: 1px solid var(--glass-border-outer);
 }
 
-.checkout-page-subtotal strong,
+.checkout-payment-row dd,
 .checkout-preview-summary strong {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+.checkout-payment {
+  display: grid;
+  gap: .5rem;
+  margin-block: 1rem;
+}
+
+.checkout-payment-row dd {
+  margin: 0;
+}
+
+.checkout-payment-total {
+  padding-block: .5rem;
+  border-block-start: 1px solid var(--glass-border-outer);
+  color: var(--rooh-ink-deep);
+  font-weight: 600;
 }
 
 .checkout-page-note {
@@ -331,9 +487,85 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
 #checkoutForm .checkout-page-note { margin: 0; }
 
 @media (max-width: 720px) {
-  .store-about-intro,
+  .hero-editorial-stage .hstage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   [data-store-page="checkout"] [data-store-main] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-store-page="shop"] .store-shop-intro h1 {
+    margin-block-end: .25rem;
+  }
+
+  .store-about-intro {
+    grid-template-columns: minmax(0, 1fr) minmax(6.5rem, .65fr);
+    gap: 1rem;
+  }
+
+  .store-about-image {
+    min-block-size: 10rem;
+    border-radius: 1rem;
+  }
+
+  .store-about-image img {
+    width: 82%;
+    height: 9rem;
+  }
+
+  .store-about-intro .button {
+    margin-block-start: 1rem;
+  }
+
+  .prod-hero-grid {
+    gap: 1rem;
+    margin-block-end: 2rem;
+  }
+
+  .prod-visual-stage {
+    min-height: 0;
+    padding: 1rem 1rem .75rem;
+  }
+
+  .prod-bottle-frame {
+    height: 12rem;
+  }
+
+  .prod-hero-image {
+    max-height: 100%;
+  }
+
+  .prod-gallery-strip {
+    margin-block-start: .5rem;
+  }
+
+  .prod-meta-strip {
+    margin-block-end: .5rem;
+  }
+
+  .prod-info-col .prod-main-title {
+    margin-block-end: .25rem;
+  }
+
+  .prod-latin-subtitle {
+    margin-block-end: .5rem;
+  }
+
+  .prod-price-strip,
+  .pdp-size-section {
+    margin-block-end: .75rem;
+  }
+
+  .prod-actions-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .5rem;
+    margin-block-end: 1rem;
+  }
+
+  .prod-actions-bar .btn-wa-order {
+    grid-column: 1 / -1;
   }
 }
 

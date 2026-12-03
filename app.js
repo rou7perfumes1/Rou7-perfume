@@ -89,10 +89,14 @@
     preview_expired: 'المعاينة انتهت. افتح معاينة جديدة من المحرّر.',
     preview_back: 'الرجوع للمحرّر',
     checkout_subtotal: 'إجمالي العطور',
-    checkout_shipping_help: `${DELIVERY_TERMS.ar.fee} ${DELIVERY_TERMS.ar.timing} ${DELIVERY_TERMS.ar.payment}`,
+    checkout_shipping_help: DELIVERY_TERMS.ar.timing,
+    checkout_shipping_standard: 'الشحن لباقي المحافظات',
+    checkout_shipping_upper: 'الشحن لمحافظات الصعيد',
+    checkout_total_standard: 'الدفع عند الاستلام لباقي المحافظات',
+    checkout_total_upper: 'الدفع عند الاستلام في الصعيد',
     checkout_loading_item: 'جاري تحميل العطر',
     filter_unisex: 'للجنسين',
-      quick_add: 'أضيفي إلى السلة',
+      quick_add: 'أضف إلى السلة',
       no_results: 'ملقيناش عطرك… جرّب كلمة تانية.',
       story_title: 'العطر لغةٌ<br>تسبق <em>الكلام</em>',
       story_text: 'بدأت حكايتنا من إيمان بسيط: لكل شخص رائحة تشبه روحه. نمزج نفحات مختارة بعناية لنصنع عطوراً صادقة، قريبة منك، وتترك أثراً جميلاً أينما ذهبت.',
@@ -158,7 +162,7 @@
       finder_cta: 'ابدأ الاستشارة العطرية ✨',
       reviews_eyebrow: 'تجارب حقيقية',
       reviews_title: 'ماذا يقول <em>عملاء رُوح؟</em>',
-      sort_featured: 'الأكثر تميزاً ⭐',
+      sort_featured: 'الأكثر تميزًا',
       sort_price_asc: 'السعر: من الأقل للأعلى',
       sort_price_desc: 'السعر: من الأعلى للأقل',
       sort_name: 'الاسم أبجدياً',
@@ -237,10 +241,14 @@
     preview_expired: 'This preview has expired. Open a new preview from the editor.',
     preview_back: 'Back to the editor',
     checkout_subtotal: 'Fragrance subtotal',
-    checkout_shipping_help: `${DELIVERY_TERMS.en.fee} ${DELIVERY_TERMS.en.timing} ${DELIVERY_TERMS.en.payment}`,
+    checkout_shipping_help: DELIVERY_TERMS.en.timing,
+    checkout_shipping_standard: 'Delivery outside Upper Egypt',
+    checkout_shipping_upper: 'Delivery to Upper Egypt',
+    checkout_total_standard: 'Pay on delivery outside Upper Egypt',
+    checkout_total_upper: 'Pay on delivery in Upper Egypt',
     checkout_loading_item: 'Loading fragrance',
     filter_unisex: 'Unisex',
-      quick_add: 'Add to Bag',
+      quick_add: 'Add to bag',
       no_results: 'No fragrance found… Try another search.',
       story_title: 'Fragrance is a language<br>before <em>words</em>',
       story_text: 'Our story began with a simple belief: everyone has a scent that mirrors their soul. We blend carefully chosen notes to craft authentic, intimate perfumes that leave a memorable trace wherever you go.',
@@ -306,7 +314,7 @@
       finder_cta: 'Start Scent Quiz ✨',
       reviews_eyebrow: 'Real Experiences',
       reviews_title: 'What our clients say <em>about Rou7</em>',
-      sort_featured: 'Featured ⭐',
+      sort_featured: 'Featured',
       sort_price_asc: 'Price: Low to High',
       sort_price_desc: 'Price: High to Low',
       sort_name: 'Name Alphabetical',
@@ -1680,7 +1688,6 @@
 
   // ── Hero Perfume Carousel with Floating Notes ──────────────────────
   let heroCurrentIndex = 0;
-  let heroAutoTimer = null;
   let heroHovered = false;
   let heroListenersBound = false;
 
@@ -1788,14 +1795,12 @@
   }
 
   // ── Editorial Color-Shifting Hero Showcase (الواجهة التفاعلية المميزة) ───────
-  let heroTiltRaf = null;
   let heroSlideIndex = 0;
   let heroSlidesList = [];
   const heroPreloadedImgs = new Set();
   let heroSelectedSizeIdx = 0;
   let heroBgToggle = false;
   let heroCurrentProdId = null;
-  let heroHoverPaused = false;
   let heroSlideThemes = [];
 
   const HERO_THEMES = {
@@ -2268,20 +2273,6 @@
     renderHeroProduct(dir);
   }
 
-  function startHeroAutoCycle() {
-    clearInterval(heroAutoTimer);
-    if (storeLayoutPreview?.mode === 'visual') return;
-    if (heroSlidesList.length <= 1) {
-      heroAutoTimer = null;
-      return;
-    }
-    heroAutoTimer = setInterval(() => {
-      if (heroHoverPaused || document.hidden) return;
-      if (heroSlidesList.length <= 1) return;
-      goToHeroSlide(heroSlideIndex + 1, 1);
-    }, 5200);
-  }
-
   function updateHeroSizeAndPriceDisplay(featured, d, animatePop = false) {
     const hero = $('#heroProduct');
     if (!hero || !featured) return;
@@ -2349,15 +2340,7 @@
             <span id="hstageEyebrowText">الأكثر مبيعاً</span>
             <span class="hstage-counter" id="hstageCounter"></span>
           </div>
-          <div class="hstage-pill-scroller" id="hstagePillScroller">
-            <button type="button" class="hstage-pill-scroll-btn" id="hstagePillScrollPrev" aria-label="Scroll left">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-            </button>
-            <div class="hstage-pill-nav" id="hstagePillNav" role="tablist"></div>
-            <button type="button" class="hstage-pill-scroll-btn" id="hstagePillScrollNext" aria-label="Scroll right">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-            </button>
-          </div>
+          <select class="hstage-fragrance-picker" id="hstageFragrancePicker"></select>
         </div>
 
         <div class="hstage-grid">
@@ -2373,7 +2356,21 @@
               </div>
               <h1 class="hstage-title" id="hstageTitle"></h1>
               <p class="hstage-inspired" id="hstageInspired" hidden></p>
-              <div class="hstage-notes" id="hstageNotes" aria-label="Fragrance Notes"></div>
+              <div class="hstage-notes" id="hstageNotes"></div>
+              <div class="hstage-meta-top">
+                <div class="hstage-price-block">
+                  <span class="hstage-price-now" id="hstagePriceNow"><bdi class="hstage-price-amount" dir="ltr"></bdi> <span class="hstage-price-currency"></span></span>
+                  <div class="hstage-price-old-row" id="hstagePriceOldRow" hidden>
+                    <del class="hstage-price-old" id="hstagePriceOld"></del>
+                    <span class="hstage-discount-badge" id="hstageDiscountBadge"></span>
+                  </div>
+                </div>
+
+                <div class="hstage-size-block">
+                  <span class="hstage-size-label" id="hstageSizeLabel">اختر الحجم:</span>
+                  <div class="hstage-size-list" id="hstageSizeList" role="radiogroup"></div>
+                </div>
+              </div>
               <div class="hstage-cta-row">
                 <button type="button" class="hstage-cta-primary" id="hstageAddBtn" data-add="" data-price="" data-size="">
                   <span class="hstage-cta-label" id="hstageAddLabel">أضف للسلة</span>
@@ -2387,17 +2384,6 @@
               </div>
             </div>
 
-            <div class="hstage-socials" aria-label="Rou7 Social Links">
-              <a href="https://www.instagram.com/roou7_perfume?mdxt=MWR6bnhobnNjNjZjNg==" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-              </a>
-              <a href="https://www.facebook.com/share/1ZeZtRoWD5/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-              </a>
-              <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
-                <svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16.02 2C8.28 2 2 8.28 2 16.02c0 2.58.7 5.1 2.03 7.3L2 30l6.89-1.99a13.9 13.9 0 0 0 7.13 1.95h.01c7.74 0 14.02-6.28 14.02-14.02 0-3.75-1.46-7.27-4.11-9.92A13.95 13.95 0 0 0 16.02 2zm8.21 19.83c-.35.98-1.74 1.88-2.82 2.11-.74.16-1.71.29-4.96-1.06-4.16-1.72-6.84-5.96-7.05-6.23-.2-.28-1.7-2.26-1.7-4.31 0-2.05 1.07-3.06 1.45-3.48.38-.42.83-.53 1.1-.53.28 0 .55.01.8.02.25.01.6.09.92.77.34.72 1.15 2.8 1.25 3.01.1.21.17.46.03.73-.13.28-.21.45-.41.68-.21.24-.43.53-.62.71-.21.2-.42.42-.18.83.24.42 1.07 1.76 2.3 2.85 1.58 1.41 2.91 1.85 3.33 2.05.41.21.66.17.9-.1.25-.28 1.07-1.25 1.35-1.68.28-.42.56-.35.95-.21.38.14 2.45 1.15 2.87 1.36.42.21.7.31.8.49.1.17.1 1-.25 1.98z"/></svg>
-              </a>
-            </div>
           </div>
 
           <div class="hstage-col-bottle">
@@ -2413,32 +2399,6 @@
             <p class="hstage-tagline" id="hstageTagline"></p>
           </div>
 
-          <div class="hstage-col-meta">
-            <div class="hstage-meta-top">
-              <div class="hstage-price-block">
-                <span class="hstage-price-now" id="hstagePriceNow"><bdi class="hstage-price-amount" dir="ltr"></bdi> <span class="hstage-price-currency"></span></span>
-                <div class="hstage-price-old-row" id="hstagePriceOldRow" hidden>
-                  <del class="hstage-price-old" id="hstagePriceOld"></del>
-                  <span class="hstage-discount-badge" id="hstageDiscountBadge"></span>
-                </div>
-              </div>
-
-              <div class="hstage-size-block">
-                <span class="hstage-size-label" id="hstageSizeLabel">اختر الحجم:</span>
-                <div class="hstage-size-list" id="hstageSizeList" role="radiogroup"></div>
-              </div>
-            </div>
-
-            <button type="button" class="hstage-next-preview" id="hstageNextThumbBtn" aria-label="العطر التالي" hidden>
-              <span class="hstage-next-thumb-wrap">
-                <img class="hstage-next-thumb-img" id="hstageNextThumbImg" src="" alt="" loading="eager">
-              </span>
-              <span class="hstage-next-caption">
-                <span class="hstage-next-eyebrow" id="hstageNextEyebrow">التالي ↗</span>
-                <span class="hstage-next-name" id="hstageNextName"></span>
-              </span>
-            </button>
-          </div>
         </div>
       </div>
     `;
@@ -2463,52 +2423,10 @@
       goToHeroSlide(heroSlideIndex + 1, 1);
     });
 
-    stage.querySelector('#hstageNextThumbBtn')?.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      goToHeroSlide(heroSlideIndex + 1, 1);
+    stage.querySelector('#hstageFragrancePicker').addEventListener('change', event => {
+      const index = Number(event.target.value);
+      if (index !== heroSlideIndex) goToHeroSlide(index, index > heroSlideIndex ? 1 : -1);
     });
-
-    const pillNavEl = stage.querySelector('#hstagePillNav');
-    const pillScrollerEl = stage.querySelector('#hstagePillScroller');
-
-    pillNavEl?.addEventListener('click', e => {
-      const pill = e.target.closest('[data-hstage-pill]');
-      if (!pill) return;
-      e.preventDefault();
-      const targetIdx = parseInt(pill.dataset.hstagePill, 10);
-      if (!isNaN(targetIdx) && targetIdx !== heroSlideIndex) {
-        goToHeroSlide(targetIdx, targetIdx > heroSlideIndex ? 1 : -1);
-      }
-    });
-
-    stage.querySelector('#hstagePillScrollPrev')?.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      pillNavEl?.scrollBy({ left: -220, behavior: 'smooth' });
-    });
-
-    stage.querySelector('#hstagePillScrollNext')?.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      pillNavEl?.scrollBy({ left: 220, behavior: 'smooth' });
-    });
-
-    pillNavEl?.addEventListener('wheel', e => {
-      if (pillNavEl.scrollWidth <= pillNavEl.clientWidth) return;
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-        e.preventDefault();
-        pillNavEl.scrollLeft += e.deltaY;
-      }
-    }, { passive: false });
-
-    pillScrollerEl?.addEventListener('touchstart', e => {
-      e.stopPropagation();
-    }, { passive: true });
-
-    pillScrollerEl?.addEventListener('touchend', e => {
-      e.stopPropagation();
-    }, { passive: true });
 
     stage.querySelector('#hstageSizeList')?.addEventListener('click', e => {
       const sizeBtn = e.target.closest('[data-hstage-size-idx]');
@@ -2519,7 +2437,6 @@
       if (!featured || isNaN(idx)) return;
       heroSelectedSizeIdx = idx;
       updateHeroSizeAndPriceDisplay(featured, unpackProduct(featured), true);
-      startHeroAutoCycle();
     });
 
     stage.querySelector('#hstageAddBtn')?.addEventListener('click', e => {
@@ -2533,98 +2450,32 @@
       addToCart(prodId, btn, customPrice, selectedSize);
     });
 
-    // Keyboard navigation when focused or hovering inside stage
-    stage.setAttribute('tabindex', '0');
-    stage.addEventListener('keydown', e => {
-      if (heroSlidesList.length <= 1) return;
-      if (e.key === 'ArrowLeft') {
-        goToHeroSlide(heroSlideIndex - 1, -1);
-      } else if (e.key === 'ArrowRight') {
-        goToHeroSlide(heroSlideIndex + 1, 1);
-      }
+    const readingDirection = () => document.documentElement.dir === 'rtl' ? -1 : 1;
+    stage.tabIndex = 0;
+    stage.addEventListener('keydown', event => {
+      if (event.target !== stage && !event.target.closest('.hstage-arrow-btn')) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const step = (event.key === 'ArrowRight' ? 1 : -1) * readingDirection();
+      goToHeroSlide(heroSlideIndex + step, step);
     });
 
-    // 3D Tilt Physics & Mobile Swipe
-    const bottleWrap = stage.querySelector('#hstageBottleWrap');
-    let isInteracting = false;
-    let targetRotX = 0;
-    let targetRotY = 0;
-    let currentRotX = 0;
-    let currentRotY = 0;
-    let touchStartX = 0;
-    let touchStartY = 0;
-
-    function updateTilt() {
-      currentRotX += (targetRotX - currentRotX) * 0.12;
-      currentRotY += (targetRotY - currentRotY) * 0.12;
-
-      if (bottleWrap) {
-        bottleWrap.style.transform = `rotateX(${currentRotX.toFixed(2)}deg) rotateY(${currentRotY.toFixed(2)}deg)`;
-      }
-
-      if (isInteracting || Math.abs(targetRotX - currentRotX) > 0.05 || Math.abs(targetRotY - currentRotY) > 0.05) {
-        heroTiltRaf = requestAnimationFrame(updateTilt);
-      } else {
-        heroTiltRaf = null;
-      }
-    }
-
-    function onPointerMove(clientX, clientY) {
-      const rect = stage.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const nx = (clientX - rect.left) / rect.width - 0.5;
-      const ny = (clientY - rect.top) / rect.height - 0.5;
-      targetRotX = -ny * 14;
-      targetRotY = nx * 18;
-      isInteracting = true;
-      if (!heroTiltRaf) heroTiltRaf = requestAnimationFrame(updateTilt);
-    }
-
-    stage.addEventListener('mouseenter', () => {
-      heroHoverPaused = true;
-    });
-
-    stage.addEventListener('mousemove', e => {
-      onPointerMove(e.clientX, e.clientY);
-    });
-
-    stage.addEventListener('mouseleave', () => {
-      heroHoverPaused = false;
-      targetRotX = 0;
-      targetRotY = 0;
-      isInteracting = false;
-      if (!heroTiltRaf) heroTiltRaf = requestAnimationFrame(updateTilt);
-    });
-
-    stage.addEventListener('touchstart', e => {
-      heroHoverPaused = true;
-      if (e.touches && e.touches[0]) {
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-      }
+    let touchStart = null;
+    const bottle = stage.querySelector('#hstageBottleStage');
+    bottle.addEventListener('touchstart', event => {
+      const touch = event.touches[0];
+      touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
     }, { passive: true });
-
-    stage.addEventListener('touchmove', e => {
-      if (e.touches && e.touches[0]) {
-        onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
-      }
+    bottle.addEventListener('touchend', event => {
+      const touch = event.changedTouches[0];
+      if (!touch || !touchStart) return;
+      const x = touch.clientX - touchStart.x;
+      const y = touch.clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(x) <= 45 || Math.abs(x) <= Math.abs(y) * 1.3) return;
+      const step = (x < 0 ? 1 : -1) * readingDirection();
+      goToHeroSlide(heroSlideIndex + step, step);
     }, { passive: true });
-
-    stage.addEventListener('touchend', e => {
-      heroHoverPaused = false;
-      targetRotX = 0;
-      targetRotY = 0;
-      isInteracting = false;
-      if (!heroTiltRaf) heroTiltRaf = requestAnimationFrame(updateTilt);
-
-      if (heroSlidesList.length > 1 && e.changedTouches && e.changedTouches[0]) {
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        const dy = e.changedTouches[0].clientY - touchStartY;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-          goToHeroSlide(heroSlideIndex + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
-        }
-      }
-    });
   }
 
   function renderHeroProduct(slideDir = 0) {
@@ -2632,11 +2483,6 @@
     const hero = $('#heroProduct');
     if (!hero) return;
     const isAr = currentLang === 'ar';
-
-    if (heroAutoTimer) {
-      clearInterval(heroAutoTimer);
-      heroAutoTimer = null;
-    }
 
     const candidates = products.filter(p =>
       p.name !== '__system_announcements__' &&
@@ -2689,47 +2535,18 @@
     const safeImg = escapeHtml(safeMediaUrl(featured.image_url, 'assets/branding/2.svg'));
     const prodHref = `product.html?id=${encodeURIComponent(featured.id)}`;
 
-    // Topbar eyebrow & counter & scrollable Best Sellers pill tabs
-    const eyebrowEl = stage.querySelector('#hstageEyebrowText');
-    const counterEl = stage.querySelector('#hstageCounter');
-    const pillNavEl = stage.querySelector('#hstagePillNav');
-    const pillScrollerEl = stage.querySelector('#hstagePillScroller');
-    if (eyebrowEl) eyebrowEl.textContent = isAr ? 'الأكثر مبيعاً' : 'BEST SELLERS';
-    if (counterEl) {
-      counterEl.textContent = totalSlides > 1
-        ? `· ${formatDigits(heroSlideIndex + 1)} / ${formatDigits(totalSlides)}`
-        : '';
-    }
-    if (pillNavEl) {
-      if (totalSlides > 1) {
-        if (pillScrollerEl) pillScrollerEl.hidden = false;
-        pillNavEl.hidden = false;
-        pillNavEl.innerHTML = heroSlidesList.map((item, idx) => {
-          const loc = window.PerfumeI18n ? window.PerfumeI18n.getLocalizedProduct(item, currentLang) : null;
-          const rawLabel = loc ? loc.name : (isAr ? item.name : (item.latin || item.name));
-          let compactLabel = String(rawLabel || '').split(/[-–—|(]/)[0].trim().split(/\s+/).slice(0, 3).join(' ');
-          if (compactLabel.length > 22) compactLabel = `${compactLabel.slice(0, 21)}…`;
-          const activeClass = idx === heroSlideIndex ? 'is-active' : '';
-          return `<button type="button" class="hstage-pill-btn ${activeClass}" data-hstage-pill="${idx}" role="tab" aria-selected="${idx === heroSlideIndex ? 'true' : 'false'}" title="${escapeHtml(rawLabel)}">${escapeHtml(compactLabel)}</button>`;
-        }).join('');
-
-        const activePill = pillNavEl.querySelector('.hstage-pill-btn.is-active');
-        if (activePill) {
-          requestAnimationFrame(() => {
-            if (pillNavEl.scrollWidth <= pillNavEl.clientWidth) return;
-            const navRect = pillNavEl.getBoundingClientRect();
-            const pillRect = activePill.getBoundingClientRect();
-            const delta = (pillRect.left + pillRect.width / 2) - (navRect.left + navRect.width / 2);
-            if (Math.abs(delta) > 4) {
-              pillNavEl.scrollBy({ left: delta, behavior: hadStage && slideDir !== 0 ? 'smooth' : 'auto' });
-            }
-          });
-        }
-      } else {
-        if (pillScrollerEl) pillScrollerEl.hidden = true;
-        pillNavEl.hidden = true;
-      }
-    }
+    const eyebrow = stage.querySelector('#hstageEyebrowText');
+    const counter = stage.querySelector('#hstageCounter');
+    const picker = stage.querySelector('#hstageFragrancePicker');
+    eyebrow.textContent = isAr ? 'الأكثر مبيعًا' : 'Best sellers';
+    counter.textContent = totalSlides > 1 ? formatDigits(heroSlideIndex + 1) + ' / ' + formatDigits(totalSlides) : '';
+    picker.hidden = totalSlides <= 1;
+    picker.setAttribute('aria-label', isAr ? 'اختر عطرًا مميزًا' : 'Choose a featured fragrance');
+    picker.replaceChildren(...heroSlidesList.map((item, index) => {
+      const name = window.PerfumeI18n?.getLocalizedProduct(item, currentLang)?.name
+        || (isAr ? item.name : (item.latin || item.name));
+      return new Option(name, String(index), false, index === heroSlideIndex);
+    }));
 
     // Arrows visibility & labels
     const arrowsRow = stage.querySelector('#hstageArrowsRow');
@@ -2760,6 +2577,7 @@
       }
     }
     if (notesEl) {
+      notesEl.setAttribute('aria-label', isAr ? 'نوتات العطر' : 'Fragrance notes');
       const notesHtml = renderHeroNotesHtml(d, isAr);
       notesEl.innerHTML = notesHtml;
       notesEl.hidden = !notesHtml;
@@ -2820,6 +2638,7 @@
       sizeLabelEl.textContent = isAr ? 'اختر الحجم:' : 'Choose your size:';
     }
     if (sizeListEl) {
+      sizeListEl.setAttribute('aria-label', isAr ? 'حجم العطر' : 'Fragrance size');
       if (Array.isArray(d.sizes) && d.sizes.length > 0) {
         sizeListEl.innerHTML = d.sizes.map((s, idx) => {
           const label = escapeHtml(localizeSizeLabel(String(s.size || '').trim() || '100ml', currentLang));
@@ -2836,40 +2655,7 @@
     }
     updateHeroSizeAndPriceDisplay(featured, d, false);
 
-    // Bottom Corner Next-Perfume Mini-Bottle Preview
-    const nextThumbBtn = stage.querySelector('#hstageNextThumbBtn');
-    const nextThumbImg = stage.querySelector('#hstageNextThumbImg');
-    const nextEyebrow = stage.querySelector('#hstageNextEyebrow');
-    const nextNameEl = stage.querySelector('#hstageNextName');
-    if (nextThumbBtn) {
-      if (totalSlides > 1) {
-        const nextProd = heroSlidesList[(heroSlideIndex + 1) % totalSlides];
-        const nextLoc = window.PerfumeI18n ? window.PerfumeI18n.getLocalizedProduct(nextProd, currentLang) : null;
-        const nextProdName = nextLoc ? nextLoc.name : (isAr ? nextProd.name : (nextProd.latin || nextProd.name));
-        const compactNext = String(nextProdName || '').split(/[-–—|]/)[0].trim();
 
-        if (nextThumbImg) {
-          const safeNextUrl = safeMediaUrl(nextProd.image_url, 'assets/branding/2.svg');
-          applyCorsAttrIfStorage(nextThumbImg, safeNextUrl);
-          nextThumbImg.src = safeNextUrl;
-          nextThumbImg.alt = compactNext;
-        }
-        if (nextEyebrow) nextEyebrow.textContent = isAr ? 'التالي ↗' : 'Next ↗';
-        if (nextNameEl) nextNameEl.textContent = compactNext;
-        nextThumbBtn.setAttribute('aria-label', isAr ? `العطر التالي: ${compactNext}` : `Next: ${compactNext}`);
-        nextThumbBtn.hidden = false;
-
-        if (hadStage && slideDir !== 0) {
-          nextThumbBtn.classList.remove('is-bump');
-          void nextThumbBtn.offsetWidth;
-          nextThumbBtn.classList.add('is-bump');
-        }
-      } else {
-        nextThumbBtn.hidden = true;
-      }
-    }
-
-    startHeroAutoCycle();
   }
 
   function unpackProduct(p) {
@@ -3459,9 +3245,8 @@
     if (storePage !== 'home' && storePage !== 'shop') return;
     const t = I18N[currentLang];
 
-    // Update Brand Filter Dropdown & Chips
+    // Update the brand filter
     const brandSel = $('#collectionBrandFilter');
-    const brandChipsBar = $('#brandChipsBar');
 
     const brandMap = new Map();
     products.forEach(p => {
@@ -3475,7 +3260,6 @@
           key: key,
           name_ar: bObj ? bObj.name_ar : rawBrand,
           name_en: bObj ? bObj.name_en : rawBrand,
-          logo_url: bObj ? bObj.logo_url : '',
           raw: rawBrand
         });
       }
@@ -3485,26 +3269,13 @@
 
     if (brandSel) {
       const prevBrandVal = brandSel.value || activeBrand || 'all';
-      let optHtml = `<option value="all">${currentLang === 'ar' ? 'كل البراندات (All Brands)' : 'All Brands'}</option>`;
+      let optHtml = `<option value="all">${currentLang === 'ar' ? 'كل العلامات التجارية' : 'All brands'}</option>`;
       activeBrandsList.forEach(b => {
         const display = currentLang === 'en' ? (b.name_en || b.name_ar) : (b.name_ar || b.name_en);
         const isSel = b.key.toLowerCase() === prevBrandVal.toLowerCase() || b.raw.toLowerCase() === prevBrandVal.toLowerCase();
         optHtml += `<option value="${escapeHtml(b.key)}" ${isSel ? 'selected' : ''}>${escapeHtml(display)}</option>`;
       });
       brandSel.innerHTML = optHtml;
-    }
-
-    if (brandChipsBar) {
-      const isAllActive = activeBrand === 'all' ? 'active' : '';
-      let chipsHtml = `<button type="button" class="brand-chip ${isAllActive}" data-brand-chip="all">${currentLang === 'ar' ? '✨ كل البراندات' : '✨ All Brands'}</button>`;
-      activeBrandsList.forEach(b => {
-        const display = currentLang === 'en' ? (b.name_en || b.name_ar) : (b.name_ar || b.name_en);
-        const isAct = activeBrand.toLowerCase() === b.key.toLowerCase() || activeBrand.toLowerCase() === b.raw.toLowerCase() || (b.name_ar && activeBrand.toLowerCase() === b.name_ar.toLowerCase()) ? 'active' : '';
-        const safeChipLogo = safeMediaUrl(b.logo_url, '');
-        const logoHtml = safeChipLogo ? `<img src="${escapeHtml(safeChipLogo)}" class="chip-brand-logo" alt="">` : '';
-        chipsHtml += `<button type="button" class="brand-chip ${isAct}" data-brand-chip="${escapeHtml(b.key)}">${logoHtml}<span>${escapeHtml(display)}</span></button>`;
-      });
-      brandChipsBar.innerHTML = chipsHtml;
     }
 
     const visible = products.filter(product => {
@@ -3585,7 +3356,7 @@
           const tagHtml = isOutOfStock
             ? `<span class="product-tag out-of-stock" style="background:#ff4757; color:#fff;">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'}</span>`
             : (pricing.hasDiscount
-                ? `<span class="product-tag tag-discount">${escapeHtml(pricing.discountBadge)}</span>`
+                ? `<span class="product-tag tag-discount">${escapeHtml(formatDigits(pricing.discountBadge))}</span>`
                 : (product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ''));
 
           const priceHtml = pricing.hasDiscount
@@ -3629,7 +3400,7 @@
               <div class="card-action-links">
                 <a href="product.html?id=${encodedCardId}" class="btn-explore-notes">${currentLang === 'ar' ? 'تفاصيل وتحليل العطر' : 'Fragrance Profile & Notes'}</a>
                 <button type="button" class="btn-card-quickview" data-quickview="${safeCardId}" title="${currentLang === 'ar' ? 'نظرة سريعة على النوتات' : 'Quick View'}">
-                  <span>👁️</span>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
                 </button>
               </div>
             </div>
@@ -3657,15 +3428,6 @@
   $('#collectionBrandFilter')?.addEventListener('change', e => {
     activeBrand = e.target.value;
     renderProducts();
-  });
-
-  $('#brandChipsBar')?.addEventListener('click', e => {
-    const chip = e.target.closest('[data-brand-chip]');
-    if (chip) {
-      activeBrand = chip.dataset.brandChip;
-      if ($('#collectionBrandFilter')) $('#collectionBrandFilter').value = activeBrand;
-      renderProducts();
-    }
   });
 
   // Card Brand Badge click listener (filter by clicked brand)
@@ -3915,9 +3677,15 @@
     $('#checkoutPageEmpty').hidden = !empty;
     $('#checkoutFormView').hidden = empty || complete;
     $('#checkoutModal').hidden = empty;
-    const submit = $('#checkoutForm button[type="submit"]');
-    if (submit) submit.disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pendingProducts;
-    $('#checkoutPageSubtotal').textContent = money(total);
+    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pendingProducts;
+    const showReview = !empty && !complete;
+    summary.closest('[data-store-section]').hidden = !showReview;
+    $('#checkoutActions').hidden = !showReview;
+    $('#checkoutPageSubtotal').textContent = pendingProducts ? '—' : money(total);
+    $('#checkoutShippingStandard').textContent = money(DELIVERY_FEES.standard);
+    $('#checkoutShippingUpper').textContent = money(DELIVERY_FEES.upperEgypt);
+    $('#checkoutTotalStandard').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEES.standard);
+    $('#checkoutTotalUpper').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEES.upperEgypt);
     const rows = cart.map(row => {
       const product = products.find(p => String(p.id) === String(row.id));
       const name = row.is_custom_box ? row.name : (currentLang === 'en' ? product?.latin || product?.name : product?.name);
@@ -4589,13 +4357,6 @@
     $$('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === 'all'));
     const brandSel = $('#collectionBrandFilter');
     if (brandSel) brandSel.value = 'all';
-    const chipsBar = $('#brandChipsBar');
-    if (chipsBar) {
-      chipsBar.querySelectorAll('.brand-chip').forEach(c => {
-        c.classList.toggle('active', c.dataset.brandChip === 'all');
-      });
-    }
-
     renderSearchDropdown(val);
     renderProducts();
   });
@@ -4731,7 +4492,7 @@
       return;
     }
 
-    const submitBtn = form.querySelector('[type=submit]');
+    const submitBtn = $('#checkoutSubmit');
     const submitLabel = submitBtn.querySelector('[data-i18n="checkout_submit"]');
     checkoutSubmitting = true;
     submitBtn.disabled = true;
@@ -4885,6 +4646,7 @@
     checkout.removeAttribute('aria-modal');
     checkout.removeAttribute('aria-labelledby');
     $('#checkoutDelivery').append(checkout);
+    $('#checkoutActions').append($('#checkoutSubmit'));
     if (!storeLayoutPreview && cart.length && window.RoohAnalytics) {
       const cartValue = cart.reduce((sum, item) => sum + resolveCartItemPricing(item).price * item.qty, 0);
       window.RoohAnalytics.trackCheckoutVisit(cartValue, cart.length);

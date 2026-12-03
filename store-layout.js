@@ -80,11 +80,11 @@
         ]),
         section('policies-delivery', ['الشحن والدفع', 'Delivery and payment'], [
           copy('title', 'الشحن والدفع', 'Delivery and payment'),
-          copy('text', `${delivery.ar.fee} ${delivery.ar.timing}\n${delivery.ar.payment}`, `${delivery.en.fee} ${delivery.en.timing}\n${delivery.en.payment}`)
+          copy('text', `${delivery.ar.fee}\n${delivery.ar.timing}\n${delivery.ar.payment}`, `${delivery.en.fee}\n${delivery.en.timing}\n${delivery.en.payment}`)
         ]),
         section('policies-returns', ['الاستبدال والاسترجاع', 'Returns and exchanges'], [
           copy('title', 'الاستبدال والاسترجاع', 'Returns and exchanges'),
-          copy('text', 'لو عندك شك إن العطر غير أصلي، أو وصلك تالف أو مختلف عن الطلب، تواصل معنا برقم الطلب ووضّح سبب المشكلة وكيف اتحققت منها. أرفق أي صور أو فيديو متاح. بننصح بتصوير فتح الشحنة لتوثيق حالتها.\nالاستبدال متاح في الحالات التي يقررها القانون، وتُطبق حقوق المستهلك المقررة في الاسترجاع.', 'If you believe the fragrance is not authentic, or if your item arrives damaged or differs from your order, contact us with your order number and explain how you identified the issue. Include any photos or video you have. We recommend recording the opening of the parcel to document its condition.\nExchanges and returns are handled in line with applicable consumer rights.')
+          copy('text', 'لو عندك شك إن العطر غير أصلي، أو وصلك تالف أو مختلف عن الطلب، تواصل معنا برقم الطلب ووضّح سبب المشكلة وكيف اتحققت منها.\nأرفق أي صور أو فيديو متاح. بننصح بتصوير فتح الشحنة لتوثيق حالتها.\nالاستبدال متاح في الحالات التي يقررها القانون، وتُطبق حقوق المستهلك المقررة في الاسترجاع.', 'If you believe the fragrance is not authentic, or if your item arrives damaged or differs from your order, contact us with your order number and explain how you identified the issue.\nInclude any photos or video you have. We recommend recording the opening of the parcel to document its condition.\nExchanges and returns are handled in line with applicable consumer rights.')
         ]),
         section('policies-privacy', ['الخصوصية', 'Privacy'], [
           copy('title', 'الخصوصية', 'Privacy'),
@@ -289,12 +289,30 @@
         const element = block.querySelector(f.selector);
         if (!element) continue;
         const value = state.sections[id][`${f.key}_${lang}`]?.trim();
+        if (id === 'collection' && page === 'shop' && f.key === 'title') {
+          block.classList.toggle('has-custom-catalog-heading', Boolean(value));
+        }
         if (id === 'story' && config?.spotlight_active !== false &&
             ((f.key === 'title' && config?.spotlight_title) || (f.key === 'text' && config?.spotlight_desc))) continue;
-        if (f.defaults) element.textContent = value || local(f.defaults, lang);
-        else setField(element, value, lang);
+        if (f.defaults) {
+          const content = value || local(f.defaults, lang);
+          if (element.matches('.store-policy-list')) {
+            const items = content.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            element.replaceChildren(...items.map(line => {
+              const item = document.createElement('li');
+              item.textContent = line;
+              return item;
+            }));
+          } else {
+            element.textContent = content;
+          }
+        } else {
+          setField(element, value, lang);
+        }
       }
     }
+    const checkoutActions = page === 'checkout' ? main.querySelector('#checkoutActions') : null;
+    if (checkoutActions) main.append(checkoutActions);
     document.body.dataset.storePage = page;
     document.body.dataset.storeTemplate = state.template;
     document.body.toggleAttribute('data-store-preview', Boolean(activePreview || previewQuery.has('layout-preview')));

@@ -3298,9 +3298,17 @@ body.admin-authenticated #adminAuthGate {
   padding-inline-end: 44px;
 }
 
+.admin-auth-pass-wrap {
+  direction: ltr;
+}
+
 .admin-auth-eye {
   position: absolute;
-  inset-inline-end: 8px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -3313,6 +3321,10 @@ body.admin-authenticated #adminAuthGate {
 
 .admin-auth-eye:hover {
   opacity: 1;
+}
+
+.admin-auth-eye[aria-pressed="false"] .admin-eye-slash {
+  display: none;
 }
 
 .admin-auth-error {
@@ -3332,6 +3344,11 @@ body.admin-authenticated #adminAuthGate {
   justify-content: center;
   padding: 13px 20px;
   font-size: 15px;
+}
+
+.admin-auth-card #adminLoginBtn {
+  color: #202817;
+  box-shadow: none;
 }
 
 .admin-auth-note {

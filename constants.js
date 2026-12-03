@@ -67,9 +67,11 @@ const GIFT_TIERS = {
 // ──────────────────────────────────────────────
 // Thresholds & Limits
 // ──────────────────────────────────────────────
+const DELIVERY_FEES = { standard: 100, upperEgypt: 130 };
+const deliveryDigits = new Intl.NumberFormat('ar-EG');
 const DELIVERY_TERMS = {
-  ar: { fee: 'الشحن ١٠٠ ج.م، و١٣٠ ج.م لمحافظات الصعيد.', timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
-  en: { fee: 'Delivery is EGP 100, or EGP 130 to Upper Egypt.', timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
+  ar: { fee: `الشحن ${deliveryDigits.format(DELIVERY_FEES.standard)} ج.م، و${deliveryDigits.format(DELIVERY_FEES.upperEgypt)} ج.م لمحافظات الصعيد.`, timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
+  en: { fee: `Delivery is EGP ${DELIVERY_FEES.standard}, or EGP ${DELIVERY_FEES.upperEgypt} to Upper Egypt.`, timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
 };
 
 const THRESHOLDS = {
