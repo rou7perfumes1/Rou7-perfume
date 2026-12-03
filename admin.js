@@ -40,8 +40,8 @@
   };
 
   // ── Supabase & Admin Auth config ──────────────────────────────────────────
-  const SUPABASE_URL  = window.RoohConstants?.SUPABASE_URL || 'https://oyslbombgdvcoyqotyao.supabase.co';
-  const SUPABASE_ANON = window.RoohConstants?.SUPABASE_ANON || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95c2xib21iZ2R2Y295cW90eWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzEwNTksImV4cCI6MjExMDE0NzA1OX0.VxKOxH3MTxC2Pdnf6GSCSHoBd6bWIiEvqTV9dQTh3SU';
+  const SUPABASE_URL  = window.RoohConstants?.SUPABASE_URL || 'https://qnqawxaktgbxewhwiikr.supabase.co';
+  const SUPABASE_ANON = window.RoohConstants?.SUPABASE_ANON || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFucWF3eGFrdGdieGV3aHdpaWtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzk3MjcsImV4cCI6MjExMTgxNTcyN30.50PDoVyLyAlaZLIS5jlsrRRpUzOWKosmqTUYrQckgKk';
 
   const adminAuth = window.RoohAdminAuth?.createAdminAuth({
     supabaseUrl: SUPABASE_URL,

@@ -4654,7 +4654,7 @@
     const email = input.value.trim();
     submit.disabled = true;
     try {
-      await supaFetch('newsletter', { method: 'POST', body: { email } });
+      await supaFetch('newsletter', { method: 'POST', body: { email }, returnRepresentation: false });
     } catch (err) {
       if (!/23505|duplicate/i.test(err.message)) {
         showToast(I18N[currentLang].toast_newsletter_error);

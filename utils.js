@@ -188,15 +188,15 @@ function safeLocalStorageParse(key, fallback = null) {
 // ──────────────────────────────────────────────
 // Supabase Fetch Helper
 // ──────────────────────────────────────────────
-async function supaFetch(table, { method = 'GET', filters = '', body = null, select = '*' } = {}) {
-  const SUPABASE_URL = window.RoohConstants?.SUPABASE_URL || 'https://oyslbombgdvcoyqotyao.supabase.co';
-  const SUPABASE_ANON = window.RoohConstants?.SUPABASE_ANON || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95c2xib21iZ2R2Y295cW90eWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NzEwNTksImV4cCI6MjExMDE0NzA1OX0.VxKOxH3MTxC2Pdnf6GSCSHoBd6bWIiEvqTV9dQTh3SU';
+async function supaFetch(table, { method = 'GET', filters = '', body = null, select = '*', returnRepresentation = true } = {}) {
+  const SUPABASE_URL = window.RoohConstants?.SUPABASE_URL || 'https://qnqawxaktgbxewhwiikr.supabase.co';
+  const SUPABASE_ANON = window.RoohConstants?.SUPABASE_ANON || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFucWF3eGFrdGdieGV3aHdpaWtyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMzk3MjcsImV4cCI6MjExMTgxNTcyN30.50PDoVyLyAlaZLIS5jlsrRRpUzOWKosmqTUYrQckgKk';
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
   try {
     const cleanFilters = filters ? filters.replace(/^&/, '') : '';
-    const url = method === 'DELETE'
+    const url = method === 'DELETE' || (method === 'POST' && !returnRepresentation)
       ? `${SUPABASE_URL}/rest/v1/${table}${cleanFilters ? `?${cleanFilters}` : ''}`
       : `${SUPABASE_URL}/rest/v1/${table}?select=${select}${filters}`;
     const res = await fetch(url, {
@@ -206,7 +206,8 @@ async function supaFetch(table, { method = 'GET', filters = '', body = null, sel
         'apikey':        SUPABASE_ANON,
         'Authorization': `Bearer ${SUPABASE_ANON}`,
         'Content-Type':  'application/json',
-        'Prefer':        (method === 'POST' || method === 'PATCH' || method === 'DELETE') ? 'return=representation' : '',
+        'Prefer':        (method === 'POST' || method === 'PATCH' || method === 'DELETE')
+          ? (returnRepresentation ? 'return=representation' : 'return=minimal') : '',
       },
       body: body ? JSON.stringify(body) : undefined,
     });
