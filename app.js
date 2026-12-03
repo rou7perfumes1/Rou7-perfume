@@ -2853,9 +2853,9 @@
     </div>`;
   }
 
-  function renderScentPyramidHtml(d, meta) {
+  function renderScentPyramidHtml(product, meta) {
     const pyramid = window.Rou7ScentPyramid;
-    const levels = pyramid.getLevels(d, meta, currentLang, window.PerfumeI18n?.translateNotes);
+    const levels = pyramid.getLevels(product, meta, currentLang, window.PerfumeI18n?.translateNotes);
     if (!levels.some(notes => notes.length)) return '';
     const copy = currentLang === 'ar'
       ? [['قمة العطر', 'أول 15 دقيقة'], ['قلب العطر', '15 دقيقة إلى 3 ساعات'], ['قاعدة العطر', '3 ساعات وأكثر']]
@@ -3480,7 +3480,7 @@
       })()}
 
       <div class="detail-sections-grid">
-        ${renderScentPyramidHtml(d, localized?.raw_meta)}
+        ${renderScentPyramidHtml(product, localized?.raw_meta)}
         <div class="detail-side-perf">
           ${renderPerformanceCardsHtml(d)}
           ${d.accords ? `<div class="detail-accords-box"><div class="accords-list">${renderAccordPills(d.accords)}</div></div>` : ''}

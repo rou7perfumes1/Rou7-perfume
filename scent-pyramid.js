@@ -10,7 +10,8 @@
       'cherry|كرز', 'apricot|مشمش',
       'black currant|blackcurrant|كشمش أسود', 'lychee|litchi|ليتشي',
       'fig|تين', 'dates|date|تمر', 'cranberry|توت بري',
-      'rose|ورد', 'jasmine|ياسمين', 'orange blossom|neroli|زهر البرتقال|نيرولي',
+      'rose|ورد', 'jasmine|ياسمين',
+      'orange blossom|orange blossoms|orange flower|orange flowers|neroli|زهر البرتقال|أزهار البرتقال|زهور البرتقال|زهرة البرتقال|نيرولي',
       'lavender|لافندر|خزامى', 'iris|orris|سوسن',
       'mint|نعناع', 'pink pepper|فلفل وردي', 'cardamom|هيل', 'saffron|زعفران',
       'peony|فاوانيا'
@@ -25,12 +26,23 @@
       'vanilla|فانيليا', 'cinnamon|قرفة', 'tonka bean|tonka|تونكا',
       'tobacco|تبغ|توباكو', 'coffee|قهوة',
       'cocoa|cacao|كاكاو', 'coconut|جوز الهند', 'caramel|كراميل|سكر مكرمل',
-      'patchouli|باتشولي', 'black tea|شاي أسود',
+      'patchouli|باتشولي', 'black tea|tea|شاي أسود|شاي',
       'ginger|زنجبيل', 'aquatic notes|sea notes|marine notes|نوتات بحرية|نوتات مائية|نفحات بحرية',
       'white flowers|white floral|زهور بيضاء', 'guaiac wood|gaiac wood|خشب الغاياك',
       'resin|benzoin|راتنج|بنزوين'
     ]
   };
+
+  const translations = new Map(Object.entries({
+    'oak moss': { ar: 'طحلب البلوط', en: 'Oakmoss' },
+    'سيترون': { en: 'Citron' },
+    'برتقال صقلي': { en: 'Sicilian orange' },
+    'شاي أسود صيني': { en: 'Chinese black tea' },
+    'زنجبيل نيجيري': { en: 'Nigerian ginger' },
+    'قرفة سيلانية': { en: 'Ceylon cinnamon' },
+    'أمبروكسان نقي': { en: 'Ambroxan' },
+    'لبان': { en: 'Frankincense' }
+  }).map(([name, labels]) => [normalize(name), labels]));
 
   function normalize(value) {
     return value.toLowerCase().replace(/[\u0640\u064B-\u065F\u0670]/g, '')
@@ -62,13 +74,13 @@
   function getLevels(data, meta, language, translate = value => value) {
     const other = language === 'ar' ? 'en' : 'ar';
     return fields.map(field => {
-      const saved = splitNotes(data[field]);
+      const saved = splitNotes(data[field] || meta?.[field]);
       const localized = splitNotes(meta?.[`${field}_${language}`]);
       const notes = saved.length ? saved : localized.length ? localized : splitNotes(meta?.[`${field}_${other}`]);
       // Older records may have only one language. Translate each note to keep the art and label paired.
       return notes.map(note => {
-        const label = translate(note, language) || note;
-        return { label, art: artFor(note) || artFor(label) };
+        const label = translations.get(normalize(note))?.[language] || translate(note, language) || note;
+        return { label, art: artFor(note) };
       });
     });
   }

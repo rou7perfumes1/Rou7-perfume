@@ -889,7 +889,7 @@
     }
 
     // Scent Pyramid Card
-    renderScentPyramid(d, localized?.raw_meta);
+    renderScentPyramid(p, localized?.raw_meta);
 
     // Scent DNA Card
     renderScentDNA(d, p);
@@ -949,10 +949,10 @@
   }
 
   // ── Scent Pyramid ────────────────────────────────────────────
-  function renderScentPyramid(d, meta) {
+  function renderScentPyramid(product, meta) {
     const t = I18N[currentLang];
     const pyramid = window.Rou7ScentPyramid;
-    const levels = pyramid.getLevels(d, meta, currentLang, window.PerfumeI18n?.translateNotes);
+    const levels = pyramid.getLevels(product, meta, currentLang, window.PerfumeI18n?.translateNotes);
     const art = $('#pyramidArt');
     const inspector = $('#pyramidInspector');
     art.innerHTML = pyramid.renderArt(levels);

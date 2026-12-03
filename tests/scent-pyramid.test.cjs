@@ -10,7 +10,7 @@ test('Arabic and English labels use the same ingredient photos', () => {
   }, {}, 'ar');
   const english = getLevels({
     top_notes: 'Pineapple, Bergamot, Apple',
-    middle_notes: 'Orange Blossom, Birch',
+    middle_notes: 'Orange Flower, Birch',
     base_notes: 'Oak Moss, Musk, Ambergris'
   }, {}, 'en');
 
@@ -21,9 +21,19 @@ test('Arabic and English labels use the same ingredient photos', () => {
     arabic.map(level => level.map(note => note.art?.key)));
 });
 
+test('ingredient matching is independent of the language used for its label', () => {
+  const levels = { middle_notes: 'Orange Flower; شاي أسود صيني' };
+  const translate = (value, lang) => lang === 'ar' && value === 'Orange Flower' ? 'زهر البرتقال' : value;
+  const english = getLevels(levels, {}, 'en', translate)[1];
+  const arabic = getLevels(levels, {}, 'ar', translate)[1];
+  assert.deepEqual(english.map(note => note.art?.key), ['orange blossom', 'black tea']);
+  assert.deepEqual(arabic.map(note => note.art?.key), english.map(note => note.art?.key));
+  assert.equal(english[1].label, 'Chinese black tea');
+});
+
 test('updated notes replace old illustrations and absent notes do not invent ingredients', () => {
-  const levels = getLevels({ top_notes: 'mint; ginger', middle_notes: 'Cherry blossom' }, {
-    top_notes_en: 'Pineapple, Bergamot'
+  const levels = getLevels({ middle_notes: 'Cherry blossom' }, {
+    top_notes: 'mint; ginger', top_notes_en: 'Pineapple, Bergamot'
   }, 'en');
   const art = renderArt(levels);
 
