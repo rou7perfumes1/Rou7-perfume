@@ -863,10 +863,11 @@ html[dir="ltr"] #trackingForm label {
 
 .detail-desc-box {
   margin: 18px 0;
-  padding: 14px 18px;
+  padding: 16px 18px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
   border-inline-start: 3px solid var(--color-accent);
+  overflow-wrap: anywhere;
 }
 .detail-desc-box p {
   margin: 0;

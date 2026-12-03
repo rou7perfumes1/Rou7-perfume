@@ -339,6 +339,9 @@ body.light .pdp-inspired-card {
   color: var(--muted);
   margin-bottom: 24px;
   max-width: 580px;
+  padding-block: 16px;
+  padding-inline: clamp(16px, 3vw, 24px);
+  overflow-wrap: anywhere;
 }
 
 .prod-desc-block p {
