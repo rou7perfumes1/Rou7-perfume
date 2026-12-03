@@ -682,26 +682,6 @@ body.light .pdp-card {
   flex-shrink: 0;
 }
 
-.shape-icon {
-  font-size: 20px;
-  line-height: 1;
-  width: 22px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.shape-triangle {
-  color: var(--color-accent); /* Yellow/Gold for Top */
-}
-
-.shape-trapezoid {
-  color: var(--color-accent); /* Pink/Rose for Heart */
-}
-
-.shape-square {
-  color: var(--color-accent-dark); /* Warm Amber/Brown for Base */
-}
-
 .p-level-meta {
   display: flex;
   flex-direction: column;

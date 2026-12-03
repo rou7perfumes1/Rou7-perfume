@@ -2870,6 +2870,7 @@
       ${levels.map((notes, level) => notes.length ? `
         <div class="sp-level-row">
           <div class="sp-badge-col">
+            <span class="scent-tier-icon" data-tier="${level}" aria-hidden="true"></span>
             <div class="sp-badge-meta">
               <strong>${copy[level][0]}</strong>
               <small><bdi>${copy[level][1]}</bdi></small>
