@@ -2790,12 +2790,10 @@
     return 'var(--pink)';
   }
 
-  function renderNotePills(notesStr, defaultColor = '#e2b38b') {
-    if (!notesStr) return '';
-    const localizedStr = window.PerfumeI18n ? window.PerfumeI18n.translateNotes(notesStr, currentLang) : notesStr;
-    return localizedStr.split(/[,،]/).map(n => n.trim()).filter(Boolean).map(n => {
-      const dotCol = getAccordDotColor(n) || defaultColor;
-      return `<span class="note-pill"><span class="note-dot" style="background:${dotCol};"></span>${escapeHtml(n)}</span>`;
+  function renderNotePills(notes, defaultColor) {
+    return notes.map(({ label }) => {
+      const dotCol = getAccordDotColor(label) || defaultColor;
+      return `<span class="note-pill"><span class="note-dot" style="background:${dotCol};" aria-hidden="true"></span><bdi>${escapeHtml(label)}</bdi></span>`;
     }).join('');
   }
 
@@ -2855,50 +2853,31 @@
     </div>`;
   }
 
-  function renderScentPyramidHtml(d) {
-    const hasNotes = d.top_notes || d.middle_notes || d.base_notes;
-    if (!hasNotes) return '';
+  function renderScentPyramidHtml(d, meta) {
+    const pyramid = window.Rou7ScentPyramid;
+    const levels = pyramid.getLevels(d, meta, currentLang, window.PerfumeI18n?.translateNotes);
+    if (!levels.some(notes => notes.length)) return '';
+    const copy = currentLang === 'ar'
+      ? [['قمة العطر', 'أول 15 دقيقة'], ['قلب العطر', '15 دقيقة إلى 3 ساعات'], ['قاعدة العطر', '3 ساعات وأكثر']]
+      : [['Top', 'First 15 min'], ['Heart', '15 min to 3 h'], ['Base', '3 h and more']];
+    const colors = ['#b16e23', '#a96072', '#855331'];
+
     return `<div class="scent-pyramid-card">
       <div class="sp-header">
-        <h4>${currentLang === 'ar' ? 'هرم النوتات العطرية' : 'Scent pyramid'}</h4>
-        <small>${currentLang === 'ar' ? 'تعرّف على نوتات عطرك وتدرّجها مع الوقت' : 'Tap any note to learn how it smells.'}</small>
+        <h4>${currentLang === 'ar' ? 'الهرم العطري' : 'Scent pyramid'}</h4>
       </div>
-      ${d.top_notes ? `
+      ${pyramid.renderArt(levels)}
+      ${levels.map((notes, level) => notes.length ? `
         <div class="sp-level-row">
           <div class="sp-badge-col">
-            <span class="sp-shape sp-triangle" title="Top Notes">▲</span>
             <div class="sp-badge-meta">
-              <strong>Top</strong>
-              <small>${currentLang === 'ar' ? 'أول 15 دقيقة' : 'First 15 min'}</small>
+              <strong>${copy[level][0]}</strong>
+              <small><bdi>${copy[level][1]}</bdi></small>
             </div>
           </div>
-          <div class="sp-pills-col">${renderNotePills(d.top_notes, '#f59e0b')}</div>
+          <div class="sp-pills-col">${renderNotePills(notes, colors[level])}</div>
         </div>
-      ` : ''}
-      ${d.middle_notes ? `
-        <div class="sp-level-row">
-          <div class="sp-badge-col">
-            <span class="sp-shape sp-trapezoid" title="Heart Notes">■</span>
-            <div class="sp-badge-meta">
-              <strong>Heart</strong>
-              <small>${currentLang === 'ar' ? '15 دقيقة إلى 3 ساعات' : '15 min to 3 h'}</small>
-            </div>
-          </div>
-          <div class="sp-pills-col">${renderNotePills(d.middle_notes, '#ec4899')}</div>
-        </div>
-      ` : ''}
-      ${d.base_notes ? `
-        <div class="sp-level-row">
-          <div class="sp-badge-col">
-            <span class="sp-shape sp-square" title="Base Notes">◼</span>
-            <div class="sp-badge-meta">
-              <strong>Base</strong>
-              <small>${currentLang === 'ar' ? '3 ساعات وأكثر' : '3 h and more'}</small>
-            </div>
-          </div>
-          <div class="sp-pills-col">${renderNotePills(d.base_notes, '#b45309')}</div>
-        </div>
-      ` : ''}
+      ` : '').join('')}
     </div>`;
   }
 
@@ -3455,6 +3434,7 @@
     if (!product || !detailModal || !detailBody) return;
 
     const d = unpackProduct(product);
+    const localized = window.PerfumeI18n?.getLocalizedProduct(product, currentLang);
     const prodName = currentLang === 'en' ? (product.latin || product.name) : product.name;
     const prodSub  = currentLang === 'en' ? (product.latin ? product.name : '') : (product.latin || '');
     const t = I18N[currentLang];
@@ -3495,13 +3475,12 @@
       </div>
 
       ${(() => {
-        const localized = window.PerfumeI18n ? window.PerfumeI18n.getLocalizedProduct(product, currentLang) : null;
         const descText = (localized && localized.desc) ? localized.desc : d.notes;
         return descText ? `<div class="detail-desc-box"><p>${escapeHtml(descText)}</p></div>` : '';
       })()}
 
       <div class="detail-sections-grid">
-        ${renderScentPyramidHtml(d)}
+        ${renderScentPyramidHtml(d, localized?.raw_meta)}
         <div class="detail-side-perf">
           ${renderPerformanceCardsHtml(d)}
           ${d.accords ? `<div class="detail-accords-box"><div class="accords-list">${renderAccordPills(d.accords)}</div></div>` : ''}

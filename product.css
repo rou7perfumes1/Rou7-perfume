@@ -637,17 +637,25 @@ body.light .pdp-card {
   flex-direction: column;
 }
 
+.pdp-pyramid-card .pdp-card-head {
+  margin-bottom: 12px;
+}
+
+.pyramid-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
 .pyramid-levels {
   display: flex;
   flex-direction: column;
-  gap: 20px;
 }
 
 .p-level-row {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 18px 0;
+  padding-block: 14px;
   border-bottom: 1px solid var(--line);
   justify-content: flex-start;
 }
@@ -732,6 +740,9 @@ body.light .pdp-card {
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
+  min-block-size: 36px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   border-radius: 30px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.04);
@@ -741,6 +752,11 @@ body.light .pdp-card {
   cursor: pointer;
   user-select: none;
   direction: ltr; /* Keeps [dot] [name] ordered predictably */
+}
+
+.note-pill:focus-visible {
+  outline: 2px solid var(--color-accent-dark);
+  outline-offset: 2px;
 }
 
 body.light .note-pill {
@@ -1195,10 +1211,8 @@ body.light .related-img-wrap {
    ========================================================================== */
 
 .note-pill.active {
-  border-color: var(--pink);
-  background: rgba(245, 165, 173, 0.2);
-  box-shadow: 0 0 16px rgba(245, 165, 173, 0.35);
-  transform: translateY(-2px) scale(1.05);
+  border-color: var(--color-accent-dark);
+  background: rgba(218, 139, 77, 0.16);
 }
 
 .pyramid-note-inspector {

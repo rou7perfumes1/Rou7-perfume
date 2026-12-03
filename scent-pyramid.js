@@ -1,0 +1,100 @@
+(function (root) {
+  'use strict';
+
+  const fields = ['top_notes', 'middle_notes', 'base_notes'];
+  const atlas = {
+    fresh: [
+      'pineapple|أناناس', 'bergamot|برغموت|برجاموت', 'apple|granny smith|تفاح',
+      'orange|برتقال', 'lemon|citron|ليمون|سيترون',
+      'mandarin|tangerine|يوسفي', 'grapefruit|جريب فروت', 'pear|كمثرى',
+      'cherry|كرز', 'apricot|مشمش',
+      'black currant|blackcurrant|كشمش أسود', 'lychee|litchi|ليتشي',
+      'fig|تين', 'dates|date|تمر', 'cranberry|توت بري',
+      'rose|ورد', 'jasmine|ياسمين', 'orange blossom|neroli|زهر البرتقال|نيرولي',
+      'lavender|لافندر|خزامى', 'iris|orris|سوسن',
+      'mint|نعناع', 'pink pepper|فلفل وردي', 'cardamom|هيل', 'saffron|زعفران',
+      'peony|فاوانيا'
+    ],
+    warm: [
+      'sandalwood|خشب الصندل|صندل', 'cedarwood|cedar wood|cedar|خشب الأرز',
+      'oud|agarwood|خشب العود|عود', 'birch|خشب البتولا|بتولا',
+      'vetiver|نجيل الهند|فيتيفر',
+      'amber|عنبر', 'incense|frankincense|olibanum|بخور|لبان',
+      'oak moss|oakmoss|طحلب البلوط|طحلب السنديان|أوكموس',
+      'musk|ambrette|مسك|أمبريت', 'suede|leather|جلد|جلود',
+      'vanilla|فانيليا', 'cinnamon|قرفة', 'tonka bean|tonka|تونكا',
+      'tobacco|تبغ|توباكو', 'coffee|قهوة',
+      'cocoa|cacao|كاكاو', 'coconut|جوز الهند', 'caramel|كراميل|سكر مكرمل',
+      'patchouli|باتشولي', 'black tea|شاي أسود',
+      'ginger|زنجبيل', 'aquatic notes|sea notes|marine notes|نوتات بحرية|نوتات مائية|نفحات بحرية',
+      'white flowers|white floral|زهور بيضاء', 'guaiac wood|gaiac wood|خشب الغاياك',
+      'resin|benzoin|راتنج|بنزوين'
+    ]
+  };
+
+  function normalize(value) {
+    return value.toLowerCase().replace(/[\u0640\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآ]/g, 'ا').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+
+  const matches = Object.entries(atlas).flatMap(([sheet, cells]) => cells.flatMap((cell, index) => {
+    const [key, ...aliases] = cell.split('|');
+    const item = { key, sheet, index };
+    return [key, ...aliases].map(alias => ({ alias: normalize(alias), item }));
+  })).sort((a, b) => b.alias.length - a.alias.length);
+
+  function artFor(note) {
+    const value = normalize(note);
+    // These named notes have a different scent profile from the shorter names they contain.
+    if (/^(?:ambergris|عنبر الحوت|amber wood|amberwood|خشب العنبر|cherry blossom|زهر الكرز|مسك الروم)(?: |$)/u.test(value)) {
+      return null;
+    }
+    return matches.find(({ alias }) => value === alias
+      || ` ${value} `.includes(` ${alias} `)
+      || ` ${value} `.includes(` ال${alias} `))?.item || null;
+  }
+
+  function splitNotes(value) {
+    return (Array.isArray(value) ? value : String(value || '').split(/[,،;؛|\n]+/))
+      .map(note => String(note).trim()).filter(Boolean);
+  }
+
+  function getLevels(data, meta, language, translate = value => value) {
+    const other = language === 'ar' ? 'en' : 'ar';
+    return fields.map(field => {
+      const saved = splitNotes(data[field]);
+      const localized = splitNotes(meta?.[`${field}_${language}`]);
+      const notes = saved.length ? saved : localized.length ? localized : splitNotes(meta?.[`${field}_${other}`]);
+      // Older records may have only one language. Translate each note to keep the art and label paired.
+      return notes.map(note => {
+        const label = translate(note, language) || note;
+        return { label, art: artFor(note) || artFor(label) };
+      });
+    });
+  }
+
+  function renderArt(levels, activeLevel = -1, activeNote = -1) {
+    if (!levels.some(level => level.length)) return '';
+
+    return `<div class="scent-glass" aria-hidden="true">
+      ${levels.map((notes, level) => {
+        const chosen = level === activeLevel ? notes[activeNote]?.art : null;
+        const arranged = new Map();
+        const images = notes.map(note => note.art).filter(Boolean);
+        for (const art of chosen ? [chosen, ...images] : images) arranged.set(art.key, art);
+        const visible = [...arranged.values()].slice(0, level === 0 ? 3 : 4);
+        return `<div class="scent-glass-tier${level === activeLevel ? ' is-active' : ''}" data-tier="${level}">
+          <div class="scent-glass-ingredients">
+            ${visible.map(art => `<span class="scent-ingredient scent-ingredient--${art.sheet}${art.key === chosen?.key ? ' is-selected' : ''}"
+              data-ingredient="${art.key}" style="--note-x:${(art.index % 5) * 25}%;--note-y:${Math.floor(art.index / 5) * 25}%"></span>`).join('')}
+          </div>
+          <div class="scent-glass-facets"></div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  const api = { getLevels, renderArt };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Rou7ScentPyramid = api;
+})(typeof globalThis === 'object' ? globalThis : this);

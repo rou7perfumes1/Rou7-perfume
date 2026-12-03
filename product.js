@@ -73,13 +73,14 @@
       wa_order_btn: 'طلب مباشر عبر WhatsApp',
       analysis_heading: 'البصمة العطرية <em>والهرم العطري</em>',
       analysis_subtext: 'اكتشف تدرّج العطر على بشرتك مع الوقت ونسب مكوناته ودرجات أدائه وثباته.',
-      pyramid_title: 'Scent pyramid',
-      pyramid_subtitle: 'المكونات وتدرجها الزمني',
-      top_title: 'قمة العطر (Top)',
+      pyramid_title: 'الهرم العطري',
+      pyramid_subtitle: 'اختار نوتة عشان تعرف عنها أكتر.',
+      pyramid_empty: 'النوتات العطرية غير متاحة لهذا العطر.',
+      top_title: 'قمة العطر',
       top_time: 'أول 15 دقيقة',
-      heart_title: 'قلب العطر (Heart)',
+      heart_title: 'قلب العطر',
       heart_time: '15 دقيقة إلى 3 ساعات',
-      base_title: 'قاعدة العطر (Base)',
+      base_title: 'قاعدة العطر',
       base_time: 'بعد 3 ساعات وأكثر',
       dna_title: 'Scent DNA',
       dna_subtitle: 'مركب من أبرز العناصر والأكوردات',
@@ -154,6 +155,7 @@
       analysis_subtext: 'Discover the evolution of the fragrance on your skin, key notes, and tested performance.',
       pyramid_title: 'Scent pyramid',
       pyramid_subtitle: 'Tap any note to learn how it smells.',
+      pyramid_empty: 'Scent notes are unavailable for this fragrance.',
       top_title: 'Top',
       top_time: 'First 15 min',
       heart_title: 'Heart',
@@ -887,7 +889,7 @@
     }
 
     // Scent Pyramid Card
-    renderScentPyramid(d);
+    renderScentPyramid(d, localized?.raw_meta);
 
     // Scent DNA Card
     renderScentDNA(d, p);
@@ -947,8 +949,16 @@
   }
 
   // ── Scent Pyramid ────────────────────────────────────────────
-  function renderScentPyramid(d) {
+  function renderScentPyramid(d, meta) {
     const t = I18N[currentLang];
+    const pyramid = window.Rou7ScentPyramid;
+    const levels = pyramid.getLevels(d, meta, currentLang, window.PerfumeI18n?.translateNotes);
+    const art = $('#pyramidArt');
+    const inspector = $('#pyramidInspector');
+    art.innerHTML = pyramid.renderArt(levels);
+    inspector.hidden = true;
+    inspector.replaceChildren();
+    $('#pyramidEmpty').hidden = levels.some(notes => notes.length);
 
     // Update level meta names & times
     const topName = $('#topLevelName');
@@ -965,46 +975,40 @@
     if (baseName) baseName.textContent = t.base_title;
     if (baseTime) baseTime.innerHTML = `<bdi>${t.base_time}</bdi>`;
 
-    function populateLevel(containerId, rowId, notesString, defaultNotes) {
+    function populateLevel(containerId, rowId, level) {
       const container = $(`#${containerId}`);
       const row = $(`#${rowId}`);
       if (!container) return;
 
-      const items = (notesString || defaultNotes || '').split(/[,،;|\n]+/).map(s => s.trim()).filter(Boolean);
-      if (!items.length) {
-        if (row) row.style.display = 'none';
-        return;
-      }
-      if (row) row.style.display = 'flex';
+      const items = levels[level];
+      if (row) row.hidden = !items.length;
 
-      container.innerHTML = items.map(note => {
-        const st = resolveAccordStyle(note);
+      container.innerHTML = items.map(({ label }, index) => {
+        const st = resolveAccordStyle(label);
         return `
-          <button type="button" class="note-pill" data-note="${escapeHtml(note)}">
-            <span class="note-pill-dot" style="background:${st.color}"></span>
-            <span>${escapeHtml(note)}</span>
+          <button type="button" class="note-pill" data-note="${escapeHtml(label)}" data-note-level="${level}"
+            data-note-index="${index}" aria-pressed="false">
+            <span class="note-pill-dot" style="background:${st.color}" aria-hidden="true"></span>
+            <bdi>${escapeHtml(label)}</bdi>
           </button>
         `;
       }).join('');
     }
 
-    const localized = window.PerfumeI18n && currentProduct ? window.PerfumeI18n.getLocalizedProduct(currentProduct, currentLang) : null;
-    const topNotesToRender = (localized && localized.top_notes) ? localized.top_notes : (window.PerfumeI18n ? window.PerfumeI18n.translateNotes(d.top_notes, currentLang) : d.top_notes);
-    const midNotesToRender = (localized && localized.middle_notes) ? localized.middle_notes : (window.PerfumeI18n ? window.PerfumeI18n.translateNotes(d.middle_notes, currentLang) : d.middle_notes);
-    const baseNotesToRender = (localized && localized.base_notes) ? localized.base_notes : (window.PerfumeI18n ? window.PerfumeI18n.translateNotes(d.base_notes, currentLang) : d.base_notes);
+    populateLevel('topPillsContainer', 'topLevelRow', 0);
+    populateLevel('heartPillsContainer', 'heartLevelRow', 1);
+    populateLevel('basePillsContainer', 'baseLevelRow', 2);
 
-    populateLevel('topPillsContainer', 'topLevelRow', topNotesToRender, currentLang === 'ar' ? 'برغموت، هيل، زهور بيضاء' : 'Bergamot, Cardamom, White Flowers');
-    populateLevel('heartPillsContainer', 'heartLevelRow', midNotesToRender, currentLang === 'ar' ? 'فلفل وردي، خشب الأرز، ياسمين' : 'Pink Pepper, Cedarwood, Jasmine');
-    populateLevel('basePillsContainer', 'baseLevelRow', baseNotesToRender, currentLang === 'ar' ? 'فانيليا، عنبر، خشب الصندل' : 'Vanilla, Amber, Sandalwood');
-
-    // Attach click feedback on note pills
-    $$('.note-pill').forEach(btn => {
+    const buttons = $$('#pyramidLevelsContainer .note-pill');
+    buttons.forEach(btn => {
       btn.addEventListener('click', () => {
-        $$('.note-pill').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        buttons.forEach(button => {
+          button.classList.toggle('active', button === btn);
+          button.setAttribute('aria-pressed', String(button === btn));
+        });
+        art.innerHTML = pyramid.renderArt(levels, Number(btn.dataset.noteLevel), Number(btn.dataset.noteIndex));
 
         const noteName = btn.dataset.note;
-        const inspector = $('#pyramidInspector');
         if (inspector) {
           const st = resolveAccordStyle(noteName);
           const descriptions = {
@@ -1032,7 +1036,7 @@
           inspector.innerHTML = `
             <div class="pni-icon" style="background:${st.color}22; color:${st.color};">•</div>
             <div class="pni-copy">
-              <strong>${escapeHtml(noteName)}</strong>
+              <strong><bdi>${escapeHtml(noteName)}</bdi></strong>
               <p>${desc}</p>
             </div>
           `;

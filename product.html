@@ -15,6 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="product.css">
+  <link rel="stylesheet" href="scent-pyramid.css">
   <link rel="stylesheet" href="luxury-glass.css">
   <link rel="stylesheet" href="store-pages.css">
   <link rel="stylesheet" href="visual-editor.css">
@@ -216,10 +217,12 @@
           <!-- CARD 1: SCENT PYRAMID (Left Card) -->
           <article class="pdp-card pdp-pyramid-card">
             <div class="pdp-card-head">
-              <h3 data-i18n="pyramid_title">Scent pyramid</h3>
-              <small data-i18n="pyramid_subtitle">Tap any note to learn how it smells.</small>
+              <h3 data-i18n="pyramid_title">الهرم العطري</h3>
+              <small data-i18n="pyramid_subtitle">اختار نوتة عشان تعرف عنها أكتر.</small>
             </div>
 
+            <div id="pyramidArt"></div>
+            <p class="pyramid-empty" id="pyramidEmpty" data-i18n="pyramid_empty" hidden>النوتات العطرية غير متاحة لهذا العطر.</p>
             <div class="pyramid-levels" id="pyramidLevelsContainer">
               <!-- Top Notes -->
               <div class="p-level-row" id="topLevelRow">
@@ -258,7 +261,7 @@
               </div>
             </div>
             <!-- Interactive Note Inspector Box -->
-            <div class="pyramid-note-inspector" id="pyramidInspector" hidden></div>
+            <div class="pyramid-note-inspector" id="pyramidInspector" role="status" hidden></div>
           </article>
 
           <!-- RIGHT SIDE STACK (Scent DNA + Performance) -->
@@ -407,6 +410,7 @@
   <script src="privacy-utils.js" defer></script>
   <script src="order-security.js" defer></script>
   <script src="perfume-i18n.js" defer></script>
+  <script src="scent-pyramid.js" defer></script>
   <script src="analytics.js" defer></script>
   <script src="visual-layout.js" defer></script>
   <script src="store-layout.js" defer></script>

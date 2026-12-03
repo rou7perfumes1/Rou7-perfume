@@ -1,0 +1,136 @@
+.scent-glass {
+  position: relative;
+  isolation: isolate;
+  inline-size: min(100%, 350px);
+  aspect-ratio: 1.15;
+  margin: 0 auto 20px;
+  direction: ltr;
+  filter: drop-shadow(0 9px 12px rgb(78 62 40 / 15%));
+}
+
+.scent-glass-tier {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--facet);
+  background: linear-gradient(105deg, #fff9ed 2%, #a3978766 37%, #fffdf3 52%, #968b777d 82%, #fdf5e4);
+}
+
+.scent-glass-tier[data-tier="0"] {
+  --facet: polygon(50% 0, 67% 33%, 50% 39%, 33% 33%);
+  --facet-center: 50% 24%;
+  --image-top: 17%;
+  --image-width: 30%;
+  --ingredient-width: 48%;
+  --tint: #f3efc8;
+}
+
+.scent-glass-tier[data-tier="1"] {
+  --facet: polygon(32% 35%, 50% 41%, 68% 35%, 83% 64%, 50% 71%, 17% 64%);
+  --facet-center: 50% 54%;
+  --image-top: 37%;
+  --image-width: 58%;
+  --ingredient-width: 38%;
+  --tint: #eed8c6;
+}
+
+.scent-glass-tier[data-tier="2"] {
+  --facet: polygon(16% 66%, 50% 73%, 84% 66%, 99% 94%, 50% 100%, 1% 94%);
+  --facet-center: 50% 84%;
+  --image-top: 67%;
+  --image-width: 86%;
+  --ingredient-width: 31%;
+  --tint: #d9bf9f;
+}
+
+.scent-glass-tier::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: var(--facet);
+  transform: scale(.981, .944);
+  transform-origin: var(--facet-center);
+  background:
+    linear-gradient(164deg, rgb(255 255 255 / 70%) 12%, transparent 57%),
+    radial-gradient(ellipse at var(--facet-center), var(--tint), #f8eee0 66%);
+}
+
+.scent-glass-ingredients {
+  position: absolute;
+  inset-block-start: var(--image-top);
+  left: 50%;
+  inline-size: var(--image-width);
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.scent-ingredient {
+  display: block;
+  flex: 0 0 var(--ingredient-width);
+  aspect-ratio: 1;
+  margin-inline: -6%;
+  background-image: var(--ingredient-image);
+  background-repeat: no-repeat;
+  background-size: 500% 500%;
+  background-position: var(--note-x) var(--note-y);
+}
+
+.scent-ingredient:first-child { margin-inline-start: 0; }
+.scent-ingredient:last-child { margin-inline-end: 0; }
+.scent-ingredient:nth-child(even) { transform: translateY(7%); }
+.scent-glass-tier[data-tier="0"] .scent-ingredient:not(:only-child) { flex-basis: 38%; }
+.scent-glass-tier[data-tier="1"] .scent-ingredient { flex-basis: 37%; }
+.scent-ingredient.is-selected {
+  position: relative;
+  z-index: 1;
+  transform: scale(1.12);
+}
+
+.scent-ingredient--fresh { --ingredient-image: url("assets/scent-pyramid/fresh.webp"); }
+.scent-ingredient--warm { --ingredient-image: url("assets/scent-pyramid/warm.webp"); }
+
+.scent-glass-facets {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(255 255 247 / 12%) 49.6%, #fff8 50%, #5b493a30 50.25%, transparent 50.6%),
+    linear-gradient(119deg, transparent 28%, #fff4 37%, transparent 48%);
+  pointer-events: none;
+}
+
+.scent-glass-tier.is-active .scent-glass-facets {
+  background-color: rgb(255 240 212 / 16%);
+}
+
+.scent-pyramid-card .sp-level-row {
+  flex-wrap: wrap;
+}
+
+.scent-pyramid-card .sp-badge-col {
+  min-inline-size: 100px;
+}
+
+.scent-pyramid-card .sp-pills-col {
+  min-inline-size: min(100%, 110px);
+}
+
+.scent-pyramid-card .note-pill {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+.scent-pyramid-card .scent-glass {
+  max-inline-size: 220px;
+  margin-block-end: 4px;
+}
+
+@media (max-width: 600px) {
+  .scent-glass {
+    max-inline-size: 290px;
+    margin-block-end: 10px;
+  }
+
+  .scent-pyramid-card .scent-glass { max-inline-size: 200px; }
+}
