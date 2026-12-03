@@ -51,6 +51,30 @@
     return err;
   }
 
+  function hasSecondFactor(token) {
+    try {
+      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(atob(payload)).aal === 'aal2';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getVerifiedFactors(user) {
+    return Array.isArray(user?.factors) ? user.factors.filter(factor => factor.status === 'verified') : [];
+  }
+
+  function describeSession(session) {
+    const verifiedFactors = getVerifiedFactors(session.user);
+    const requiresMfa = Boolean(verifiedFactors.length) && !hasSecondFactor(session.access_token);
+    return {
+      authenticated: !requiresMfa,
+      user: session.user,
+      requiresMfa,
+      mfaFactors: verifiedFactors.filter(factor => factor.factor_type === 'totp'),
+    };
+  }
+
   /**
    * Creates an authenticated session controller backed by Supabase Auth GoTrue HTTP API.
    */
@@ -75,6 +99,7 @@
     let activeSession = null;
     let refreshPromise = null;
     let sessionVersion = 0;
+    let enrollmentFactorId = null;
 
     function assertConfigured() {
       if (!supabaseUrl || !supabaseAnon) {
@@ -110,6 +135,7 @@
       sessionVersion += 1;
       activeSession = null;
       refreshPromise = null;
+      enrollmentFactorId = null;
       if (!storage) return;
       try {
         storage.removeItem(SESSION_KEY);
@@ -262,7 +288,7 @@
         user: verifiedUser,
       };
       writeStoredSession(stored);
-      return { user: verifiedUser, session: stored };
+      return describeSession(stored);
     }
 
     async function restoreAndVerifySession() {
@@ -282,7 +308,7 @@
           }
           const refreshed = await refreshSession(candidate.refresh_token, version);
           assertActiveVersion(version);
-          return { authenticated: true, user: refreshed.user, session: refreshed };
+          return describeSession(refreshed);
         }
 
         const verifiedUser = await verifyUserOnServer(candidate.access_token);
@@ -301,7 +327,7 @@
           user: verifiedUser,
         };
         writeStoredSession(verifiedSession);
-        return { authenticated: true, user: verifiedUser, session: verifiedSession };
+        return describeSession(verifiedSession);
       } catch (err) {
         if (version !== sessionVersion) return { authenticated: false, reason: 'superseded' };
         clearSession();
@@ -347,9 +373,76 @@
         onAuthLost('forbidden');
         throw createAuthError('NOT_ADMIN', 'Admin role required');
       }
+      if (describeSession(current).requiresMfa) {
+        throw createAuthError('MFA_REQUIRED', 'Authenticator verification is required');
+      }
 
       activeSession = current;
       return current.access_token;
+    }
+
+    async function factorRequest(path, body, token, version) {
+      const response = await fetchImpl(`${supabaseUrl}/auth/v1/factors${path}`, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'apikey': supabaseAnon,
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      assertActiveVersion(version);
+      if (response.status === 429) throw createAuthError('RATE_LIMITED', 'Too many verification attempts');
+      if (!response.ok) throw createAuthError('MFA_REQUEST_FAILED', 'Authenticator verification failed');
+      const payload = await response.json();
+      assertActiveVersion(version);
+      return payload;
+    }
+
+    async function enrollTotp() {
+      const version = sessionVersion;
+      const token = await getValidAccessToken();
+      assertActiveVersion(version);
+      const factor = await factorRequest('', { factor_type: 'totp', issuer: 'Rou7 Perfume' }, token, version);
+      if (!factor?.id || !factor.totp?.secret || !factor.totp?.qr_code) {
+        throw createAuthError('MFA_REQUEST_FAILED', 'Incomplete authenticator setup response');
+      }
+      enrollmentFactorId = factor.id;
+      return { id: factor.id, secret: factor.totp.secret, qrCode: factor.totp.qr_code };
+    }
+
+    async function verifyTotp(factorId, code) {
+      if (!/^\d{6}$/.test(code)) throw createAuthError('INVALID_MFA_CODE', 'Enter a six digit code');
+      const version = sessionVersion;
+      const current = activeSession;
+      const availableFactors = getVerifiedFactors(current?.user);
+      const knownFactor = availableFactors.some(factor => factor.id === factorId && factor.factor_type === 'totp');
+      if (!current?.access_token || !factorId || (!knownFactor && factorId !== enrollmentFactorId)) {
+        throw createAuthError('MFA_REQUEST_FAILED', 'Authenticator setup is no longer active');
+      }
+      const factorPath = '/' + encodeURIComponent(factorId);
+      const challenge = await factorRequest(factorPath + '/challenge', {}, current.access_token, version);
+      if (!challenge?.id) throw createAuthError('MFA_REQUEST_FAILED', 'Missing authenticator challenge');
+      const payload = await factorRequest(factorPath + '/verify', {
+        challenge_id: challenge.id,
+        code,
+      }, current.access_token, version);
+      if (!hasSecondFactor(payload?.access_token) || !payload.refresh_token) {
+        throw createAuthError('MFA_REQUEST_FAILED', 'Verification did not return a verified session');
+      }
+      const user = await verifyUserOnServer(payload.access_token);
+      assertActiveVersion(version);
+      if (!isAdminUser(user)) throw createAuthError('NOT_ADMIN', 'Admin role required');
+      const session = {
+        access_token: payload.access_token,
+        refresh_token: payload.refresh_token,
+        expires_at: payload.expires_at || Math.floor(nowMs() / 1000) + Number(payload.expires_in || 3600),
+        user,
+      };
+      enrollmentFactorId = null;
+      writeStoredSession(session);
+      return describeSession(session);
     }
 
     async function getAuthHeaders(extraHeaders = {}) {
@@ -394,6 +487,8 @@
       restoreAndVerifySession,
       getValidAccessToken,
       getAuthHeaders,
+      enrollTotp,
+      verifyTotp,
       signOut,
       handleAuthHttpStatus,
       getCurrentSession,

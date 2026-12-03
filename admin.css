@@ -3239,6 +3239,26 @@ body.admin-authenticated #adminAuthGate {
   text-align: start;
 }
 
+.admin-auth-form[hidden],
+.admin-auth-field[hidden],
+.admin-mfa-qr[hidden] {
+  display: none;
+}
+
+.admin-mfa-title {
+  margin: 0;
+  color: var(--ink);
+}
+
+.admin-mfa-qr {
+  display: block;
+  width: min(100%, 176px);
+  height: auto;
+  padding: 8px;
+  margin: 0 auto 12px;
+  background: #fff;
+}
+
 .admin-auth-field {
   display: grid;
   gap: 6px;

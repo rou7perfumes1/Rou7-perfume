@@ -90,6 +90,50 @@ test('an admin request does not receive authorization after sign-out', async () 
   await rejected;
 });
 
+test('an enrolled administrator needs a verified code before using any admin API', async () => {
+  const firstFactor = '00000000-0000-4000-8000-000000000001';
+  const user = {
+    id: 'owner',
+    app_metadata: { role: 'admin' },
+    factors: [
+      { id: firstFactor, status: 'verified', factor_type: 'totp' },
+      { id: 'unverified', status: 'unverified', factor_type: 'totp' },
+    ],
+  };
+  const calls = [];
+  const token = aal => 'header.' + Buffer.from(JSON.stringify({ aal })).toString('base64url') + '.signature';
+  const auth = createAdminAuth({
+    supabaseUrl: backend,
+    supabaseAnon: 'publishable',
+    storage: null,
+    fetchImpl: async (url, options) => {
+      const route = new URL(url);
+      calls.push({ path: route.pathname, body: JSON.parse(options.body || 'null') });
+      if (route.searchParams.get('grant_type') === 'password') {
+        return { ok: true, json: async () => ({ access_token: token('aal1'), refresh_token: 'first-refresh', expires_in: 3600 }) };
+      }
+      if (route.pathname === '/auth/v1/user') return { ok: true, json: async () => user };
+      if (route.pathname.endsWith('/challenge')) return { ok: true, json: async () => ({ id: 'challenge' }) };
+      if (route.pathname.endsWith('/verify')) {
+        return { ok: true, json: async () => ({ access_token: token('aal2'), refresh_token: 'second-refresh', expires_in: 3600 }) };
+      }
+      throw new Error('Unexpected authentication request');
+    },
+  });
+  const result = await auth.signInWithPassword('owner@example.test', 'fixture-password');
+  assert.deepEqual(result.mfaFactors.map(factor => factor.id), [firstFactor]);
+  assert.equal((await auth.restoreAndVerifySession()).authenticated, false);
+  await assert.rejects(auth.getAuthHeaders(), { code: 'MFA_REQUIRED' });
+  await assert.rejects(auth.verifyTotp(firstFactor, 'bad'), { code: 'INVALID_MFA_CODE' });
+  const verified = await auth.verifyTotp(firstFactor, '123456');
+  assert.equal(verified.user.id, user.id);
+  assert.equal((await auth.getAuthHeaders()).Authorization, 'Bearer ' + token('aal2'));
+  assert.deepEqual(calls.filter(call => call.path.endsWith('/verify'))[0].body, {
+    challenge_id: 'challenge',
+    code: '123456',
+  });
+});
+
 test('analytics send only storefront activity to the store database', async () => {
   const calls = [];
   const browserCache = new Map([['rooh-traffic-events', '[{"ip":"private"}]']]);

@@ -44,6 +44,31 @@
           <span id="adminLoginBtnText">تسجيل الدخول</span> <span>←</span>
         </button>
       </form>
+      <section class="admin-auth-form" id="adminMfaPanel" aria-labelledby="adminMfaTitle" hidden>
+        <h2 id="adminMfaTitle" class="admin-mfa-title" tabindex="-1" data-mfa-ar="التحقق بخطوتين" data-mfa-en="Two-step verification">التحقق بخطوتين</h2>
+        <p id="adminMfaDescription" class="admin-auth-sub"></p>
+        <button type="button" class="button button-primary" id="adminMfaStart" data-mfa-ar="ربط تطبيق المصادقة" data-mfa-en="Connect authenticator app">ربط تطبيق المصادقة</button>
+        <div id="adminMfaSetupDetails" hidden>
+          <img id="adminMfaQr" class="admin-mfa-qr" alt="" hidden>
+          <label class="admin-auth-field">
+            <span data-mfa-ar="مفتاح الإعداد اليدوي" data-mfa-en="Manual setup key">مفتاح الإعداد اليدوي</span>
+            <input id="adminMfaSecret" type="text" dir="ltr" autocomplete="off" readonly>
+          </label>
+        </div>
+        <form class="admin-auth-form" id="adminMfaForm" hidden>
+          <label class="admin-auth-field" id="adminMfaChoice" hidden>
+            <span data-mfa-ar="جهاز المصادقة" data-mfa-en="Authenticator device">جهاز المصادقة</span>
+            <select id="adminMfaFactor"></select>
+          </label>
+          <label class="admin-auth-field">
+            <span data-mfa-ar="كود المصادقة" data-mfa-en="Authenticator code">كود المصادقة</span>
+            <input id="adminMfaCode" type="text" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
+          </label>
+          <button type="submit" class="button button-primary" id="adminMfaVerify" data-mfa-ar="تأكيد الكود" data-mfa-en="Verify code">تأكيد الكود</button>
+        </form>
+        <div class="admin-auth-error" id="adminMfaError" role="alert" hidden></div>
+        <button type="button" class="button button-outline" id="adminMfaCancel" data-mfa-ar="إلغاء وتسجيل الخروج" data-mfa-en="Cancel and sign out">إلغاء وتسجيل الخروج</button>
+      </section>
       <p class="admin-auth-note" id="adminAuthNote">يتم التحقق من الجلسة وصلاحيات الإدارة مباشرة عبر خادم Supabase Auth.</p>
     </div>
   </section>
@@ -56,6 +81,7 @@
         <button class="admin-lang-toggle" id="adminLangToggle" aria-label="Switch Language" title="تغيير اللغة | Switch Language"><span class="lang-globe">🌐</span> <span id="adminLangText">EN</span></button>
         <a class="view-store" href="index.html" id="adminViewStore">عرض المتجر <span>↗</span></a>
         <span class="date-badge"><span id="adminDateLabel">اليوم</span> · <span id="adminDate"></span></span>
+        <a class="view-store" href="admin.html?setup=mfa" id="adminSecuritySetup" data-mfa-ar="أمان الدخول" data-mfa-en="Sign-in security">أمان الدخول</a>
         <button type="button" class="btn-admin-logout-top js-admin-logout" id="adminTopLogoutBtn" title="تسجيل الخروج">خروج <span>⎋</span></button>
       </div>
     </header>

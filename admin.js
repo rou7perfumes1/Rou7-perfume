@@ -151,6 +151,8 @@
 
   // ── Language & State Setup ────────────────────────────────────────────────
   let adminLang = 'ar';
+  let adminMfaMode = '';
+  let adminMfaEnrollmentId = '';
   try { adminLang = localStorage.getItem(window.RoohConstants?.STORAGE_KEYS?.LANG || 'rooh-lang') || 'ar'; } catch (_) {}
 
   const arabicNum = n => adminLang === 'ar' ? String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
@@ -518,6 +520,18 @@
     $$('.btn-admin-logout').forEach(btn => { btn.textContent = isAr ? 'خروج' : 'Sign Out'; });
     const topLogout = $('#adminTopLogoutBtn');
     if (topLogout) topLogout.innerHTML = isAr ? 'خروج <span>⎋</span>' : 'Sign Out <span>⎋</span>';
+    $$('[data-mfa-ar]').forEach(el => { el.textContent = isAr ? el.dataset.mfaAr : el.dataset.mfaEn; });
+    if (adminMfaMode) {
+      const descriptions = {
+        setup: ['اربط تطبيق المصادقة بحساب الإدارة.', 'Connect an authenticator app to this admin account.'],
+        enroll: ['امسح رمز QR بتطبيق المصادقة أو أدخل المفتاح يدويًا، وبعدها اكتب الكود المكوّن من ٦ أرقام.', 'Scan the QR code or enter the setup key in your authenticator app. Then enter its six-digit code.'],
+        challenge: ['أدخل الكود المكوّن من ٦ أرقام من تطبيق المصادقة.', 'Enter the six-digit code from your authenticator app.'],
+        unsupported: ['تعذر العثور على تطبيق مصادقة مسجّل لهذا الحساب.', 'No supported authenticator app is configured for this account.'],
+      };
+      setTxt('#adminAuthTitle', isAr ? 'تأمين الدخول إلى لوحة رُوح' : 'Secure Rou7 Admin Sign-In');
+      setTxt('#adminAuthSub', '');
+      setTxt('#adminMfaDescription', descriptions[adminMfaMode][isAr ? 0 : 1]);
+    }
   }
 
   $('#adminLangToggle')?.addEventListener('click', () => {
@@ -4302,8 +4316,59 @@
     return '';
   }
 
+  function setAdminMfaStep(mode = '', factors = []) {
+    adminMfaMode = mode;
+    $('#adminLoginForm').hidden = Boolean(mode);
+    $('#adminMfaPanel').hidden = !mode;
+    $('#adminMfaStart').hidden = mode !== 'setup';
+    $('#adminMfaSetupDetails').hidden = mode !== 'enroll';
+    $('#adminMfaForm').hidden = !['enroll', 'challenge'].includes(mode);
+    $('#adminMfaChoice').hidden = factors.length < 2;
+    const selector = $('#adminMfaFactor');
+    selector.replaceChildren(...factors.map((factor, index) => new Option(
+      factor.friendly_name || String(index + 1),
+      factor.id
+    )));
+    $('#adminMfaCode').value = '';
+    if (mode !== 'enroll') {
+      adminMfaEnrollmentId = '';
+      $('#adminMfaSecret').value = '';
+      $('#adminMfaQr').removeAttribute('src');
+      $('#adminMfaQr').hidden = true;
+    }
+    showAdminMfaError('');
+    updateAuthGateLanguage();
+    if (mode === 'challenge' || mode === 'enroll') $('#adminMfaCode').focus();
+    else if (mode) $('#adminMfaTitle').focus();
+  }
+
+  function showAdminMfaError(message) {
+    const output = $('#adminMfaError');
+    output.textContent = message;
+    output.hidden = !message;
+  }
+
+  function removeAdminSetupQuery() {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('setup')) return;
+    url.searchParams.delete('setup');
+    window.history.replaceState(null, '', url);
+  }
+
+  function finishAdminSignIn(result) {
+    if (result.requiresMfa) {
+      setAdminMfaStep(result.mfaFactors.length ? 'challenge' : 'unsupported', result.mfaFactors);
+    } else if (new URLSearchParams(window.location.search).get('setup') === 'mfa') {
+      setAdminMfaStep('setup');
+    } else {
+      setAdminMfaStep();
+      bootstrapAdminDashboard(result.user);
+    }
+  }
+
   function lockAdminDashboard(reason = '') {
     document.body.classList.remove('admin-authenticated');
+    setAdminMfaStep();
     adminDashboardInitialized = false;
     currentProducts = [];
     currentOrders = [];
@@ -4442,6 +4507,62 @@
   });
 
   // ── Auth Gate Event Wiring & Session Verification ──────────────────────────
+  $('#adminMfaStart')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    showAdminMfaError('');
+    try {
+      const enrollment = await adminAuth.enrollTotp();
+      setAdminMfaStep('enroll');
+      adminMfaEnrollmentId = enrollment.id;
+      $('#adminMfaSecret').value = enrollment.secret;
+      const svg = enrollment.qrCode.trim().replace(/^<\?xml[^?]*\?>\s*/i, '');
+      if (/^<svg[\s>]/i.test(svg)) {
+        const qr = $('#adminMfaQr');
+        qr.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        qr.hidden = false;
+      }
+    } catch (err) {
+      if (err?.code !== 'SESSION_CHANGED' && adminMfaMode === 'setup') {
+        showAdminMfaError(adminLang === 'ar' ? 'تعذر بدء ربط تطبيق المصادقة. حاول مرة أخرى.' : 'Could not connect the authenticator app. Try again.');
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#adminMfaForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = $('#adminMfaVerify');
+    if (button.disabled) return;
+    const code = $('#adminMfaCode').value.trim()
+      .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x660))
+      .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x6f0));
+    const factorId = adminMfaEnrollmentId || $('#adminMfaFactor').value;
+    showAdminMfaError('');
+    button.disabled = true;
+    try {
+      const verified = await adminAuth.verifyTotp(factorId, code);
+      removeAdminSetupQuery();
+      finishAdminSignIn(verified);
+    } catch (err) {
+      if (err?.code === 'SESSION_CHANGED' || !adminMfaMode) return;
+      const isAr = adminLang === 'ar';
+      showAdminMfaError(err?.code === 'RATE_LIMITED'
+        ? (isAr ? 'محاولات كثيرة. انتظر قليلًا وحاول مجددًا.' : 'Too many attempts. Wait and try again.')
+        : (isAr ? 'تعذر تأكيد الكود. جرّب الكود الحالي من التطبيق.' : 'Could not verify the code. Try the current code from your app.'));
+      $('#adminMfaCode').select();
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#adminMfaCancel')?.addEventListener('click', () => {
+    removeAdminSetupQuery();
+    void adminAuth?.signOut();
+    lockAdminDashboard();
+  });
+
   $('#adminTogglePwVisibility')?.addEventListener('click', () => {
     const passInput = $('#adminLoginPassword');
     const toggleBtn = $('#adminTogglePwVisibility');
@@ -4474,7 +4595,7 @@
     try {
       const result = await adminAuth.signInWithPassword(email, password);
       if (passInput) passInput.value = '';
-      bootstrapAdminDashboard(result.user);
+      finishAdminSignIn(result);
     } catch (err) {
       let msg;
       if (err?.code === 'NOT_ADMIN') {
@@ -4507,8 +4628,8 @@
     }
     const status = await adminAuth.restoreAndVerifySession();
     if (status?.reason === 'superseded') return;
-    if (status?.authenticated && status.user) {
-      bootstrapAdminDashboard(status.user);
+    if ((status?.authenticated || status?.requiresMfa) && status.user) {
+      finishAdminSignIn(status);
     } else {
       lockAdminDashboard(status?.reason === 'missing' ? '' : (status?.reason || ''));
     }
