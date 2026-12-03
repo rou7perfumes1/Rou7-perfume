@@ -1481,7 +1481,7 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
   transform: translateY(-2px);
 }
 
-/* Column 2: Center 3D Bottle Stage */
+/* Featured bottle */
 .hstage-col-bottle {
   display: flex;
   flex-direction: column;
@@ -1492,12 +1492,14 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 }
 
 .hstage-bottle-stage {
+  --hstage-photo-height: clamp(17.5rem, 45vh, 25rem);
+  --hstage-photo-clearance: 4rem;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   perspective: 1100px;
-  min-height: clamp(235px, 36vh, 330px);
+  min-block-size: calc(var(--hstage-photo-height) + var(--hstage-photo-clearance));
   width: 100%;
 }
 
@@ -1514,6 +1516,7 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 
 .hstage-bottle-wrap {
   position: relative;
+  max-inline-size: min(calc(100% - 3rem), calc(var(--hstage-photo-height) + 2rem));
   transform-style: preserve-3d;
   will-change: transform;
   animation: hstageFloat 6s ease-in-out infinite;
@@ -1535,23 +1538,20 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
 
 .hstage-bottle-link {
   display: block;
+  transform: rotate(-10deg);
   outline: none;
 }
 
 .hstage-bottle-img {
-  max-height: clamp(225px, 35vh, 320px);
-  max-width: 100%;
-  width: auto;
+  display: block;
+  block-size: var(--hstage-photo-height);
+  max-inline-size: 100%;
+  inline-size: auto;
   object-fit: contain;
   filter: drop-shadow(0 28px 44px rgba(0, 0, 0, 0.42));
   transition: transform 0.45s var(--ease-luxury), filter 0.45s ease;
   user-select: none;
   -webkit-user-drag: none;
-}
-
-.hstage-bottle-wrap:hover .hstage-bottle-img {
-  transform: scale(1.05) translateY(-6px);
-  filter: drop-shadow(0 36px 52px rgba(0, 0, 0, 0.52));
 }
 
 .hstage-tagline {
@@ -1926,11 +1926,8 @@ html[dir="ltr"] .hstage-cta-primary:hover .hstage-cta-chevron {
   }
 
   .hstage-bottle-stage {
-    min-height: 205px;
-  }
-
-  .hstage-bottle-img {
-    max-height: 205px;
+    --hstage-photo-height: clamp(14.5rem, 66vw, 17rem);
+    --hstage-photo-clearance: 3rem;
   }
 
   .hstage-tagline {
