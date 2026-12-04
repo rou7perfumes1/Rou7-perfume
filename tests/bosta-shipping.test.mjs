@@ -188,32 +188,33 @@ test('the shipment quote uses the pickup city and Bosta’s VAT-inclusive amount
   });
 });
 
-test('checkout uses Bosta fees and books a saved order once without an admin token', async () => {
-  const { run, deliveries, calls } = fixture();
+test('checkout charges the customer 100 EGP independently of Bosta pricing and books once', async () => {
+  const { run, deliveries, calls } = fixture({ quote: { priceBeforeVat: 50 } });
   const fields = { cityId: 'city-1', districtId: 'district-1', subtotal: 1000 };
-  assert.deepEqual(await run({ ...fields, action: 'checkout-quote' }, ''), { status: 200, body: { fee: 57 } });
+  assert.deepEqual(await run({ ...fields, action: 'checkout-quote' }, ''), { status: 200, body: { fee: 100 } });
   assert.equal(deliveries().length, 0);
-  const input = { ...fields, action: 'checkout-place', fee: 57, requestId: '8b981269-89b6-41f3-9da1-9f24707a2146',
+  const input = { ...fields, action: 'checkout-place', fee: 100, requestId: '8b981269-89b6-41f3-9da1-9f24707a2146',
     name: 'Test Customer', phone: '01000000000', address: '12 Example Street', items: [{ product_id: 'item-1', qty: 2 }] };
   assert.equal((await run(input, '')).body.order_number, 'RO-00001');
   assert.equal((await run(input, '')).body.trackingNumber, '70123456');
   assert.equal(deliveries().length, 1);
-  assert.equal(deliveries()[0].body.cod, 1057);
-  assert.ok(calls.find(call => call.url.pathname.endsWith('/rooh_begin_bosta_checkout') && call.body.p_order?.fee === 57));
+  assert.equal(deliveries()[0].body.cod, 1100);
+  assert.ok(calls.find(call => call.url.pathname.endsWith('/rooh_begin_bosta_checkout') && call.body.p_order?.fee === 100));
+  assert.equal(calls.some(call => call.url.pathname.endsWith('/pricing/shipment/calculator')), false);
 });
 
-test('a changed shipping fee requires a new confirmation before an order or shipment is created', async () => {
+test('a stale checkout fee requires a new confirmation before an order or shipment is created', async () => {
   const { run, deliveries, calls } = fixture();
   const input = { action: 'checkout-place', cityId: 'city-1', districtId: 'district-1', subtotal: 1000,
     fee: 50, requestId: '8b981269-89b6-41f3-9da1-9f24707a2146' };
-  assert.deepEqual(await run(input, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 57 } });
+  assert.deepEqual(await run(input, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 100 } });
   assert.equal(deliveries().length, 0);
   assert.equal(calls.some(call => call.body?.p_order), false);
 });
 
 test('an uncertain shipment preserves the saved order and is never automatically sent again', async () => {
   const { run, order, deliveries } = fixture({ failure: true });
-  const input = { action: 'checkout-place', cityId: 'city-1', districtId: 'district-1', subtotal: 1000, fee: 57,
+  const input = { action: 'checkout-place', cityId: 'city-1', districtId: 'district-1', subtotal: 1000, fee: 100,
     requestId: '8b981269-89b6-41f3-9da1-9f24707a2146', name: 'Test Customer', phone: '01000000000',
     address: '12 Example Street', items: [{ product_id: 'item-1', qty: 2 }] };
   assert.equal((await run(input, '')).body.order_number, 'RO-00001');

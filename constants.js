@@ -67,10 +67,10 @@ const GIFT_TIERS = {
 // ──────────────────────────────────────────────
 // Thresholds & Limits
 // ──────────────────────────────────────────────
-const DELIVERY_FEES = { standard: 100, upperEgypt: 130 };
+const DELIVERY_FEE = 100;
 const DELIVERY_TERMS = {
-  ar: { fee: 'رسوم الشحن تظهر في صفحة الدفع.', timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
-  en: { fee: 'Delivery fees are shown at checkout.', timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
+  ar: { fee: `الشحن ${DELIVERY_FEE.toLocaleString('ar-EG')} جنيه لكل المحافظات.`, timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
+  en: { fee: `Delivery is EGP ${DELIVERY_FEE} to all governorates.`, timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
 };
 
 const THRESHOLDS = {
@@ -356,7 +356,7 @@ const NOTES_AR_TO_EN = Object.fromEntries(
 // Export to window namespace for global access
 // ──────────────────────────────────────────────
 if (typeof module === 'object' && module.exports) {
-  module.exports = { SUPABASE_URL, SUPABASE_ANON };
+  module.exports = { SUPABASE_URL, SUPABASE_ANON, DELIVERY_FEE };
 }
 
 if (typeof window !== 'undefined') {

@@ -91,18 +91,11 @@
     checkout_subtotal: 'إجمالي العطور',
     checkout_shipping_help: DELIVERY_TERMS.ar.timing,
     checkout_forward_arrow: '←',
-    checkout_shipping_standard: 'الشحن لباقي المحافظات',
-    checkout_shipping_upper: 'الشحن لمحافظات الصعيد',
-    checkout_total_standard: 'الدفع عند الاستلام لباقي المحافظات',
-    checkout_total_upper: 'الدفع عند الاستلام في الصعيد',
     checkout_loading_item: 'جاري تحميل العطر',
-    checkout_bosta_shipping: 'شحن بوسطة',
+    checkout_bosta_shipping: 'الشحن',
     checkout_bosta_total: 'الإجمالي عند الاستلام',
     checkout_bosta_privacy: 'تُشارك بيانات التوصيل مع بوسطة لتنفيذ الشحنة.',
-    checkout_bosta_choose: 'اختار المحافظة والمنطقة لعرض رسوم الشحن.',
-    checkout_bosta_loading: 'جاري حساب رسوم بوسطة…',
-    checkout_bosta_error: 'تعذّر حساب رسوم الشحن. حاول تاني.',
-    checkout_bosta_changed: 'رسوم الشحن اتغيّرت. راجع الإجمالي وأكّد الطلب.',
+    checkout_bosta_changed: 'إجمالي الطلب اتغيّر. راجعه وأكّد الطلب.',
     checkout_bosta_pending: 'جارٍ التحقق من محاولة الطلب السابقة. تواصل معنا لو ما ظهرش رقم الطلب.',
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
@@ -263,18 +256,11 @@
     checkout_subtotal: 'Fragrance subtotal',
     checkout_shipping_help: DELIVERY_TERMS.en.timing,
     checkout_forward_arrow: '→',
-    checkout_shipping_standard: 'Delivery outside Upper Egypt',
-    checkout_shipping_upper: 'Delivery to Upper Egypt',
-    checkout_total_standard: 'Pay on delivery outside Upper Egypt',
-    checkout_total_upper: 'Pay on delivery in Upper Egypt',
     checkout_loading_item: 'Loading fragrance',
-    checkout_bosta_shipping: 'Bosta shipping',
+    checkout_bosta_shipping: 'Shipping',
     checkout_bosta_total: 'Total due on delivery',
     checkout_bosta_privacy: 'Delivery details are shared with Bosta to fulfil your shipment.',
-    checkout_bosta_choose: 'Choose your governorate and district to see the shipping fee.',
-    checkout_bosta_loading: 'Getting the shipping fee from Bosta…',
-    checkout_bosta_error: 'Could not get the shipping fee. Try again.',
-    checkout_bosta_changed: 'The shipping fee changed. Review the total and confirm your order.',
+    checkout_bosta_changed: 'The order total changed. Review it and confirm your order.',
     checkout_bosta_pending: 'The previous order attempt needs to be checked. Contact us if you did not receive an order number.',
     checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
@@ -391,8 +377,7 @@
   const storeLayoutPreview = storeLayout?.preview();
   let checkoutSubmitting = false;
   let checkoutStockMessage = '';
-  let checkoutQuote = { signature: '', status: 'choose' };
-  let checkoutPriceRequest = 0;
+  let checkoutSubtotal = 0;
   let currentLang = 'ar';
   try { currentLang = storeLayoutPreview?.lang || localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
 
@@ -3711,12 +3696,10 @@
     const showReview = !empty && !complete;
     summary.closest('[data-store-section]').hidden = !showReview;
     $('#checkoutActions').hidden = !showReview;
+    checkoutSubtotal = total;
     $('#checkoutPageSubtotal').textContent = pendingProducts ? '—' : money(total);
-    $('#checkoutShippingStandard').textContent = money(DELIVERY_FEES.standard);
-    $('#checkoutShippingUpper').textContent = money(DELIVERY_FEES.upperEgypt);
-    $('#checkoutTotalStandard').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEES.standard);
-    $('#checkoutTotalUpper').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEES.upperEgypt);
-    updateCheckoutQuote(count && !pendingProducts && !complete ? total : 0);
+    $('#checkoutBostaFee').textContent = money(DELIVERY_FEE);
+    $('#checkoutBostaTotal').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEE);
     syncCheckoutSubmit();
     const rows = cart.map(row => {
       const product = products.find(p => String(p.id) === String(row.id));
@@ -3741,50 +3724,10 @@
     return data;
   }
 
-  function renderCheckoutQuote() {
-    const { status, fee, subtotal } = checkoutQuote;
-    const legacy = status === 'legacy';
-    $('#checkoutLiveShipping').hidden = legacy;
-    $('#checkoutLiveTotal').hidden = legacy;
-    $$('[data-checkout-shipping-legacy]').forEach(row => { row.hidden = !legacy; });
-    $('#checkoutBostaFee').textContent = fee == null ? '—' : money(fee);
-    $('#checkoutBostaTotal').textContent = fee == null ? '—' : money(subtotal + fee);
-    $('#checkoutQuoteStatus').textContent = I18N[currentLang][`checkout_bosta_${status}`] || '';
-    $('#checkoutQuoteRetry').hidden = status !== 'error';
-    syncCheckoutSubmit();
-  }
-
-  async function updateCheckoutQuote(subtotal, retry = false) {
-    const { governorate, district } = $('#checkoutForm').elements;
-    if (!subtotal || !governorate.value || !district.value || storeLayoutPreview) {
-      checkoutPriceRequest++;
-      checkoutQuote = { signature: '', status: 'choose' };
-      renderCheckoutQuote();
-      return;
-    }
-    const signature = [governorate.value, district.value, subtotal].join(':');
-    if (!retry && checkoutQuote.signature === signature) {
-      renderCheckoutQuote();
-      return;
-    }
-    const request = ++checkoutPriceRequest;
-    checkoutQuote = { signature, subtotal, status: 'loading' };
-    renderCheckoutQuote();
-    try {
-      const { fee } = await requestCheckout({ action: 'checkout-quote', cityId: governorate.value, districtId: district.value, subtotal });
-      if (request !== checkoutPriceRequest) return;
-      checkoutQuote = { signature, subtotal, status: 'live', fee };
-    } catch (error) {
-      if (request !== checkoutPriceRequest) return;
-      checkoutQuote = { signature, subtotal, status: error.code === 'CHECKOUT_SHIPPING_DISABLED' ? 'legacy' : 'error' };
-    }
-    renderCheckoutQuote();
-  }
-
   function syncCheckoutSubmit() {
     const pending = cart.some(row => !row.is_custom_box && !products.some(product => String(product.id) === String(row.id)));
-    const ready = ['legacy', 'live'].includes(checkoutQuote.status);
-    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || !ready || $('#checkoutForm').elements.district.disabled;
+    const { governorate, district } = $('#checkoutForm').elements;
+    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || !governorate.value || district.disabled || !district.value;
   }
 
   function updateCart() {
@@ -4593,7 +4536,6 @@
     governorate.addEventListener('change', () => {
       district.length = 1;
       district.disabled = true;
-      updateCart();
       if (governorate.value) {
         loadLocations();
       } else {
@@ -4602,8 +4544,7 @@
         syncCheckoutSubmit();
       }
     });
-    district.addEventListener('change', updateCart);
-    $('#checkoutQuoteRetry').addEventListener('click', () => updateCheckoutQuote(checkoutQuote.subtotal, true));
+    district.addEventListener('change', syncCheckoutSubmit);
     retry.addEventListener('click', loadLocations);
     loadLocations();
   }
@@ -4674,21 +4615,24 @@
     try {
       let requestId;
       try { requestId = sessionStorage.getItem('rou7-checkout-request'); } catch (_) {}
-      if (checkoutQuote.status === 'live') {
-        if (!requestId) {
-          requestId = crypto.randomUUID();
-          try { sessionStorage.setItem('rou7-checkout-request', requestId); } catch (_) {}
-        }
+      const retrying = Boolean(requestId);
+      if (!requestId) {
+        requestId = crypto.randomUUID();
+        try { sessionStorage.setItem('rou7-checkout-request', requestId); } catch (_) {}
+      }
+      try {
         serverOrder = await requestCheckout({
           action: 'checkout-place', requestId, cityId: governorate.value, districtId: district.value,
-          subtotal: checkoutQuote.subtotal, fee: checkoutQuote.fee,
+          subtotal: checkoutSubtotal, fee: DELIVERY_FEE,
           name: validated.customer_name, phone: validated.phone, address: address.value, items: validated.items,
         });
-      } else {
-        if (requestId) {
+      } catch (error) {
+        if (error.code !== 'CHECKOUT_SHIPPING_DISABLED') throw error;
+        if (retrying) {
           feedback.textContent = I18N[currentLang].checkout_bosta_pending;
           return;
         }
+        try { sessionStorage.removeItem('rou7-checkout-request'); } catch (_) {}
         serverOrder = await window.RoohOrderSecurity.callSupaRpc(
           SUPABASE_URL,
           SUPABASE_ANON,
@@ -4715,9 +4659,7 @@
         phone.setAttribute('aria-invalid', 'true');
         phone.setAttribute('aria-describedby', feedback.id);
         phone.focus();
-      } else if (err?.code === 'CHECKOUT_FEE_CHANGED' && Number.isFinite(err.fee)) {
-        checkoutQuote.fee = err.fee;
-        renderCheckoutQuote();
+      } else if (err?.code === 'CHECKOUT_FEE_CHANGED') {
         feedback.textContent = I18N[currentLang].checkout_bosta_changed;
       } else if (err?.code === 'CHECKOUT_TOTAL_CHANGED') {
         feedback.textContent = I18N[currentLang].checkout_bosta_changed;

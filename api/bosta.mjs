@@ -197,19 +197,19 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     const key = text(env.BOSTA_API_KEY);
     if (!key) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
     const secret = checkoutSecret(key);
+    const fee = constants.DELIVERY_FEE;
+    if (input.action === 'checkout-quote') {
+      const active = await checkoutRpc('rooh_bosta_checkout_status', { p_secret: secret });
+      if (!active) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
+      return { fee };
+    }
     const sourceIp = text(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for']).split(',')[0].trim();
     if (!isIP(sourceIp)) throw new RequestError(503, 'CHECKOUT_SHIPPING_UNAVAILABLE');
     const source = createHmac('sha256', secret).update(sourceIp).digest('hex');
-    const placing = input.action === 'checkout-place';
-    if (placing && !REQUEST_ID.test(text(input.requestId))) throw new RequestError(422, 'INVALID_REQUEST');
+    if (!REQUEST_ID.test(text(input.requestId))) throw new RequestError(422, 'INVALID_REQUEST');
     const requestInfo = { p_secret: secret, p_request_id: input.requestId, p_source: source };
-    if (placing) {
-      const previous = await checkoutRpc('rooh_begin_bosta_checkout', { ...requestInfo, p_order: null });
-      if (previous) return previous;
-    } else {
-      const active = await checkoutRpc('rooh_bosta_checkout_status', { p_secret: secret });
-      if (!active) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
-    }
+    const previous = await checkoutRpc('rooh_begin_bosta_checkout', { ...requestInfo, p_order: null });
+    if (previous) return previous;
     if (!(await checkoutRpc('rooh_bosta_quote_limit', { p_secret: secret, p_source: source }))) {
       throw new RequestError(429, 'RATE_LIMITED');
     }
@@ -217,33 +217,21 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     const subtotal = input.subtotal;
     if (typeof subtotal !== 'number' || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 30000) throw new RequestError(422, 'INVALID_COD');
     const subtotalCents = Math.round(subtotal * 100);
-    const [location, pickup] = await Promise.all([
-      destination(id(input.cityId), id(input.districtId)), resolvePickupLocation(key, text(env.BOSTA_PICKUP_LOCATION_ID)),
-    ]);
-    let feeCents = 0;
-    let priceConfirmed = false;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      if (subtotalCents + feeCents > 3000000) throw new RequestError(422, 'INVALID_COD');
-      const estimated = await estimate(key, pickup, location.city, (subtotalCents + feeCents) / 100);
-      if (estimated === feeCents) {
-        priceConfirmed = true;
-        break;
-      }
-      feeCents = estimated;
-    }
-    if (!priceConfirmed) throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
-    const fee = feeCents / 100;
-    if (!placing) return { fee };
+    if (subtotalCents + fee * 100 > 3000000) throw new RequestError(422, 'INVALID_COD');
     if (fee !== input.fee) throw new RequestError(409, 'CHECKOUT_FEE_CHANGED', { fee });
 
     const name = text(input.name);
     const phone = egyptianPhone(input.phone);
     const street = text(input.address);
     if (!/^01[0125]\d{8}$/.test(phone)) throw new RequestError(422, 'INVALID_PHONE');
-    const address = [location.city.nameAr, location.district.nameAr, street].join('، ');
-    if (name.length < 2 || name.length > 120 || street.length < 6 || address.length > 400 ||
+    if (name.length < 2 || name.length > 120 || street.length < 6 || street.length > 400 ||
         !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 25) throw new RequestError(422, 'INVALID_ORDER');
     if (input.items.some(item => !orderSecurity.isValidQuantity(item?.qty))) throw new RequestError(422, 'INVALID_QUANTITY');
+    const [location, pickup] = await Promise.all([
+      destination(id(input.cityId), id(input.districtId)), resolvePickupLocation(key, text(env.BOSTA_PICKUP_LOCATION_ID)),
+    ]);
+    const address = [location.city.nameAr, location.district.nameAr, street].join('، ');
+    if (address.length > 400) throw new RequestError(422, 'INVALID_ORDER');
     const order = await checkoutRpc('rooh_begin_bosta_checkout', {
       ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee },
     });
