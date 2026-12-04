@@ -257,6 +257,43 @@ function unpackProduct(p) {
   };
 }
 
+function productVariantVolume(value) {
+  const digits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹';
+  const text = String(value ?? '').trim()
+    .replace(/[٠-٩۰-۹]/g, digit => String(digits.indexOf(digit) % 10))
+    .replace(/[٫,]/g, '.');
+  const match = text.match(/^(\d+|\d*\.\d{1,2})\s*(?:ml|مل|ملي|مللي|مليلتر|ملليلتر|ملليتر)?$/i);
+  const volume = Number(match?.[1]);
+  return Number.isFinite(volume) && volume > 0 ? volume : null;
+}
+
+function validateProductVariants(rows) {
+  const sizes = [];
+  const seen = new Set();
+
+  for (const [index, row] of rows.entries()) {
+    const label = String(row.size ?? '').trim();
+    const storedSize = String(row.storedSize ?? '').trim();
+    const volume = productVariantVolume(label);
+    if (!label || (volume === null && label !== storedSize)) return { error: 'size', index };
+
+    const key = volume === null ? label.toLowerCase() : volume;
+    if (seen.has(key)) return { error: 'duplicate', index };
+
+    const price = Number(row.price);
+    if (!Number.isFinite(price) || price <= 0) return { error: 'price', index };
+    const salePrice = row.sale_price == null || row.sale_price === '' ? null : Number(row.sale_price);
+    if (salePrice !== null && !(salePrice > 0 && salePrice < price)) return { error: 'sale_price', index };
+
+    const size = storedSize && (label === storedSize || volume === productVariantVolume(storedSize))
+      ? storedSize
+      : `${volume} مل`;
+    seen.add(key);
+    sizes.push({ size, price, sale_price: salePrice });
+  }
+  return { sizes };
+}
+
 // ──────────────────────────────────────────────
 // Search Normalization
 // ──────────────────────────────────────────────
@@ -579,6 +616,8 @@ if (typeof window !== 'undefined') {
     safeLocalStorageParse,
     supaFetch,
     unpackProduct,
+    productVariantVolume,
+    validateProductVariants,
     normalizeSearchText,
     productMatchesQuery,
     findBrand,
@@ -599,6 +638,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     escapeHtml,
     sanitizeMediaUrl,
-    sanitizeCsvCell
+    sanitizeCsvCell,
+    validateProductVariants
   };
 }

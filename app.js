@@ -106,6 +106,7 @@
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
       quick_add: 'أضف إلى السلة',
+      variant_choose_size: 'اختار الحجم',
       no_results: 'ملقيناش عطرك… جرّب كلمة تانية.',
       story_title: 'العطر لغةٌ<br>تسبق <em>الكلام</em>',
       story_text: 'بدأت حكايتنا من إيمان بسيط: لكل شخص رائحة تشبه روحه. نمزج نفحات مختارة بعناية لنصنع عطوراً صادقة، قريبة منك، وتترك أثراً جميلاً أينما ذهبت.',
@@ -282,6 +283,7 @@
     checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
       quick_add: 'Add to bag',
+      variant_choose_size: 'Choose size',
       no_results: 'No fragrance found… Try another search.',
       story_title: 'Fragrance is a language<br>before <em>words</em>',
       story_text: 'Our story began with a simple belief: everyone has a scent that mirrors their soul. We blend carefully chosen notes to craft authentic, intimate perfumes that leave a memorable trace wherever you go.',
@@ -2646,7 +2648,7 @@
     };
   }
 
-  function computeProductPrice(p, campaignData = currentAnnouncements, sizeIndex = null) {
+  function computeProductPrice(p, campaignData = currentAnnouncements, sizeIndex = 0) {
     if (!p) return { price: 0, originalPrice: 0, hasDiscount: false, discountPercent: 0, discountBadge: '', savedAmount: 0, selectedSize: null };
 
     const d = unpackProduct(p);
@@ -3296,10 +3298,10 @@
         visible.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
       } else if (sortMode === 'bestsellers') {
         visible = getHeroBestSellers(visible, false);
-      } else if (sortMode === 'price-asc') {
-        visible.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
-      } else if (sortMode === 'price-desc') {
-        visible.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+      } else if (sortMode === 'price-asc' || sortMode === 'price-desc') {
+        const prices = new Map(visible.map(product => [product, computeProductPrice(product).price]));
+        const direction = sortMode === 'price-asc' ? 1 : -1;
+        visible.sort((a, b) => direction * (prices.get(a) - prices.get(b)));
       } else if (sortMode === 'name') {
         visible.sort((a, b) => (a.name || '').localeCompare(b.name || '', currentLang === 'ar' ? 'ar' : 'en'));
       } else {
@@ -3340,7 +3342,9 @@
 
           const quickAddBtnHtml = isOutOfStock
             ? `<button class="quick-add disabled" type="button" disabled style="opacity: 0.65; cursor: not-allowed; background: rgba(0,0,0,0.6);">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'} <span>✕</span></button>`
-            : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>＋</span></button>`;
+            : d.sizes.length > 1
+              ? `<a class="quick-add" href="product.html?id=${encodeURIComponent(product.id)}#pdpSizeSection">${t.variant_choose_size}</a>`
+              : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>＋</span></button>`;
 
           // Mood match indicator
           const moodScore = activeMood ? getProductMoodScore(product, activeMood) : 0;
@@ -3669,7 +3673,7 @@
       const name = row.is_custom_box ? row.name : (currentLang === 'en' ? product?.latin || product?.name : product?.name);
       const line = document.createElement('li');
       const details = document.createElement('span');
-      details.textContent = [name || I18N[currentLang].checkout_loading_item, row.selectedSize, '× ' + formatDigits(row.qty)].filter(Boolean).join(' · ');
+      details.textContent = [name || I18N[currentLang].checkout_loading_item, localizeSizeLabel(row.selectedSize), '× ' + formatDigits(row.qty)].filter(Boolean).join(' · ');
       const price = document.createElement('strong');
       price.textContent = product || row.is_custom_box ? money(resolveCartItemPricing(row).price * row.qty) : '—';
       line.append(details, price);
@@ -3787,7 +3791,9 @@
       return;
     }
 
-    const row = cart.find(item => String(item.id) === String(id) && (item.selectedSize || null) === (selectedSize || null));
+    const defaultSize = d.sizes[0]?.size || null;
+    const chosenSize = selectedSize || defaultSize;
+    const row = cart.find(item => String(item.id) === String(id) && (item.selectedSize || defaultSize) === chosenSize);
     const currentQtyInCart = cart
       .filter(item => String(item.id) === String(id))
       .reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
@@ -3806,12 +3812,12 @@
 
     if (row) {
       row.qty++;
-      if (selectedSize) row.selectedSize = selectedSize;
+      if (chosenSize) row.selectedSize = chosenSize;
     } else {
       cart.push({
         id: String(id),
         qty: 1,
-        ...(selectedSize ? { selectedSize } : {})
+        ...(chosenSize ? { selectedSize: chosenSize } : {})
       });
     }
     updateCart();

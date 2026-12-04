@@ -1958,36 +1958,39 @@
     const container = $('#adminSizesContainer');
     if (!container) return;
     container.innerHTML = '';
+    $('#productVariantsError').hidden = true;
     if (!Array.isArray(sizes) || !sizes.length) return;
     sizes.forEach(s => {
-      addAdminSizeRow(s.size || '', s.price || '', s.sale_price || '');
+      const storedSize = s.size || '';
+      const volume = window.RoohUtils.productVariantVolume(storedSize);
+      addAdminSizeRow({ size: volume ?? storedSize, price: s.price || '', salePrice: s.sale_price || '', storedSize });
     });
   }
 
-  function addAdminSizeRow(size = '', price = '', sale_price = '') {
+  function addAdminSizeRow({ size = '', price = '', salePrice = '', storedSize = '' } = {}) {
     const container = $('#adminSizesContainer');
     if (!container) return;
     const row = document.createElement('div');
     row.className = 'admin-size-row';
+    row.dataset.storedSize = storedSize;
     row.innerHTML = `
-      <div class="size-col-name">
-        <label>الحجم / السعة</label>
-        <input type="text" class="size-name-input" placeholder="مثال: 100 مل" value="${escapeHtml(size)}">
-      </div>
-      <div class="size-col-price">
-        <label>سعر البيع (ج.م) *</label>
-        <input type="number" step="0.01" min="0" class="size-price-input" placeholder="مثال: 1600" value="${price !== '' && price !== null && price !== undefined ? price : ''}">
-      </div>
-      <div class="size-col-sale">
-        <label>سعر الخصم <small style="opacity:.6">(اختياري)</small></label>
-        <input type="number" step="0.01" min="0" class="size-sale-input" placeholder="مثال: 1350" value="${sale_price !== '' && sale_price !== null && sale_price !== undefined ? sale_price : ''}">
-      </div>
-      <button type="button" class="btn-remove-size" title="حذف هذا الحجم" aria-label="حذف">✕</button>
+      <label>الحجم (مل)
+        <input type="text" inputmode="decimal" class="size-name-input" placeholder="مثال 5" value="${escapeHtml(size)}">
+      </label>
+      <label>سعر البيع (ج.م)
+        <input type="number" step="0.01" min="0.01" class="size-price-input" placeholder="مثال 180" value="${escapeHtml(price)}">
+      </label>
+      <label>سعر الخصم (اختياري)
+        <input type="number" step="0.01" min="0.01" class="size-sale-input" placeholder="مثال 150" value="${escapeHtml(salePrice)}">
+      </label>
+      <button type="button" class="btn-remove-size" title="حذف هذا الحجم" aria-label="حذف الحجم">✕</button>
     `;
     row.querySelector('.btn-remove-size').addEventListener('click', () => {
       row.remove();
+      $('#productVariantsError').hidden = true;
     });
     container.appendChild(row);
+    return row;
   }
 
   function syncDiscountFeedback() {
@@ -2242,12 +2245,15 @@
 
   // Multi-Sizes Admin Listeners
   $('#btnAddSizeRow')?.addEventListener('click', () => {
-    addAdminSizeRow('', $('#prodPrice')?.value || '', $('#prodSalePrice')?.value || '');
+    addAdminSizeRow()?.querySelector('.size-name-input').focus();
   });
+  $('#adminSizesContainer')?.addEventListener('input', () => { $('#productVariantsError').hidden = true; });
   document.querySelectorAll('.quick-size-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const preset = btn.dataset.presetSize;
-      if (preset) addAdminSizeRow(preset, $('#prodPrice')?.value || '', $('#prodSalePrice')?.value || '');
+      const size = btn.dataset.presetSize;
+      const existing = $$('#adminSizesContainer .admin-size-row').find(row =>
+        window.RoohUtils.productVariantVolume(row.querySelector('.size-name-input').value) === Number(size));
+      (existing || addAdminSizeRow({ size }))?.querySelector('.size-price-input').focus();
     });
   });
 
@@ -3241,6 +3247,28 @@
   // Handle Form Submission (Add or Edit) with Image Upload
   prodForm?.addEventListener('submit', async event => {
     event.preventDefault();
+    const sizeRows = $$('#adminSizesContainer .admin-size-row');
+    const variants = window.RoohUtils.validateProductVariants(sizeRows.map(row => ({
+      size: row.querySelector('.size-name-input').value,
+      storedSize: row.dataset.storedSize,
+      price: row.querySelector('.size-price-input').value,
+      sale_price: row.querySelector('.size-sale-input').value,
+    })));
+    const variantsError = $('#productVariantsError');
+    variantsError.hidden = !variants.error;
+    if (variants.error) {
+      const errors = {
+        size: ['أدخل الحجم بالملي، مثل 5 أو 10.', '.size-name-input'],
+        duplicate: ['الحجم ده موجود بالفعل. عدّل سعره أو احذف الصف المكرر.', '.size-name-input'],
+        price: ['أدخل سعر بيع أكبر من صفر لكل حجم.', '.size-price-input'],
+        sale_price: ['سعر الخصم لازم يكون أكبر من صفر وأقل من سعر البيع.', '.size-sale-input'],
+      };
+      const [message, selector] = errors[variants.error];
+      variantsError.textContent = message;
+      sizeRows[variants.index].querySelector(selector).focus();
+      return;
+    }
+    const collectedSizes = variants.sizes;
     const saveBtn = $('#saveProdBtn');
     saveBtn.disabled = true;
     saveBtn.textContent = 'جاري الحفظ…';
@@ -3350,16 +3378,6 @@
     const VALID_CATEGORIES = ['women', 'men', 'unisex'];
     const rawCategory = $('#prodCategory').value;
     const category = VALID_CATEGORIES.includes(rawCategory) ? rawCategory : 'unisex';
-
-    // Multi-Sizes collection
-    const sizeRows = Array.from(document.querySelectorAll('#adminSizesContainer .admin-size-row'));
-    const collectedSizes = sizeRows.map(row => {
-      const sName = row.querySelector('.size-name-input')?.value.trim() || '';
-      const sPrice = parseFloat(row.querySelector('.size-price-input')?.value) || 0;
-      const sSale = parseFloat(row.querySelector('.size-sale-input')?.value);
-      const validSale = (!isNaN(sSale) && sSale > 0 && sSale < sPrice) ? sSale : null;
-      return { size: sName, price: sPrice, sale_price: validSale };
-    }).filter(item => Boolean(item.size && item.price > 0));
 
     const payload = {
       name:        $('#prodName').value.trim(),
@@ -3532,8 +3550,9 @@
       const price = Number(it.price || 0);
       const qty = Number(it.qty || 1);
       const rowTotal = price * qty;
+      const size = it.selected_size || it.selectedSize || it.size;
       return `<tr>
-        <td><strong>${escapeHtml(it.name || 'عطر رُوح')}</strong></td>
+        <td><strong>${escapeHtml(it.name || 'عطر رُوح')}</strong>${size ? `<div><bdi>${escapeHtml(size)}</bdi></div>` : ''}</td>
         <td>${arabicNum(qty)}</td>
         <td>${money(price)}</td>
         <td><strong>${money(rowTotal)}</strong></td>

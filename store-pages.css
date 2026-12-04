@@ -123,6 +123,8 @@ html:lang(ar) .product-card .quick-add {
   letter-spacing: 0;
 }
 
+.product-card a.quick-add { text-align: center; }
+
 .product-card :is(.product-info, .product-meta > *, .btn-explore-notes) {
   min-inline-size: 0;
   overflow-wrap: anywhere;

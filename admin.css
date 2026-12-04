@@ -844,7 +844,7 @@ body.light .btn-action.btn-duplicate:hover {
 }
 .admin-size-row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 10px;
   align-items: flex-end;
   background: var(--surface);
@@ -883,6 +883,21 @@ body.light .btn-action.btn-duplicate:hover {
   font-size: 10.5px;
   color: var(--admin-muted);
   margin-top: 4px;
+}
+.product-variants-error {
+  margin-block: .5rem;
+  color: #a52b1e;
+}
+
+@media (max-width: 560px) {
+  .admin-size-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .admin-size-row .btn-remove-size {
+    justify-self: end;
+    align-self: end;
+  }
 }
 
 .btn-solar-quickfilter {

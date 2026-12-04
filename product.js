@@ -645,7 +645,7 @@
     return norm.trim();
   }
 
-  function renderPdpSizeSelector(d) {
+  function renderPdpSizeSelector(product, d) {
     const sizeSection = $('#pdpSizeSection');
     const sizeOptions = $('#pdpSizeOptions');
     if (!sizeSection || !sizeOptions) return;
@@ -657,8 +657,10 @@
       }
       sizeOptions.innerHTML = d.sizes.map((s, idx) => {
         const isAct = idx === currentSelectedSizeIndex;
-        return `<button type="button" class="pdp-size-btn ${isAct ? 'active' : ''}" data-size-idx="${idx}" role="radio" aria-checked="${isAct}">
+        const price = d.sizes.length > 1 ? money(computeProductPrice(product, campaignSettings, idx).price) : '';
+        return `<button type="button" class="pdp-size-btn ${price ? 'pdp-size-btn-priced' : ''} ${isAct ? 'active' : ''}" data-size-idx="${idx}" role="radio" aria-checked="${isAct}">
           <span>${escapeHtml(localizeSizeLabel(s.size, currentLang))}</span>
+          ${price ? `<small>${escapeHtml(price)}</small>` : ''}
         </button>`;
       }).join('');
     } else {
@@ -780,7 +782,7 @@
     $('#prodLatinTitle').textContent = prodSub;
 
     // Multi-Size Selector
-    renderPdpSizeSelector(d);
+    renderPdpSizeSelector(p, d);
     updatePdpPricing();
 
     const isOutOfStock = (p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
@@ -1211,7 +1213,7 @@
     grid.innerHTML = related.map(p => {
       const name = currentLang === 'en' ? (p.latin || p.name) : p.name;
       const sub  = currentLang === 'en' ? (p.latin ? p.name : '') : (p.latin || '');
-      const relPricing = computeProductPrice(p, campaignSettings);
+      const relPricing = computeProductPrice(p, campaignSettings, 0);
       const relPriceHtml = relPricing.hasDiscount
         ? `<div class="live-price-group"><span class="rel-price" style="color:var(--pink);">${money(relPricing.price)}</span> <del class="live-old-price">${money(relPricing.originalPrice)}</del></div>`
         : `<span class="rel-price">${money(relPricing.price)}</span>`;

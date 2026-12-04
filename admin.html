@@ -892,8 +892,8 @@
               <div class="sizes-head-title">
                 <span class="sizes-icon">🧴</span>
                 <div>
-                  <strong>أحجام وسعات العطر وأسعارها (Multi-Sizes & Pricing)</strong>
-                  <p>إذا كان العطر متوفراً بأكثر من سعة/حجم (مثال: 100 مل، 200 مل)، أضف الأحجام مع سعر كل حجم لتظهر كأزرار اختيار أنيقة للعميل في صفحة العطر.</p>
+                  <strong>الأحجام والتقسيمات</strong>
+                  <p>أضف حجم كل تقسيمة بالملي وحدد سعر بيعها بالجنيه. العميل بيختار الحجم من صفحة العطر.</p>
                 </div>
               </div>
               <button type="button" class="button button-outline btn-add-size" id="btnAddSizeRow">
@@ -903,15 +903,21 @@
 
             <div class="quick-sizes-bar">
               <span class="quick-sizes-label">إضافة سريعة:</span>
-              <button type="button" class="quick-size-btn" data-preset-size="50 مل">+ 50 مل</button>
-              <button type="button" class="quick-size-btn" data-preset-size="100 مل">+ 100 مل</button>
-              <button type="button" class="quick-size-btn" data-preset-size="200 مل">+ 200 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="2">+ 2 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="5">+ 5 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="10">+ 10 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="20">+ 20 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="30">+ 30 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="50">+ 50 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="100">+ 100 مل</button>
+              <button type="button" class="quick-size-btn" data-preset-size="200">+ 200 مل</button>
             </div>
 
             <div id="adminSizesContainer" class="admin-sizes-container">
               <!-- Dynamic size rows rendered via JS -->
             </div>
-            <small class="sizes-foot-note">* إذا لم تُضف أي أحجام هنا، سيتم اعتماد سعر البيع الأساسي بالأعلى تلقائياً كحجم موحد.</small>
+            <p id="productVariantsError" class="product-variants-error" role="alert" hidden></p>
+            <small class="sizes-foot-note">لو بتبيع العبوة الكاملة، ضيف حجمها وسعرها هنا كمان. أول حجم في القائمة هو الاختيار الافتراضي. لو القائمة فاضية، بيتعرض السعر الأساسي.</small>
           </div>
 
           <!-- Gift Box Details (إعدادات بوكسات الهدايا والتجميع) -->
