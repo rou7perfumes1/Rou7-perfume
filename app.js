@@ -3317,7 +3317,7 @@
       const href = `index.html?page=shop&brand=${encodeURIComponent(brand.key)}`;
       const logo = brand.logo ? `<img src="${escapeHtml(brand.logo)}" alt="" width="144" height="64" decoding="async">` : '';
       const count = directory ? `<small>${escapeHtml(fragranceCount(brand.count))}</small>` : '';
-      return `<li><a class="store-brand-card" href="${escapeHtml(href)}">
+      return `<li><a class="store-brand-card" href="${escapeHtml(href)}" data-brand="${escapeHtml(brandKey(brand.key))}">
         <span class="store-brand-logo"${brand.logo ? '' : ' hidden'}>${logo}</span>
         <bdi>${name}</bdi>${count}
       </a></li>`;

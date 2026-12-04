@@ -231,21 +231,27 @@ html:lang(ar) [data-store-page="shop"] .store-shop-intro h1 {
 }
 
 .store-brand-logo {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   inline-size: 95%;
   max-inline-size: 9rem;
+  flex: none;
   block-size: 2.8rem;
 }
 
 .store-brand-logo img {
-  inline-size: 100%;
-  block-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  inline-size: auto;
+  block-size: auto;
   object-fit: contain;
 }
 
+/* The supplied Afnan and Dkhoni logos are white on transparent backgrounds. */
+.store-brand-card:is([data-brand="afnan"], [data-brand="dkhoni"]) img { filter: brightness(.37); }
+
 .store-brand-directory {
-  --brand-min-size: 9rem;
   margin-block: clamp(1.5rem, 4vw, 3.5rem) clamp(2.5rem, 6vw, 5rem);
 }
 
@@ -258,7 +264,7 @@ html:lang(ar) [data-store-page="shop"] .store-shop-intro h1 {
 .store-brand-status:not(:empty) { margin-block-start: 1.5rem; }
 
 .store-brand-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--brand-min-size)), 1fr));
+  grid-template-columns: repeat(var(--brand-columns, 2), minmax(0, 1fr));
   gap: clamp(.6rem, 2vw, 1.15rem);
   margin-block-start: 1.3rem;
 }
@@ -270,7 +276,16 @@ html:lang(ar) [data-store-page="shop"] .store-shop-intro h1 {
 
 .store-brand-grid .store-brand-logo { block-size: 4rem; }
 .store-brand-card small { color: var(--rooh-muted); font-weight: 400; }
-[data-store-page="brands"][data-store-template="alternate"] .store-brand-directory { --brand-min-size: 13rem; }
+
+@media (min-width: 600px) {
+  .store-brand-grid { --brand-columns: 3; }
+  [data-store-template="alternate"] .store-brand-grid { --brand-columns: 2; }
+}
+
+@media (min-width: 900px) {
+  .store-brand-grid { --brand-columns: 4; }
+  [data-store-template="alternate"] .store-brand-grid { --brand-columns: 3; }
+}
 
 [data-store-page="home"][data-store-template="alternate"] .hero-editorial-stage {
   min-height: 0;
