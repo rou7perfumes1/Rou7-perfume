@@ -443,12 +443,18 @@
           <label><span data-i18n="checkout_name_label">الاسم بالكامل</span><input name="name" required autocomplete="name" placeholder="اسمك" data-i18n-ph="checkout_name_ph"></label>
           <label><span data-i18n="checkout_phone_label">رقم الهاتف</span><input name="phone" type="tel" required autocomplete="tel" placeholder="01xxxxxxxxx"></label>
           <div class="checkout-location-fields">
-            <label><span data-i18n="checkout_governorate_label">المحافظة</span><select name="governorate" autocomplete="address-level1" required disabled>
-              <option value="" data-i18n="checkout_governorate_placeholder">اختار المحافظة</option>
-            </select></label>
-            <label><span data-i18n="checkout_district_label">المنطقة</span><select name="district" autocomplete="address-level2" required disabled>
-              <option value="" data-i18n="checkout_district_placeholder">اختار المنطقة</option>
-            </select></label>
+            <div class="checkout-location-field">
+              <label id="checkoutGovernorateLabel" for="checkoutGovernorate" data-i18n="checkout_governorate_label">المحافظة</label>
+              <select id="checkoutGovernorate" name="governorate" autocomplete="address-level1" required disabled>
+                <option value="" data-i18n="checkout_governorate_placeholder">اختار المحافظة</option>
+              </select>
+            </div>
+            <div class="checkout-location-field">
+              <label id="checkoutDistrictLabel" for="checkoutDistrict" data-i18n="checkout_district_label">المنطقة</label>
+              <select id="checkoutDistrict" name="district" autocomplete="address-level2" required disabled>
+                <option value="" data-i18n="checkout_district_placeholder">اختار المنطقة</option>
+              </select>
+            </div>
           </div>
           <div id="checkoutLocationStatus" hidden>
             <span role="status"></span>
@@ -534,6 +540,7 @@
   <script src="analytics.js" defer></script>
   <script src="visual-layout.js" defer></script>
   <script src="store-layout.js" defer></script>
+  <script src="location-search.js" defer></script>
   <script src="app.js" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>

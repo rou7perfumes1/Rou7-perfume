@@ -132,6 +132,9 @@
       checkout_governorate_placeholder: 'اختار المحافظة',
       checkout_district_label: 'المنطقة',
       checkout_district_placeholder: 'اختار المنطقة',
+      checkout_location_search: 'اكتب للبحث',
+      checkout_location_empty: 'مفيش نتائج مطابقة.',
+      checkout_location_options: 'خيارات التوصيل',
       checkout_location_loading: 'جاري تحميل مناطق التوصيل…',
       checkout_location_error: 'تعذّر تحميل قائمة التوصيل من بوسطة.',
       checkout_location_retry: 'إعادة التحميل',
@@ -297,6 +300,9 @@
       checkout_governorate_placeholder: 'Select governorate',
       checkout_district_label: 'District',
       checkout_district_placeholder: 'Select district',
+      checkout_location_search: 'Type to search',
+      checkout_location_empty: 'No matching locations.',
+      checkout_location_options: 'Delivery options',
       checkout_location_loading: 'Loading delivery areas…',
       checkout_location_error: 'Could not load delivery areas from Bosta.',
       checkout_location_retry: 'Retry',
@@ -376,6 +382,7 @@
   const storePage = storeLayout?.currentPage() || 'home';
   const storeLayoutPreview = storeLayout?.preview();
   let checkoutSubmitting = false;
+  const checkoutLocationPickers = new Map();
   let checkoutStockMessage = '';
   let checkoutSubtotal = 0;
   let currentLang = 'ar';
@@ -3725,6 +3732,7 @@
   }
 
   function syncCheckoutSubmit() {
+    checkoutLocationPickers.forEach(picker => picker.sync());
     const pending = cart.some(row => !row.is_custom_box && !products.some(product => String(product.id) === String(row.id)));
     const { governorate, district } = $('#checkoutForm').elements;
     $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || !governorate.value || district.disabled || !district.value;
@@ -4489,6 +4497,15 @@
   if (storePage === 'checkout') {
     const form = $('#checkoutForm');
     const { governorate, district } = form.elements;
+    if (window.RoohLocationSearch) {
+      for (const select of [governorate, district]) {
+        checkoutLocationPickers.set(select, window.RoohLocationSearch.mount(select, () => ({
+          search: I18N[currentLang].checkout_location_search,
+          empty: I18N[currentLang].checkout_location_empty,
+          toggle: I18N[currentLang].checkout_location_options,
+        })));
+      }
+    }
     const status = $('#checkoutLocationStatus');
     const statusText = status.querySelector('[role="status"]');
     const retry = status.querySelector('button');
@@ -4594,7 +4611,8 @@
       const issue = fieldErrors[valErr?.code];
       if (issue) {
         const [fieldName, message] = issue;
-        const field = form.elements.namedItem(fieldName);
+        const originalField = form.elements.namedItem(fieldName);
+        const field = checkoutLocationPickers.get(originalField)?.input || originalField;
         feedback.textContent = I18N[currentLang][message];
         field.setAttribute('aria-invalid', 'true');
         field.setAttribute('aria-describedby', feedback.id);

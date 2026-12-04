@@ -420,9 +420,107 @@ html[dir="rtl"] .hstage-arrow-btn svg {
   gap: 1rem;
 }
 
+.checkout-location-field {
+  display: grid;
+  align-content: start;
+  gap: .375rem;
+  min-inline-size: 0;
+}
+
+.checkout-location-search {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.checkout-location-field > [hidden],
+.checkout-location-search [hidden] {
+  display: none;
+}
+
+#checkoutDelivery #checkoutForm .checkout-location-search > input {
+  padding-inline-end: 3rem;
+}
+
+.checkout-location-toggle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: 0;
+  border-radius: .625rem;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.checkout-location-toggle::after {
+  content: '';
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-block-end: 2px solid;
+  border-inline-end: 2px solid;
+  transform: translateY(-.125rem) rotate(45deg);
+}
+
+html[dir="rtl"] .checkout-location-toggle::after {
+  transform: translateY(-.125rem) rotate(-45deg);
+}
+
+.checkout-location-toggle:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.checkout-location-popup {
+  margin-block-start: .25rem;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.checkout-location-results {
+  max-block-size: 13rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.checkout-location-results li {
+  min-block-size: 2.75rem;
+  padding: .5rem .875rem;
+  line-height: var(--arabic-line-control, 1.5);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.checkout-location-results li + li {
+  border-block-start: 1px solid var(--line);
+}
+
+.checkout-location-results li:is(:hover, [aria-selected="true"]) {
+  background: color-mix(in srgb, var(--ink) 12%, var(--surface));
+}
+
+.checkout-location-empty {
+  padding: .75rem .875rem;
+  margin: 0;
+}
+
 @media (min-width: 760px) {
   .checkout-location-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .checkout-location-popup {
+    position: absolute;
+    z-index: 5;
+    inset-inline: 0;
   }
 }
 
