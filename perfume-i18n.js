@@ -367,18 +367,23 @@
   /**
    * Translates a perfume description text between AR and EN
    */
+  function matchesDescriptionLanguage(text, lang) {
+    return lang === 'ar' ? /[\u0600-\u06FF]/.test(text) : /[a-z]/i.test(text) && !/[\u0600-\u06FF]/.test(text);
+  }
+
   function translateDesc(descText, targetLang = 'ar', productId = '', productName = '') {
     if (!descText && !productId && !productName) return '';
     const raw = String(descText || '').trim();
+    if (raw && matchesDescriptionLanguage(raw, targetLang)) return raw;
 
     // 1. Direct Match against KNOWN_PERFUMES catalog by ID
-    if (productId && KNOWN_PERFUMES[productId]) {
+    if (!raw && productId && KNOWN_PERFUMES[productId]) {
       const item = KNOWN_PERFUMES[productId];
       return targetLang === 'ar' ? item.desc_ar : item.desc_en;
     }
 
     // 2. Direct Match by name or partial keyword
-    if (productName) {
+    if (!raw && productName) {
       const pNorm = normKey(productName);
       for (const item of Object.values(KNOWN_PERFUMES)) {
         if (normKey(item.name_ar) === pNorm || normKey(item.name_en) === pNorm || pNorm.includes(normKey(item.name_en)) || pNorm.includes(normKey(item.name_ar))) {
@@ -416,13 +421,10 @@
       }
     }
 
-    // 3. Match by description substring in KNOWN_PERFUMES
+    // 3. Use the bilingual catalog only for the original description.
     if (raw) {
       for (const item of Object.values(KNOWN_PERFUMES)) {
-        if (item.desc_en && (raw.includes(item.desc_en.slice(0, 35)) || item.desc_en.includes(raw.slice(0, 35)))) {
-          return targetLang === 'ar' ? item.desc_ar : item.desc_en;
-        }
-        if (item.desc_ar && (raw.includes(item.desc_ar.slice(0, 25)) || item.desc_ar.includes(raw.slice(0, 25)))) {
+        if (raw === item.desc_en || raw === item.desc_ar) {
           return targetLang === 'ar' ? item.desc_ar : item.desc_en;
         }
       }
@@ -484,20 +486,12 @@
       PHRASE_PAIRS.forEach(([en, ar]) => {
         result = result.replace(new RegExp(en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ar);
       });
-      // Safety guarantee: If still English/no Arabic, supply authentic Arabic luxury fragrance narrative
-      if (!/[\u0600-\u06FF]/.test(result)) {
-        return 'عطر فاخر صُنع بعناية فائقة ليعكس رقي حضورك، يمزج نفحات عطرية ساحرة تمنحك إطلالة فريدة وأثراً آسراً يدوم طويلاً.';
-      }
     } else {
       // Target English: If already mostly English, return it
       if (!/[\u0600-\u06FF]/.test(raw)) return raw;
       PHRASE_PAIRS.forEach(([en, ar]) => {
         result = result.replace(new RegExp(ar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), en);
       });
-      // Safety guarantee: If still Arabic/no English, supply authentic English luxury fragrance narrative
-      if (!/[a-zA-Z]/.test(result)) {
-        return 'An exquisite luxury fragrance meticulously blended to reflect your distinct presence, crafting an irresistible aura and an enduring signature.';
-      }
     }
 
     return result || raw;
@@ -510,8 +504,10 @@
     if (!product) return {};
 
     let meta = {};
-    if (product.notes && typeof product.notes === 'string' && (product.notes.trim().startsWith('{') || product.notes.trim().startsWith('['))) {
-      try { meta = JSON.parse(product.notes); } catch (_) {}
+    const notes = typeof product.notes === 'string' ? product.notes.trim() : '';
+    const packedNotes = notes.startsWith('{') || notes.startsWith('[');
+    if (packedNotes) {
+      try { meta = JSON.parse(notes) || {}; } catch (_) {}
     }
 
     const isAr = targetLang === 'ar';
@@ -544,48 +540,21 @@
       ? (product.latin || (known ? known.name_en : ''))
       : (product.name || (known ? known.name_ar : ''));
 
-    // 2. Description (Strict language verification: Arabic must contain Arabic script; English must contain Latin letters)
-    let desc = '';
-    if (isAr) {
-      if (meta.desc_ar && /[\u0600-\u06FF]/.test(meta.desc_ar)) {
-        desc = meta.desc_ar;
-      } else if (known && known.desc_ar) {
-        desc = known.desc_ar;
-      } else {
-        desc = translateDesc(meta.desc || product.notes || '', 'ar', prodId, product.name);
+    const savedDescription = String(meta.desc ?? (packedNotes ? '' : notes)).trim();
+    const localizedDescription = meta[`desc_${targetLang}`];
+    const desc = savedDescription && matchesDescriptionLanguage(savedDescription, targetLang)
+      ? savedDescription
+      : (localizedDescription || (savedDescription ? translateDesc(savedDescription, targetLang) : known?.[`desc_${targetLang}`]));
+
+    function localizedNotes(key) {
+      const raw = product[key] ?? meta[key];
+      const storedTranslation = meta[`${key}_${targetLang}`];
+      if (raw) {
+        return raw === meta[key] && storedTranslation ? storedTranslation : translateNotes(raw, targetLang);
       }
-      if (!desc || !/[\u0600-\u06FF]/.test(desc)) {
-        desc = (known && known.desc_ar) || 'عطر فاخر صُنع بعناية ليعكس حضورك المتميز ويترك أثراً لا يُنسى في كل لحظة.';
-      }
-    } else {
-      if (meta.desc_en && /[a-zA-Z]/.test(meta.desc_en)) {
-        desc = meta.desc_en;
-      } else if (known && known.desc_en) {
-        desc = known.desc_en;
-      } else {
-        desc = translateDesc(meta.desc || product.notes || '', 'en', prodId, product.latin || product.name);
-      }
-      if (!desc || !/[a-zA-Z]/.test(desc)) {
-        desc = (known && known.desc_en) || 'An exquisite fragrance meticulously blended to reflect your unique presence and leave an indelible impression.';
-      }
+      if (typeof raw === 'string' || Object.hasOwn(meta, key)) return '';
+      return storedTranslation || known?.[`${key}_${targetLang}`] || '';
     }
-
-    // 3. Olfactory Notes (Pyramid)
-    const rawTop = product.top_notes || meta.top_notes || (known ? (isAr ? known.top_notes_ar : known.top_notes_en) : '');
-    const rawMid = product.middle_notes || meta.middle_notes || (known ? (isAr ? known.middle_notes_ar : known.middle_notes_en) : '');
-    const rawBase = product.base_notes || meta.base_notes || (known ? (isAr ? known.base_notes_ar : known.base_notes_en) : '');
-
-    const topNotes = isAr
-      ? (meta.top_notes_ar || (known ? known.top_notes_ar : translateNotes(rawTop, 'ar')))
-      : (meta.top_notes_en || (known ? known.top_notes_en : translateNotes(rawTop, 'en')));
-
-    const middleNotes = isAr
-      ? (meta.middle_notes_ar || (known ? known.middle_notes_ar : translateNotes(rawMid, 'ar')))
-      : (meta.middle_notes_en || (known ? known.middle_notes_en : translateNotes(rawMid, 'en')));
-
-    const baseNotes = isAr
-      ? (meta.base_notes_ar || (known ? known.base_notes_ar : translateNotes(rawBase, 'ar')))
-      : (meta.base_notes_en || (known ? known.base_notes_en : translateNotes(rawBase, 'en')));
 
     // 4. Accords
     const rawAccords = product.accords || meta.accords || '';
@@ -595,9 +564,9 @@
       name,
       sub,
       desc: desc || (isAr ? 'عطر فاخر صُنع بعناية ليعكس حضورك المتميز ويترك أثراً لا يُنسى في كل لحظة.' : 'An exquisite fragrance meticulously blended to reflect your unique presence and leave an indelible impression.'),
-      top_notes: topNotes,
-      middle_notes: middleNotes,
-      base_notes: baseNotes,
+      top_notes: localizedNotes('top_notes'),
+      middle_notes: localizedNotes('middle_notes'),
+      base_notes: localizedNotes('base_notes'),
       accords,
       raw_meta: meta
     };

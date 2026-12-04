@@ -196,7 +196,11 @@
       if (!res.ok) throw new Error(await res.text());
       if (res.status === 204) return null;
       const text = await res.text();
-      return text ? JSON.parse(text) : null;
+      const result = text ? JSON.parse(text) : null;
+      if (table === 'products' && method !== 'GET' && Array.isArray(result)) {
+        window.RoohPrivacy?.publishCatalogChanges?.(result);
+      }
+      return result;
     } catch (err) {
       clearTimeout(timeoutId);
       if (err.name === 'AbortError') {
@@ -826,50 +830,28 @@
       .catch(err => console.warn('Campaign fetch error:', err));
   }
 
-  async function persistCampaignPayload(obj, cacheLocally = true) {
-    if (cacheLocally) cacheCampaignPayload(obj);
+  async function persistCampaignPayload(changes) {
+    const name = '__system_announcements__';
+    const latest = await window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, name);
+    campaignRaw = await savePublicConfiguration(name, { ...latest, ...changes }, latest != null);
+    cacheCampaignPayload(campaignRaw);
+  }
 
-    try {
-      const updatedRows = await supaFetch('products', {
-        method: 'PATCH',
-        filters: '&name=eq.__system_announcements__',
-        body: {
-          notes: JSON.stringify(obj),
-          category: 'unisex',
-          in_stock: false
-        }
-      });
-      if (!updatedRows || !updatedRows.length) {
-        await supaFetch('products', {
-          method: 'POST',
-          body: {
-            name: '__system_announcements__',
-            category: 'unisex',
-            price: 0,
-            in_stock: false,
-            notes: JSON.stringify(obj)
-          }
-        });
-      }
-      return true;
-    } catch (err) {
-      console.error('Failed to save to Supabase:', err);
-      try {
-        await supaFetch('products', {
-          method: 'POST',
-          body: {
-            name: '__system_announcements__',
-            category: 'unisex',
-            price: 0,
-            in_stock: false,
-            notes: JSON.stringify(obj)
-          }
-        });
-        return true;
-      } catch (e2) {
-        return false;
-      }
+  async function savePublicConfiguration(name, value, exists) {
+    const body = { notes: JSON.stringify(value), category: 'unisex', in_stock: false };
+    const saved = exists
+      ? await supaFetch('products', { method: 'PATCH', filters: `&name=eq.${name}`, body })
+      : await supaFetch('products', { method: 'POST', body: { ...body, name, price: 0 } });
+    if (!Array.isArray(saved) || !saved.some(row => row.name === name)) throw new Error('Store configuration was not saved');
+
+    const published = await window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, name);
+    const canonical = config => JSON.stringify(config, (_, entry) => entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(Object.keys(entry).sort().map(key => [key, entry[key]]))
+      : entry);
+    if (canonical(published) !== canonical(value)) {
+      throw new Error('The storefront did not return the published configuration');
     }
+    return published;
   }
 
   if (campaignForm) {
@@ -893,7 +875,6 @@
       }
 
       const updatedCampaign = {
-        ...campaignRaw,
         top_bar: $('#topBarTextInput')?.value.trim() || '',
         top_bar_active: $('#topBarActiveInput')?.checked !== false,
         promo_title: $('#promoTitleInput')?.value.trim() || '',
@@ -925,26 +906,22 @@
         ]
       };
 
+      const submit = $('#saveCampaignBtn');
+      submit.disabled = true;
       try {
-        localStorage.setItem('rooh-promo', JSON.stringify({
-          title: updatedCampaign.promo_title,
-          details: updatedCampaign.promo_details,
-          startsAt: updatedCampaign.promo_starts_at,
-          endsAt: updatedCampaign.promo_ends_at,
-          active: updatedCampaign.promo_active
-        }));
-      } catch (_) {}
-
-      campaignRaw = updatedCampaign;
-      const savedRemote = await persistCampaignPayload(updatedCampaign);
-      if (status) {
-        if (savedRemote) {
+        await persistCampaignPayload(updatedCampaign);
+        if (status) {
           status.className = 'saved';
-          status.textContent = 'تم حفظ ونشر الإعلانات وعطر اليوم بنجاح في المتجر! ✓';
-        } else {
-          status.className = 'error';
-          status.textContent = 'تم الحفظ محلياً فقط. تحقق من اتصال الإنترنت أو إعدادات Supabase.';
+          status.textContent = 'تم الحفظ وظهر التعديل في المتجر.';
         }
+      } catch (error) {
+        console.warn('Store publication could not be confirmed:', error);
+        if (status) {
+          status.className = 'error';
+          status.textContent = 'تعذر تأكيد ظهور التعديل في المتجر. جرّب النشر مرة تانية.';
+        }
+      } finally {
+        submit.disabled = false;
       }
     });
   }
@@ -958,12 +935,7 @@
 
   async function publishStoreLayout(layout) {
     if (!document.body.classList.contains('admin-authenticated')) return false;
-    const rows = await supaFetch('products', { select: 'notes', filters: '&name=eq.__system_announcements__&limit=1' });
-    const latest = rows?.[0]?.notes ? JSON.parse(rows[0].notes) : campaignRaw;
-    const updated = { ...latest, store_layout: layout };
-    if (!await persistCampaignPayload(updated, false)) return false;
-    campaignRaw = updated;
-    cacheCampaignPayload(updated);
+    await persistCampaignPayload({ store_layout: layout });
     return true;
   }
 
@@ -1090,6 +1062,11 @@
     }).join('');
 
     calculateSalesAnalytics();
+  }
+
+  function reportMetric(ar, en, value) {
+    const label = adminLang === 'ar' ? ar : en;
+    return `<td role="cell" data-report-label="${escapeHtml(label)}">${value}</td>`;
   }
 
   function calculateSalesAnalytics(range) {
@@ -1230,14 +1207,14 @@
           const margin = p.revenue > 0 ? ((p.profit / p.revenue) * 100).toFixed(0) : 0;
           const rankBadge = idx === 0 ? '🥇 ' : (idx === 1 ? '🥈 ' : (idx === 2 ? '🥉 ' : ''));
           return `
-            <tr>
-              <td><strong>${rankBadge}${imgH}${escapeHtml(p.name)}</strong></td>
-              <td>${money(p.sellingPrice)}</td>
-              <td><span style="color:var(--admin-muted);">${p.costPrice > 0 ? money(p.costPrice) : '—'}</span></td>
-              <td><strong style="color:var(--pink);">${arabicNum(p.unitsSold)}</strong> ${adminLang === 'ar' ? 'زجاجة' : 'bottles'}</td>
-              <td><strong>${money(p.revenue)}</strong></td>
-              <td><strong style="color:${p.profit >= 0 ? '#2ecc71' : '#e74c3c'};">${money(p.profit)}</strong></td>
-              <td><span class="stock-tag in" style="font-size:11px;">${arabicNum(margin)}%</span></td>
+            <tr role="row">
+              <td role="cell"><strong>${rankBadge}${imgH}${escapeHtml(p.name)}</strong></td>
+              ${reportMetric('سعر البيع', 'Unit price', money(p.sellingPrice))}
+              ${reportMetric('التكلفة', 'Cost', p.costPrice > 0 ? money(p.costPrice) : '—')}
+              ${reportMetric('الزجاجات المباعة', 'Bottles sold', arabicNum(p.unitsSold))}
+              ${reportMetric('إجمالي المبيعات', 'Revenue', `<strong>${money(p.revenue)}</strong>`)}
+              ${reportMetric('صافي الربح', 'Net profit', `<strong style="color:${p.profit >= 0 ? '#2ecc71' : '#e74c3c'};">${money(p.profit)}</strong>`)}
+              ${reportMetric('معدل الربح', 'Margin', `${arabicNum(margin)}%`)}
             </tr>
           `;
         }).join('');
@@ -3463,71 +3440,28 @@
     };
 
     try {
-      let savedProduct;
-      try {
-        savedProduct = await saveProductRow(payload, id);
-      } catch (colErr) {
-        // إذا لم تكن الأعمدة الجديدة مضافة في Supabase بعد، نحفظها كـ JSON داخل notes تلقائياً
-        let errorCode;
-        try { errorCode = JSON.parse(colErr.message).code; } catch (_) {}
-        if (errorCode === 'PGRST204' || errorCode === '42703') {
-          console.warn('Columns not yet in Supabase schema, falling back to JSON notes:', colErr);
-          const fallbackPayload = {
-            name:        payload.name,
-            latin:       payload.latin,
-            price:       payload.price,
-            category:    payload.category,
-            image_url:   payload.image_url,
-            tag:         payload.tag,
-            is_featured: payload.is_featured,
-            in_stock:    payload.in_stock,
-            notes:       JSON.stringify({
-              brand:        payload.brand,
-              desc:         payload.notes || '',
-              desc_ar:      autoDescAr,
-              desc_en:      autoDescEn,
-              top_notes:    payload.top_notes,
-              top_notes_ar: autoTopAr,
-              top_notes_en: autoTopEn,
-              middle_notes: payload.middle_notes,
-              middle_notes_ar: autoMidAr,
-              middle_notes_en: autoMidEn,
-              base_notes:   payload.base_notes,
-              base_notes_ar: autoBaseAr,
-              base_notes_en: autoBaseEn,
-              inspired_by:  payload.inspired_by,
-              longevity:    payload.longevity,
-              sillage:      payload.sillage,
-              accords:      payload.accords,
-              main_accord:  payload.main_accord,
-              seasons:      payload.seasons,
-              sale_price:   payload.sale_price,
-              cost_price:   costPrice,
-              supplier_source: payload.supplier_source,
-              discount_percent: payload.discount_percent,
-              discount_badge: payload.discount_badge,
-              stock_quantity: stockQty,
-              in_solar_system: payload.in_solar_system,
-              box_items:      payload.box_items,
-              is_custom_box:  payload.is_custom_box,
-              extra_item_price: payload.extra_item_price,
-              max_box_items:  payload.max_box_items,
-              sizes:          collectedSizes,
-              images:         currentProductImages
-            }),
-          };
-          if (id) {
-            const existing = await fetchProductRow(id);
-            const supportedFields = Object.fromEntries(Object.entries(payload).filter(([field]) => Object.hasOwn(existing, field)));
-            supportedFields.notes = JSON.stringify({ ...productNotesObject(existing.notes), ...JSON.parse(fallbackPayload.notes) });
-            savedProduct = await saveProductRow(supportedFields, id, unchangedProductNotes(existing.notes));
-          } else {
-            savedProduct = await saveProductRow(fallbackPayload);
-          }
-        } else {
-          throw colErr;
-        }
-      }
+      const existing = id ? await fetchProductRow(id) : null;
+      const { name, latin, price, category, image_url, tag, is_featured, in_stock, notes, ...metadata } = payload;
+      // The public catalog projects these columns and reads the other fields from notes.
+      const packedNotes = JSON.stringify({
+        ...productNotesObject(existing?.notes),
+        ...metadata,
+        desc: notes || '',
+        desc_ar: autoDescAr,
+        desc_en: autoDescEn,
+        top_notes_ar: autoTopAr,
+        top_notes_en: autoTopEn,
+        middle_notes_ar: autoMidAr,
+        middle_notes_en: autoMidEn,
+        base_notes_ar: autoBaseAr,
+        base_notes_en: autoBaseEn,
+      });
+      const base = { name, latin, price, category, image_url, tag, is_featured, in_stock, notes: packedNotes };
+      const supportedFields = existing || currentProducts[0];
+      const optional = supportedFields
+        ? Object.fromEntries(Object.entries(metadata).filter(([field]) => Object.hasOwn(supportedFields, field)))
+        : {};
+      const savedProduct = await saveProductRow({ ...base, ...optional }, id, existing ? unchangedProductNotes(existing.notes) : '');
 
       formStatus.className = 'saved';
       formStatus.textContent = id ? 'تم حفظ التعديلات بنجاح ✓' : 'تم إضافة العطر بنجاح ✓';
@@ -3801,16 +3735,16 @@
         : `<span style="font-size:22px;display:grid;place-items:center;width:40px;height:40px;background:rgba(255,255,255,0.04);border-radius:6px;border:1px solid var(--line);">🏷️</span>`;
 
       return `
-        <tr>
-          <td>${logoHtml}</td>
-          <td><strong>${escapeHtml(b.name_ar)}</strong></td>
-          <td><span style="color:var(--muted);font-size:12px;">${escapeHtml(b.name_en)}</span></td>
-          <td><span class="badge" style="background:rgba(245,165,173,0.15);color:var(--pink);font-weight:600;">${arabicNum(count)} ${adminLang === 'ar' ? 'عطر' : 'perfumes'}</span></td>
-          <td><code style="font-size:11px;color:var(--muted);">${escapeHtml(b.id)}</code></td>
-          <td>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button class="btn-icon" data-edit-brand="${escapeHtml(b.id)}" title="${adminLang === 'ar' ? 'تعديل البراند' : 'Edit Brand'}">✏️</button>
-              <button class="btn-icon" data-del-brand="${escapeHtml(b.id)}" title="${adminLang === 'ar' ? 'حذف البراند' : 'Delete Brand'}" style="color:#ff6b6b;">🗑️</button>
+        <tr role="row">
+          <td class="admin-brand-logo" role="cell">${logoHtml}</td>
+          <td class="admin-brand-ar" role="cell"><strong>${escapeHtml(b.name_ar)}</strong></td>
+          <td class="admin-brand-en" role="cell"><span style="color:var(--muted);font-size:12px;">${escapeHtml(b.name_en)}</span></td>
+          <td class="admin-brand-count" role="cell"><span class="badge" style="background:rgba(245,165,173,0.15);color:var(--pink);font-weight:600;">${arabicNum(count)} ${adminLang === 'ar' ? 'عطر' : 'perfumes'}</span></td>
+          <td class="admin-brand-id" role="cell"><code style="font-size:11px;color:var(--muted);">${escapeHtml(b.id)}</code></td>
+          <td class="admin-card-actions" role="cell">
+            <div class="action-btns">
+              <button type="button" class="btn-icon" data-edit-brand="${escapeHtml(b.id)}" aria-label="${adminLang === 'ar' ? 'تعديل البراند' : 'Edit Brand'}"><span aria-hidden="true">✏️</span><span class="admin-mobile-action-label">${adminLang === 'ar' ? 'تعديل' : 'Edit'}</span></button>
+              <button type="button" class="btn-icon" data-del-brand="${escapeHtml(b.id)}" aria-label="${adminLang === 'ar' ? 'حذف البراند' : 'Delete Brand'}" style="color:#ff6b6b;"><span aria-hidden="true">🗑️</span><span class="admin-mobile-action-label">${adminLang === 'ar' ? 'حذف' : 'Delete'}</span></button>
             </div>
           </td>
         </tr>
@@ -3819,40 +3753,13 @@
   }
 
   async function saveBrandsToSupa(brandsList) {
-    currentBrands = brandsList;
-    try { localStorage.setItem('rooh-cached-brands', JSON.stringify(brandsList)); } catch (_) {}
+    const name = '__system_brands__';
+    const existing = await window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, name);
+    currentBrands = await savePublicConfiguration(name, brandsList, existing != null);
+    try { localStorage.setItem('rooh-cached-brands', JSON.stringify(currentBrands)); } catch (_) {}
     renderBrandsTable();
     populateBrandSelects();
     if (currentProducts && currentProducts.length) renderProductsTable(currentProducts);
-
-    if (!SUPABASE_URL.includes('YOUR_PROJECT_ID')) {
-      try {
-        const updated = await supaFetch('products', {
-          method: 'PATCH',
-          filters: '&name=eq.__system_brands__',
-          body: {
-            notes: JSON.stringify(brandsList),
-            in_stock: false,
-            price: 0,
-            category: 'unisex'
-          }
-        });
-        if (!updated || !updated.length) {
-          await supaFetch('products', {
-            method: 'POST',
-            body: {
-              name: '__system_brands__',
-              category: 'unisex',
-              price: 0,
-              in_stock: false,
-              notes: JSON.stringify(brandsList)
-            }
-          });
-        }
-      } catch (err) {
-        console.warn('Error saving brands to Supabase:', err);
-      }
-    }
   }
 
   function loadBrandsFromSupa(isManual = false) {
@@ -3864,7 +3771,7 @@
         if (rows && rows.length && rows[0].notes) {
           try {
             const data = JSON.parse(rows[0].notes);
-            if (Array.isArray(data) && data.length) {
+            if (Array.isArray(data)) {
               currentBrands = data;
               try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
               renderBrandsTable();
@@ -3875,7 +3782,7 @@
             console.warn('Error parsing __system_brands__:', e);
           }
         } else if (!rows || !rows.length) {
-          saveBrandsToSupa(DEFAULT_BRANDS);
+          return saveBrandsToSupa(DEFAULT_BRANDS);
         }
       })
       .catch(err => console.warn('Supabase brands fetch error:', err))
@@ -4018,29 +3925,11 @@
 
       const generatedId = id || (nameEn.toLowerCase().replace(/[^a-z0-9]/g, '-') || `brand-${Date.now()}`);
 
-      if (id) {
-        const idx = currentBrands.findIndex(b => b.id === id);
-        if (idx !== -1) {
-          currentBrands[idx] = {
-            ...currentBrands[idx],
-            name_ar: nameAr,
-            name_en: nameEn,
-            logo_url: logoUrl,
-            description
-          };
-        }
-      } else {
-        currentBrands.push({
-          id: generatedId,
-          name_ar: nameAr,
-          name_en: nameEn,
-          logo_url: logoUrl,
-          description,
-          created_at: new Date().toISOString()
-        });
-      }
-
-      await saveBrandsToSupa(currentBrands);
+      const details = { name_ar: nameAr, name_en: nameEn, logo_url: logoUrl, description };
+      const nextBrands = id
+        ? currentBrands.map(brand => brand.id === id ? { ...brand, ...details } : brand)
+        : [...currentBrands, { id: generatedId, ...details, created_at: new Date().toISOString() }];
+      await saveBrandsToSupa(nextBrands);
 
       if (brandFormStatus) {
         brandFormStatus.className = 'saved';
@@ -4095,17 +3984,15 @@
     const bObj = findBrandObject(selVal);
     const bName = bObj ? (adminLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en)) : selVal;
     if (confirm(adminLang === 'ar' ? `هل أنت متأكد من حذف براند "${bName}" نهائياً من المتجر؟` : `Are you sure you want to permanently delete brand "${bName}"?`)) {
-      if (bObj) {
-        currentBrands = currentBrands.filter(b => b.id !== bObj.id && b.name_en !== bObj.name_en && b.name_ar !== bObj.name_ar);
-      } else {
-        currentBrands = currentBrands.filter(b => b.name_en.toLowerCase() !== selVal.toLowerCase() && b.name_ar.toLowerCase() !== selVal.toLowerCase());
+      const nextBrands = bObj
+        ? currentBrands.filter(b => b.id !== bObj.id)
+        : currentBrands.filter(b => b.name_en.toLowerCase() !== selVal.toLowerCase() && b.name_ar.toLowerCase() !== selVal.toLowerCase());
+      try {
+        await saveBrandsToSupa(nextBrands);
+        $('#prodBrand').value = '';
+      } catch (error) {
+        alert(error.message);
       }
-      await saveBrandsToSupa(currentBrands);
-      populateBrandSelects('');
-      renderBrandsTable();
-      const pBrand = $('#prodBrand');
-      if (pBrand) pBrand.value = '';
-      alert(adminLang === 'ar' ? `تم حذف براند "${bName}" بنجاح!` : `Brand "${bName}" deleted successfully!`);
     }
   });
 
@@ -4239,8 +4126,7 @@
       const bObj = currentBrands.find(b => b.id === bId);
       const bName = bObj ? (adminLang === 'en' ? bObj.name_en : bObj.name_ar) : bId;
       if (confirm(adminLang === 'ar' ? `هل أنت متأكد من حذف براند "${bName}"؟` : `Are you sure you want to delete brand "${bName}"?`)) {
-        currentBrands = currentBrands.filter(b => b.id !== bId);
-        saveBrandsToSupa(currentBrands);
+        saveBrandsToSupa(currentBrands.filter(b => b.id !== bId)).catch(error => alert(error.message));
       }
     }
   });
@@ -4352,7 +4238,7 @@
         }
 
         let brandsChanged = false;
-        currentBrands = (currentBrands || []).map(b => {
+        const nextBrands = (currentBrands || []).map(b => {
           const rep = urlMap.get(b.logo_url);
           if (rep && rep !== b.logo_url) {
             brandsChanged = true;
@@ -4361,7 +4247,7 @@
           return b;
         });
         if (brandsChanged) {
-          await saveBrandsToSupa(currentBrands);
+          await saveBrandsToSupa(nextBrands);
         }
 
         // Only delete old oversized PNG/JPG files after DB links are updated cleanly
@@ -5043,12 +4929,12 @@
         topPagesBody.innerHTML = sortedPages.map(([path, data]) => {
           const pageBounce = totalSessionsForBounce > 0 ? ((data.sessions.size > 0 ? 0 : 0)) : 0;
           return `
-            <tr>
-              <td><code style="font-size:11px;">${escapeHtml(path)}</code></td>
-              <td><strong>${arabicNum(data.views)}</strong></td>
-              <td>${arabicNum(data.sessions.size)}</td>
-              <td><span style="color:var(--admin-muted);">—</span></td>
-              <td><span class="stock-tag ${bounceRate > 50 ? 'out' : 'in'}" style="font-size:11px;">${arabicNum(bounceRate)}%</span></td>
+            <tr role="row">
+              <td role="cell"><code style="font-size:11px;">${escapeHtml(path)}</code></td>
+              ${reportMetric('المشاهدات', 'Views', `<strong>${arabicNum(data.views)}</strong>`)}
+              ${reportMetric('زوار فريدون', 'Unique visitors', arabicNum(data.sessions.size))}
+              ${reportMetric('متوسط الوقت', 'Average time', '—')}
+              ${reportMetric('معدل الارتداد', 'Bounce rate', `${arabicNum(bounceRate)}%`)}
             </tr>
           `;
         }).join('');
@@ -5095,11 +4981,11 @@
         topProductsBody.innerHTML = sortedProducts.map(([pid, data]) => {
           const cr = data.views > 0 ? ((data.orders / data.views) * 100).toFixed(1) : 0;
           return `
-            <tr>
-              <td><strong>${escapeHtml(data.name)}</strong></td>
-              <td>${arabicNum(data.views)}</td>
-              <td>${arabicNum(data.addToCarts)}</td>
-              <td><span class="stock-tag in" style="font-size:11px;">${arabicNum(cr)}%</span></td>
+            <tr role="row">
+              <td role="cell"><strong>${escapeHtml(data.name)}</strong></td>
+              ${reportMetric('المشاهدات', 'Views', arabicNum(data.views))}
+              ${reportMetric('إضافات للسلة', 'Added to bag', arabicNum(data.addToCarts))}
+              ${reportMetric('معدل التحويل', 'Conversion rate', `${arabicNum(cr)}%`)}
             </tr>
           `;
         }).join('');
@@ -5142,12 +5028,12 @@
           const pagesList = Array.from(data.pages).slice(0, 3).join(', ') || '—';
           const productsList = Array.from(data.products).slice(0, 3).join(', ') || '—';
           return `
-            <tr>
-              <td><span style="font-size:10px;">${timeStr}</span></td>
-              <td><span style="font-size:10px;">${escapeHtml(pagesList)}</span></td>
-              <td><span style="font-size:10px;">${escapeHtml(productsList)}</span></td>
-              <td style="text-align:center;">${data.checkoutVisit ? '<span style="color:#2ecc71;">✓</span>' : '<span style="color:var(--admin-muted);">—</span>'}</td>
-              <td style="text-align:center;">${data.orderPlaced ? '<span style="color:#2ecc71;font-weight:bold;">✓ طلب</span>' : '<span style="color:var(--admin-muted);">—</span>'}</td>
+            <tr role="row">
+              <td role="cell"><bdi>${timeStr}</bdi></td>
+              ${reportMetric('الصفحات', 'Pages', escapeHtml(pagesList))}
+              ${reportMetric('العطور', 'Fragrances', escapeHtml(productsList))}
+              ${reportMetric('وصل للدفع', 'Reached checkout', data.checkoutVisit ? '✓' : '—')}
+              ${reportMetric('طلب', 'Placed an order', data.orderPlaced ? '✓' : '—')}
             </tr>
           `;
         }).join('');
@@ -5528,30 +5414,30 @@
       }
 
       return `
-        <tr data-inv-id="${escapeHtml(p.id)}" class="${isChecked ? 'inv-selected-row' : ''}">
-          <td style="text-align:center;">
+        <tr role="row" data-inv-id="${escapeHtml(p.id)}" class="${isChecked ? 'inv-selected-row' : ''}">
+          <td class="admin-stock-check" role="cell" style="text-align:center;">
             <input type="checkbox" class="inv-row-check" data-check-id="${escapeHtml(p.id)}" ${isChecked ? 'checked' : ''} aria-label="تحديد هذا العطر">
           </td>
-          <td>
+          <td class="admin-stock-photo" role="cell">
             <img src="${escapeHtml(safeMediaUrl(img, 'assets/branding/2.svg'))}" alt="${escapeHtml(p.name)}" class="table-thumb" style="width:48px;height:48px;object-fit:contain;background:var(--surface);border-radius:8px;padding:3px;border:1px solid var(--line);">
           </td>
-          <td>
+          <td class="admin-stock-title" role="cell">
             <strong style="display:block;font-size:13.5px;color:var(--ink);">${escapeHtml(p.name)}</strong>
             ${p.latin ? `<span style="font-size:11px;color:var(--muted);display:block;">${escapeHtml(p.latin)}</span>` : ''}
             <span class="brand-pill" style="font-size:10.5px;padding:2px 8px;border-radius:12px;background:rgba(75,90,60,0.08);color:var(--color-secondary);">${escapeHtml(brand)}</span>
           </td>
-          <td>
+          <td class="admin-stock-source" role="cell">
             <select class="inv-source-select" data-source-id="${escapeHtml(p.id)}" title="تغيير مصدر هذا العطر" ${disabled}>
               <option value="المصدر 1" ${src === 'المصدر 1' ? 'selected' : ''}>🏢 المصدر 1</option>
               <option value="المصدر 2" ${src === 'المصدر 2' ? 'selected' : ''}>🏢 المصدر 2</option>
             </select>
           </td>
-          <td>
+          <td class="admin-stock-prices" role="cell">
             <div style="font-weight:700;color:var(--ink);">${money(sellPrice)}</div>
             ${costPrice ? `<div style="font-size:11px;color:var(--color-accent-dark);font-weight:600;">${adminLang === 'ar' ? 'تكلفة:' : 'Cost:'} ${money(costPrice)}</div>` : `<div style="font-size:11px;color:var(--muted);">${adminLang === 'ar' ? 'بدون تكلفة' : 'No cost'}</div>`}
             ${costPrice && profitPerPiece > 0 ? `<div style="font-size:10px;color:#059669;">${adminLang === 'ar' ? 'ربح:' : 'Profit:'} +${money(profitPerPiece)}</div>` : ''}
           </td>
-          <td>
+          <td class="admin-stock-level" role="cell">
             <div class="stock-level-bar-wrap">
               <div class="stock-level-text ${statusClass}">
                 <span>${statusLabel}</span>
@@ -5562,23 +5448,23 @@
               </div>
             </div>
           </td>
-          <td>
+          <td class="admin-stock-availability" role="cell">
             <button type="button" class="btn-stock-toggle ${isAvail ? 'in-stock' : 'out-of-stock'}" data-stock-toggle="${escapeHtml(p.id)}" title="${isAvail ? 'انقر لجعله غير متوفر' : 'انقر لجعله متوفر بالمخزن'}" ${disabled}>
               <span>${isAvail ? '● متوفر' : '○ نفد'}</span>
             </button>
           </td>
-          <td>
+          <td class="admin-stock-quantity" role="cell">
             <div class="stock-qty-stepper">
-              <button type="button" class="stock-step-btn" data-step="-1" ${disabled}>−</button>
-              <input type="number" class="stock-qty-input" data-qty-id="${escapeHtml(p.id)}" data-saved-qty="${escapeHtml(qty)}" value="${escapeHtml(draftQty)}" min="0" step="1" required ${disabled}>
-              <button type="button" class="stock-step-btn" data-step="1" ${disabled}>+</button>
+              <button type="button" class="stock-step-btn" data-step="-1" aria-label="${adminLang === 'ar' ? 'تقليل الكمية' : 'Decrease quantity'}" ${disabled}>−</button>
+              <input type="number" class="stock-qty-input" data-qty-id="${escapeHtml(p.id)}" data-saved-qty="${escapeHtml(qty)}" value="${escapeHtml(draftQty)}" min="0" step="1" inputmode="numeric" aria-label="${adminLang === 'ar' ? 'كمية المخزون' : 'Stock quantity'}" required ${disabled}>
+              <button type="button" class="stock-step-btn" data-step="1" aria-label="${adminLang === 'ar' ? 'زيادة الكمية' : 'Increase quantity'}" ${disabled}>+</button>
             </div>
             <small class="inventory-quantity-draft" ${String(draftQty) === String(qty) ? 'hidden' : ''}>${adminLang === 'ar' ? 'مسودة · اضغط حفظ' : 'Draft · Click Save'}</small>
           </td>
-          <td>
-            <div style="display:flex;gap:6px;align-items:center;">
+          <td class="admin-card-actions" role="cell">
+            <div class="action-btns">
               <button type="button" class="btn-stock-save" data-save-stock="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حفظ الكمية فوراً' : 'Save Quantity'}" ${disabled}>${pending ? (adminLang === 'ar' ? 'جاري الحفظ…' : 'Saving…') : (adminLang === 'ar' ? '💾 حفظ' : '💾 Save')}</button>
-              <button type="button" class="btn-action" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل كافة تفاصيل العطر' : 'Edit Perfume'}" ${disabled}>✏️</button>
+              <button type="button" class="btn-action" data-edit="${escapeHtml(p.id)}" aria-label="${adminLang === 'ar' ? 'تعديل كافة تفاصيل العطر' : 'Edit Perfume'}" ${disabled}><span aria-hidden="true">✏️</span><span class="admin-mobile-action-label"> ${adminLang === 'ar' ? 'تعديل العطر' : 'Edit fragrance'}</span></button>
             </div>
           </td>
         </tr>

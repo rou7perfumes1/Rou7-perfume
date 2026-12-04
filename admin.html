@@ -12,8 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=mobile-editor"><link rel="stylesheet" href="luxury-glass.css">
-  <link rel="stylesheet" href="store-editor.css">
+  <link rel="stylesheet" href="admin.css?v=mobile-sections"><link rel="stylesheet" href="luxury-glass.css">
+  <link rel="stylesheet" href="store-editor.css?v=mobile-sections">
 </head>
 <body class="light">
   <section class="admin-auth-gate" id="adminAuthGate" aria-labelledby="adminAuthTitle">
@@ -170,7 +170,7 @@
         </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="admin-card-table admin-brands-table" role="table">
           <thead>
             <tr>
               <th style="width: 80px;">اللوجو</th>
@@ -181,7 +181,7 @@
               <th>الإجراءات</th>
             </tr>
           </thead>
-          <tbody id="brandsTable">
+          <tbody id="brandsTable" role="rowgroup">
             <tr><td colspan="6" class="empty-table">جاري تحميل البراندات…</td></tr>
           </tbody>
         </table>
@@ -211,7 +211,7 @@
               </select>
             </label>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div class="campaign-field-pair">
               <label>شارة العرض (Badge)
                 <input id="spotlightBadgeInput" name="spotlight_badge" maxlength="40" placeholder="مثال: ✨ مختاراتنا اليوم أو خصم ٢٥٪">
               </label>
@@ -245,7 +245,7 @@
               <strong style="color:var(--admin-ink);">تفعيل خصم شامل على عطور المتجر</strong>
             </label>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            <div class="campaign-field-pair">
               <label>نسبة الخصم العام (%)
                 <input id="storewideDiscountPercent" type="number" min="1" max="90" placeholder="مثال: 20">
               </label>
@@ -467,7 +467,7 @@
       <!-- شريط البحث وفلاتر المخزون -->
       <div class="inventory-controls-bar">
         <div class="inv-search-wrap">
-          <input type="search" id="inventorySearchInput" class="admin-search-input" placeholder="🔍 بحث في المخزون بالاسم، البراند، أو التصنيف...">
+          <input type="search" id="inventorySearchInput" class="admin-search-input" aria-label="بحث في المخزون" data-admin-label-ar="بحث في المخزون" data-admin-label-en="Search inventory" placeholder="🔍 بحث في المخزون بالاسم، البراند، أو التصنيف...">
         </div>
         <div class="inv-filter-chips">
           <button type="button" class="inv-chip active" data-inv-filter="all">الكل (<span id="invFilterAllCount">0</span>)</button>
@@ -481,11 +481,15 @@
 
       <!-- جدول إدارة المخزون الفوري -->
       <p id="inventorySaveStatus" class="admin-save-status" role="status"></p>
+      <label class="inventory-select-all" for="invSelectAll">
+        <input type="checkbox" id="invSelectAll">
+        <span data-admin-ar="تحديد كل النتائج" data-admin-en="Select all results">تحديد كل النتائج</span>
+      </label>
       <div class="table-wrap">
-        <table>
+        <table class="admin-card-table admin-inventory-table" role="table">
           <thead>
             <tr>
-              <th style="width:40px; text-align:center;"><input type="checkbox" id="invSelectAll" title="تحديد / إلغاء تحديد الكل"></th>
+              <th style="width:40px; text-align:center;">تحديد</th>
               <th style="width:65px;">الصورة</th>
               <th>اسم العطر والبراند</th>
               <th style="width:130px;">مصدر البضاعة</th>
@@ -496,7 +500,7 @@
               <th style="width:110px;">إجراء سريع</th>
             </tr>
           </thead>
-          <tbody id="inventoryTable">
+          <tbody id="inventoryTable" role="rowgroup">
             <tr><td colspan="9" class="empty-table">جاري تحميل بيانات المخزون…</td></tr>
           </tbody>
         </table>
@@ -591,7 +595,7 @@
             <small style="color:var(--admin-muted); font-size:11px;">مرتبة حسب عدد الزجاجات المباعة وصافي الأرباح المحققة</small>
           </div>
           <div class="table-wrap">
-            <table class="analytics-table">
+            <table class="analytics-table admin-card-table admin-report-table" role="table">
               <thead>
                 <tr>
                   <th>العطر</th>
@@ -603,7 +607,7 @@
                   <th>معدل الربح</th>
                 </tr>
               </thead>
-              <tbody id="salesLeaderboardBody">
+              <tbody id="salesLeaderboardBody" role="rowgroup">
                 <tr><td colspan="7" class="empty-table">جاري تجميع بيانات المبيعات…</td></tr>
               </tbody>
             </table>
@@ -712,7 +716,7 @@
             <small style="color:var(--admin-muted); font-size:11px;">مرتبة حسب عدد المشاهدات</small>
           </div>
           <div class="table-wrap">
-            <table class="analytics-table">
+            <table class="analytics-table admin-card-table admin-report-table" role="table">
               <thead>
                 <tr>
                   <th>الصفحة</th>
@@ -722,7 +726,7 @@
                   <th>معدل الارتداد</th>
                 </tr>
               </thead>
-              <tbody id="topPagesBody">
+              <tbody id="topPagesBody" role="rowgroup">
                 <tr><td colspan="5" class="empty-table">جاري تحميل بيانات الصفحات…</td></tr>
               </tbody>
             </table>
@@ -736,7 +740,7 @@
             <small style="color:var(--admin-muted); font-size:11px;">المنتجات التي جذبت أكبر اهتمام</small>
           </div>
           <div class="table-wrap">
-            <table class="analytics-table">
+            <table class="analytics-table admin-card-table admin-report-table" role="table">
               <thead>
                 <tr>
                   <th>العطر</th>
@@ -745,7 +749,7 @@
                   <th>معدل التحويل</th>
                 </tr>
               </thead>
-              <tbody id="topProductsTrafficBody">
+              <tbody id="topProductsTrafficBody" role="rowgroup">
                 <tr><td colspan="4" class="empty-table">جاري تحميل بيانات العطور…</td></tr>
               </tbody>
             </table>
@@ -761,7 +765,7 @@
           <small style="color:var(--admin-muted); font-size:11px;">آخر ٥٠ زائر مع تفاصيل الجلسة</small>
         </div>
         <div class="table-wrap">
-          <table class="analytics-table">
+          <table class="analytics-table admin-card-table admin-report-table" role="table">
             <thead>
               <tr>
                 <th>الوقت</th>
@@ -771,7 +775,7 @@
                 <th>طلب</th>
               </tr>
             </thead>
-            <tbody id="recentVisitorsBody">
+            <tbody id="recentVisitorsBody" role="rowgroup">
               <tr><td colspan="5" class="empty-table">جاري تحميل بيانات الزوار…</td></tr>
             </tbody>
           </table>
@@ -1327,6 +1331,7 @@
 
   <script src="constants.js"></script>
   <script src="utils.js"></script>
+  <script src="privacy-utils.js"></script>
   <script src="upload-security.js"></script>
   <script src="perfume-i18n.js"></script>
   <script src="analytics.js"></script>
@@ -1335,7 +1340,7 @@
   <script src="store-layout.js"></script>
   <script src="store-editor.js"></script>
   <script src="admin-bosta.js"></script>
-  <script src="admin.js?v=mobile-editor"></script>
+  <script src="admin.js?v=mobile-sections"></script>
   <script src="luxury-motion.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>
 </body>

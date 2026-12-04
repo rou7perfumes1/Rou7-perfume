@@ -1482,35 +1482,29 @@
       const stored = localStorage.getItem('rooh-announcements') || localStorage.getItem('rooh-campaign-settings');
       if (stored) applyAnnouncements(JSON.parse(stored));
     } catch (_) {}
-    const fetchAnn = window.RoohPrivacy
-      ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_announcements__')
-      : Promise.resolve(null);
-    fetchAnn
-      .then(data => {
-        if (data && typeof data === 'object') {
-          try { localStorage.setItem('rooh-announcements', JSON.stringify(data)); } catch (_) {}
-          applyAnnouncements(data);
-        }
-      })
-      .catch(() => {});
+    async function loadAnnouncements() {
+      const data = await window.RoohPrivacy?.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_announcements__');
+      if (data && typeof data === 'object' && JSON.stringify(data) !== JSON.stringify(campaignSettings)) {
+        try { localStorage.setItem('rooh-announcements', JSON.stringify(data)); } catch (_) {}
+        applyAnnouncements(data);
+      }
+    }
 
-    const fetchBrands = window.RoohPrivacy
-      ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_brands__')
-      : Promise.resolve(null);
-    fetchBrands
-      .then(data => {
-        if (Array.isArray(data) && data.length) {
-          brands = data;
-          try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
-          if (currentProduct) renderProductDetails(currentProduct);
-        }
-      })
-      .catch(() => {});
+    async function loadBrands() {
+      const data = await window.RoohPrivacy?.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_brands__');
+      if (Array.isArray(data) && JSON.stringify(data) !== JSON.stringify(brands)) {
+        brands = data;
+        try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
+        if (currentProduct) renderProductDetails(currentProduct);
+      }
+    }
 
     const targetId = new URLSearchParams(window.location.search).get('id');
-    if (!targetId) {
-      renderProductState('missing');
-    } else {
+    async function loadProductCatalog() {
+      if (!targetId) {
+        renderProductState('missing');
+        return;
+      }
       try {
         allProducts = await window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: false });
         try {
@@ -1518,16 +1512,26 @@
         } catch (_) {}
         const match = allProducts.find(p => String(p.id) === targetId);
         if (match) {
-          renderProductDetails(match);
+          if (JSON.stringify(match) !== JSON.stringify(currentProduct)) {
+            const chosenSize = currentProduct && unpackProduct(currentProduct).sizes[currentSelectedSizeIndex]?.size;
+            currentSelectedSizeIndex = Math.max(0, unpackProduct(match).sizes.findIndex(size => size.size === chosenSize));
+            renderProductDetails(match);
+          }
           renderProductState('ready');
         } else {
+          currentProduct = null;
           renderProductState('missing');
         }
+        updateCartUI();
       } catch (err) {
         console.warn('Could not load the product catalog:', err);
-        renderProductState('error');
+        if (!currentProduct) renderProductState('error');
       }
     }
+    loadAnnouncements().catch(() => {});
+    loadBrands().catch(() => {});
+    await loadProductCatalog();
+    window.RoohPrivacy?.watchPublicUpdates?.({ catalog: loadProductCatalog, announcements: loadAnnouncements, brands: loadBrands });
 
     // 5. Quantity selector
     $('#qtyMinus')?.addEventListener('click', () => {

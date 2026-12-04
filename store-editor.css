@@ -168,10 +168,16 @@
 
 @media (max-width: 850px) {
   .store-editor-workspace { grid-template-columns: minmax(0, 1fr); }
+  .store-editor :is(.store-editor-head, .store-editor-settings, .store-editor-tools, .store-editor-colors) > * { min-inline-size: 0; }
+  .store-editor :is(h2, h3, p, label, .store-editor-select) { overflow-wrap: anywhere; }
+  .store-editor :is(input[type="text"], select, textarea) { font-size: 16px; }
 }
 
 @media (max-width: 520px) {
-  .store-editor-field-pair { grid-template-columns: minmax(0, 1fr); }
+  .store-editor-field-pair, .store-editor-settings { display: grid; grid-template-columns: minmax(0, 1fr); }
   .store-editor-settings > *, .store-editor-tools > * { flex: 1 1 auto; }
+  .store-editor-tools { inline-size: 100%; align-items: stretch; }
+  .store-editor-tools > * { white-space: normal; text-align: center; }
+  .store-editor-grip { min-height: 44px; }
   .store-editor-moves button { min-width: 44px; }
 }

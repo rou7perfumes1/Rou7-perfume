@@ -1556,9 +1556,9 @@
     applyStoreLayout();
   }
 
-  function loadAnnouncements() {
+  function loadAnnouncements(useCache = false) {
     try {
-      const stored = localStorage.getItem('rooh-announcements') || localStorage.getItem('rooh-campaign-settings') || localStorage.getItem('rooh-promo');
+      const stored = useCache && (localStorage.getItem('rooh-announcements') || localStorage.getItem('rooh-campaign-settings') || localStorage.getItem('rooh-promo'));
       if (stored) {
         const parsed = JSON.parse(stored);
         applyAnnouncements({
@@ -1589,9 +1589,9 @@
     const fetchConf = window.RoohPrivacy
       ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_announcements__')
       : Promise.resolve(null);
-    fetchConf
+    return fetchConf
       .then(data => {
-        if (data && typeof data === 'object') {
+        if (data && typeof data === 'object' && JSON.stringify(data) !== JSON.stringify(currentAnnouncements)) {
           try { localStorage.setItem('rooh-announcements', JSON.stringify(data)); } catch (_) {}
           applyAnnouncements(data);
         }
@@ -1603,9 +1603,9 @@
     const fetchBrands = window.RoohPrivacy
       ? window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, '__system_brands__')
       : Promise.resolve(null);
-    fetchBrands
+    return fetchBrands
       .then(data => {
-        if (Array.isArray(data)) {
+        if (Array.isArray(data) && JSON.stringify(data) !== JSON.stringify(brands)) {
           brands = data;
           try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
           renderProducts();
@@ -1614,15 +1614,10 @@
       .catch(() => {});
   }
 
-  loadAnnouncements();
+  loadAnnouncements(true);
   loadBrands();
   initStoryParallax();
   initMoodPortal();
-  window.addEventListener('storage', event => {
-    if (event.key && (event.key.includes('promo') || event.key.includes('announcement') || event.key.includes('campaign'))) {
-      loadAnnouncements();
-    }
-  });
 
   // ── Hero Perfume Carousel with Floating Notes ──────────────────────
   let heroCurrentIndex = 0;
@@ -3561,14 +3556,10 @@
 
   loadProductsFromSupa();
 
-  // Refresh public catalog cleanly when tab returns to foreground after 5 min (saves egress)
-  let lastCatalogSyncMs = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - lastCatalogSyncMs > 300000) {
-      lastCatalogSyncMs = Date.now();
-      loadProductsFromSupa();
-      loadAnnouncements();
-    }
+  window.RoohPrivacy?.watchPublicUpdates?.({
+    catalog: loadProductsFromSupa,
+    announcements: loadAnnouncements,
+    brands: loadBrands,
   });
 
   function showToast(message) {

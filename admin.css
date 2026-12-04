@@ -3734,11 +3734,28 @@ td {
 
 .admin-menu-toggle,
 .product-editor-jumps,
-.product-import-disclosure summary {
+.product-import-disclosure summary,
+.admin-mobile-action-label {
   display: none;
 }
 
 .admin-product-cost { white-space: nowrap; }
+
+.campaign-field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block-end: 12px;
+}
+
+.inventory-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  margin-block-end: 8px;
+  cursor: pointer;
+}
 
 @media screen and (max-width: 850px) {
   html.admin-menu-open,
@@ -3912,6 +3929,160 @@ td {
   .admin-orders-table .admin-card-actions { grid-area: actions; }
   .admin-orders-table .action-btns { grid-template-columns: minmax(0, 1fr) 48px; }
   .admin-orders-table .btn-wa-client { display: inline-flex; align-items: center; min-block-size: 44px; }
+
+  .admin-main > section { min-inline-size: 0; }
+  .admin-main :is(.panel-heading, .analytics-box-header) { overflow-wrap: anywhere; }
+  .admin-main .panel-heading { gap: 10px; }
+  .admin-main .panel-heading > :last-child { max-inline-size: 100%; }
+  .admin-main .panel-heading .button { white-space: normal; }
+  .admin-main > :is(#brands-panel, #inventory-panel, #sales-panel, #traffic-panel) { margin-block-start: 16px !important; }
+
+  .admin-main :is(.stats-grid, .inventory-kpi-grid, .sales-kpi-grid) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 10px;
+  }
+  .admin-main :is(.stat-card, .inventory-kpi-card, .sales-kpi-card) {
+    min-block-size: unset;
+    min-inline-size: 0;
+    padding: 12px !important;
+    overflow-wrap: anywhere;
+  }
+  .admin-main :is(.stat-card i, .inv-kpi-icon, .kpi-icon, .welcome-flower) { display: none; }
+  .admin-main :is(.stat-card strong, .inv-kpi-value, .kpi-value) { font-size: clamp(1.1rem, 4vw, 1.4rem); }
+  .admin-main .welcome { padding: 16px !important; }
+  .admin-main .welcome h1 { font-size: clamp(1.25rem, 5vw, 1.6rem); }
+
+  .admin-mobile-action-label { display: inline; }
+  .admin-brands-table tr {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-areas: "logo ar count" "logo en count" "id id id" "actions actions actions";
+  }
+  .admin-brands-table .admin-brand-logo { grid-area: logo; align-self: center; }
+  .admin-brands-table .admin-brand-ar { grid-area: ar; }
+  .admin-brands-table .admin-brand-en { grid-area: en; }
+  .admin-brands-table .admin-brand-count { grid-area: count; align-self: center; }
+  .admin-brands-table .admin-brand-id { grid-area: id; }
+  .admin-brands-table .admin-card-actions,
+  .admin-inventory-table .admin-card-actions { grid-area: actions; }
+  .admin-brands-table .action-btns,
+  .admin-inventory-table .action-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-brands-table .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 4px 8px;
+  }
+
+  .inventory-sources-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 10px; }
+  .inventory-panel .source-metrics-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 8px; }
+  .inventory-panel :is(.source-card, .inventory-alert-box) { min-inline-size: 0; padding: 12px; }
+  .inventory-panel :is(.source-metric, .inv-alert-content, .inv-search-wrap, .inv-sel-lead) { min-inline-size: 0; overflow-wrap: anywhere; }
+  .inventory-panel .inv-search-wrap { flex-basis: 100%; }
+  .inventory-panel #inventorySearchInput { inline-size: 100%; }
+  .inventory-panel :is(.inv-chip, .btn-source-filter, .btn-inv-filter-alert, .btn-inv-bulk, .btn-inv-bulk-close) {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  .inventory-panel .inv-selection-bar {
+    max-inline-size: calc(100% - 16px);
+    padding: 10px 12px;
+    border-radius: 14px;
+    inset-block-end: max(8px, env(safe-area-inset-bottom));
+  }
+  .inventory-panel .inv-sel-inner { gap: 8px; flex-wrap: wrap; }
+  .inventory-panel .inv-sel-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); inline-size: 100%; gap: 6px; padding: 0; border: 0; }
+  .inventory-panel .inv-sel-metric { flex-direction: column; align-items: start; gap: 2px; overflow-wrap: anywhere; }
+  .inventory-panel .inv-sel-actions { gap: 4px; flex-wrap: wrap; }
+  .inventory-panel :is(.inv-row-check, #invSelectAll) { inline-size: 20px; block-size: 20px; }
+  .admin-inventory-table tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas: "photo name name check" "source source prices prices" "level level status status"
+                         "quantity quantity quantity quantity" "actions actions actions actions";
+  }
+  .admin-inventory-table .admin-stock-check { grid-area: check; justify-self: end; align-self: start; }
+  .admin-inventory-table .admin-stock-photo { grid-area: photo; }
+  .admin-inventory-table .admin-stock-title { grid-area: name; }
+  .admin-inventory-table .admin-stock-source { grid-area: source; }
+  .admin-inventory-table .admin-stock-prices { grid-area: prices; }
+  .admin-inventory-table .admin-stock-level { grid-area: level; }
+  .admin-inventory-table .admin-stock-availability { grid-area: status; }
+  .admin-inventory-table .admin-stock-quantity { grid-area: quantity; }
+  .admin-inventory-table .stock-level-bar-wrap { min-inline-size: 0; }
+  .admin-inventory-table .stock-level-text { flex-wrap: wrap; gap: 4px; }
+  .admin-inventory-table .stock-qty-stepper { inline-size: min(100%, 13rem); min-block-size: 44px; }
+  .admin-inventory-table .stock-step-btn { inline-size: 44px; flex: none; }
+  .admin-inventory-table .stock-qty-input { flex: 1; min-inline-size: 0; font-size: 16px; }
+  .admin-inventory-table :is(.btn-stock-save, .btn-stock-toggle, .inv-source-select) { min-block-size: 44px; white-space: normal; }
+  .admin-inventory-table .inv-source-select { inline-size: 100%; min-inline-size: 0; font-size: 16px; }
+
+  .sales-analytics-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .admin-main .analytics-box { min-inline-size: 0; padding: 12px !important; }
+  .admin-main .analytics-box-header { margin-block-end: 10px; }
+  .admin-main .financial-summary-card { padding: 12px; }
+  .admin-main .fin-row { flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+  .admin-main :is(.sales-time-filters, .traffic-time-filters) { flex-wrap: wrap; gap: 6px; }
+  .admin-main .btn-time-filter { min-block-size: 44px; }
+  .admin-report-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-report-table td:first-child { grid-column: 1 / -1; }
+  .admin-report-table td[data-report-label] { line-height: 1.45; }
+  .admin-report-table td[data-report-label]::before {
+    content: attr(data-report-label);
+    display: block;
+    margin-block-end: 3px;
+    color: var(--muted);
+    font-size: .75rem;
+  }
+
+  .campaign-panel :is(.campaign-body, #campaignForm, .campaign-preview, .campaign-fieldset) { min-inline-size: 0; }
+  .campaign-panel .campaign-body { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 12px; }
+  .campaign-panel .campaign-fieldset { padding: 12px !important; }
+  .campaign-panel .campaign-field-pair { grid-template-columns: minmax(0, 1fr); }
+  .campaign-panel :is(input:not([type="checkbox"]), select, textarea) { min-block-size: 44px; font-size: 16px !important; }
+  .campaign-panel #saveCampaignBtn { inline-size: 100%; min-block-size: 48px; }
+
+  :is(#brandModal, #orderDetailsModal) { padding: 8px; }
+  :is(#brandModal, #orderDetailsModal) .modal-card { max-block-size: calc(100dvh - 16px); padding: 16px; }
+  :is(#brandModalClose, #orderModalClose) { inset-inline: auto 8px; min-inline-size: 44px; min-block-size: 44px; }
+  #brandModal .product-form-view h2 { padding-inline-end: 40px; }
+  #brandForm .form-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #brandForm label { display: grid; gap: 5px; font-size: .875rem; }
+  #brandForm :is(input:not([type="hidden"]), textarea) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+  #brandForm input[type="file"]::file-selector-button { max-inline-size: 52%; font-size: .8125rem; }
+  #brandForm :is(#brandLogoPreviewWrap, .form-actions) { flex-wrap: wrap; }
+  #brandForm .form-actions button { flex: 1; min-block-size: 44px; }
+  #brandFormStatus { flex-basis: 100%; overflow-wrap: anywhere; }
+  #brandFormStatus:empty { display: none; }
+
+  .invoice-header { flex-wrap: wrap; gap: 8px; padding-inline-end: 42px; }
+  .invoice-header .modal-brand .brand-logo { inline-size: 68px; }
+  .invoice-meta h2 { font-size: clamp(.95rem, 5vw, 1.15rem); overflow-wrap: anywhere; }
+  .invoice-client-box { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .client-info-item { overflow-wrap: anywhere; }
+  .invoice-table { min-inline-size: 0; table-layout: fixed; text-align: start; }
+  .invoice-table th:first-child { width: 38%; }
+  .invoice-table th:nth-child(2) { width: 15%; }
+  .invoice-table :is(th, td) { padding: 6px 4px; font-size: .75rem; overflow-wrap: anywhere; }
+  .invoice-total-row { gap: 8px; flex-wrap: wrap; padding: 12px; }
+  .invoice-actions { flex-wrap: wrap; gap: 8px; }
+  .invoice-actions .button { flex: 1; min-block-size: 44px; }
+  .bosta-order-panel { min-inline-size: 0; padding: 10px; }
+  .bosta-order-panel :is(input, select) { min-block-size: 44px; font-size: 16px; min-inline-size: 0; }
+  .bosta-order-panel .button, .btn-wa-direct { min-block-size: 44px; }
 
   #productModal {
     inset-block: var(--product-editor-offset, 0px) auto;

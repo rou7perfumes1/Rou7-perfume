@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { createAdminAuth, SESSION_KEY } = require('../admin-auth.js');
-const { fetchPublicCatalog, fetchPublicConfig } = require('../privacy-utils.js');
+const { fetchPublicCatalog, fetchPublicConfig, publishCatalogChanges, watchPublicUpdates } = require('../privacy-utils.js');
 const { buildWhatsAppConfirmation } = require('../order-security.js');
 
 const backend = 'https://db.example.test';
@@ -29,6 +29,25 @@ test('public storefront settings use only the allowlisted RPC', async () => {
   await assert.rejects(fetchPublicConfig(backend, 'publishable', '__system_brands__', { fetchImpl }), /404/);
   await assert.rejects(fetchPublicConfig(backend, 'publishable', '__system_orders_meta__', { fetchImpl }), /Forbidden/);
   assert.deepEqual(calls, ['/rest/v1/rpc/get_public_config']);
+});
+
+test('a storefront tab rereads the saved areas without receiving admin data', async () => {
+  const browser = new EventTarget();
+  browser.document = new EventTarget();
+  const refreshed = [];
+  watchPublicUpdates({
+    catalog: () => refreshed.push('catalog'),
+    announcements: () => refreshed.push('announcements'),
+    brands: () => refreshed.push('brands'),
+  }, browser);
+  let message;
+  publishCatalogChanges([{ name: 'Test perfume', cost_price: 100 }, { name: '__system_brands__', notes: 'private' }], {
+    setItem(key, newValue) { message = { key, newValue }; },
+  });
+  assert.deepEqual(Object.keys(JSON.parse(message.newValue)).sort(), ['scopes', 'stamp']);
+  browser.dispatchEvent(Object.assign(new Event('storage'), message));
+  await new Promise(setImmediate);
+  assert.deepEqual(refreshed, ['catalog', 'brands']);
 });
 
 test('a refresh completing after sign-out cannot restore the admin session', async () => {

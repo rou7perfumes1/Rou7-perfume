@@ -16,6 +16,60 @@
 
   const ALLOWED_PUBLIC_CONFIGS = new Set(['__system_announcements__', '__system_brands__']);
   const INTERNAL_SYSTEM_NAMES = new Set(['__system_announcements__', '__system_brands__', '__system_orders_meta__']);
+  const PUBLIC_UPDATE_KEY = 'rooh-public-update';
+
+  function publishCatalogChanges(rows, storage) {
+    const scopes = new Set();
+    for (const row of rows) {
+      if (row?.name === '__system_announcements__') scopes.add('announcements');
+      else if (row?.name === '__system_brands__') scopes.add('brands');
+      else if (row?.name && !row.name.startsWith('__system_')) scopes.add('catalog');
+    }
+    if (!scopes.size) return;
+    try {
+      (storage ?? globalThis.localStorage)?.setItem(PUBLIC_UPDATE_KEY, JSON.stringify({ scopes: [...scopes], stamp: Date.now() }));
+    } catch (_) { /* Restored storefront tabs still refresh from the server. */ }
+  }
+
+  function watchPublicUpdates(loaders, win = window) {
+    const pending = new Set();
+    let running = false;
+    let lastForegroundRefresh = Date.now();
+
+    async function refresh(scopes) {
+      for (const scope of scopes) if (Object.hasOwn(loaders, scope)) pending.add(scope);
+      if (running) return;
+      running = true;
+      try {
+        while (pending.size) {
+          const batch = [...pending];
+          pending.clear();
+          await Promise.allSettled(batch.map(scope => Promise.resolve().then(loaders[scope])));
+        }
+      } finally {
+        running = false;
+      }
+    }
+
+    function refreshOnReturn() {
+      if (win.document.visibilityState !== 'visible' || Date.now() - lastForegroundRefresh < 1000) return;
+      lastForegroundRefresh = Date.now();
+      refresh(Object.keys(loaders));
+    }
+
+    win.addEventListener('storage', event => {
+      if (event.key !== PUBLIC_UPDATE_KEY || !event.newValue) return;
+      try {
+        const update = JSON.parse(event.newValue);
+        if (Array.isArray(update?.scopes)) refresh(update.scopes);
+      } catch (_) { /* Ignore malformed browser state. */ }
+    });
+    win.addEventListener('focus', refreshOnReturn);
+    win.document.addEventListener('visibilitychange', refreshOnReturn);
+    win.addEventListener('pageshow', event => {
+      if (event.persisted) refreshOnReturn();
+    });
+  }
 
   /**
    * Strips wholesale cost and supplier fields from both top-level product properties
@@ -71,6 +125,7 @@
 
     const rpcRes = await fetchImpl(`${base}/rest/v1/rpc/get_public_catalog`, {
       method: 'POST',
+      cache: 'no-store',
       headers,
       body: JSON.stringify({ p_in_stock_only: inStockOnly }),
     });
@@ -102,6 +157,7 @@
 
     const rpcRes = await fetchImpl(`${base}/rest/v1/rpc/get_public_config`, {
       method: 'POST',
+      cache: 'no-store',
       headers,
       body: JSON.stringify({ p_name: String(configName) }),
     });
@@ -118,6 +174,8 @@
   return {
     ALLOWED_PUBLIC_CONFIGS,
     INTERNAL_SYSTEM_NAMES,
+    publishCatalogChanges,
+    watchPublicUpdates,
     stripSensitiveProductFields,
     sanitizePublicCatalog,
     fetchPublicCatalog,
