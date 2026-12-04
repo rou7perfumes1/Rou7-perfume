@@ -704,6 +704,8 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
   }
 
   .hero-editorial-stage .hstage-price-block {
+    flex: 1 1 7.5rem;
+    min-inline-size: 0;
     gap: .25rem;
   }
 
@@ -714,6 +716,14 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
 
   .hero-editorial-stage .hstage-price-old {
     font-size: .8125rem;
+  }
+
+  .hero-editorial-stage .hstage-price-old-row {
+    gap: .25rem;
+  }
+
+  .hero-editorial-stage .hstage-discount-badge {
+    padding-inline: .5rem;
   }
 
   .hero-editorial-stage .hstage-size-block {
