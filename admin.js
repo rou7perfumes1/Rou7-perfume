@@ -664,13 +664,13 @@
     setAdminLanguage(adminLang === 'ar' ? 'en' : 'ar');
   });
 
-  setAdminLanguage(adminLang, false);
-
   const campaignForm = $('#campaignForm');
   let campaignRaw = {};
   try {
     campaignRaw = JSON.parse(localStorage.getItem(campaignKey) || localStorage.getItem('rooh-announcements') || '{}') || {};
   } catch (_) {}
+
+  setAdminLanguage(adminLang, false);
 
   function showCampaignPreview() {
     const topBarInput = $('#topBarTextInput');
