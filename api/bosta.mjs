@@ -4,7 +4,7 @@ import orderSecurity from '../order-security.js';
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
 const ORDER_COLUMNS = 'id,order_number,status,customer_name,phone,address,items,total,bosta_state,bosta_delivery_id,bosta_tracking_number';
-const PACKAGE_TYPES = new Set(['SMALL', 'MEDIUM', 'LARGE']);
+const PARCEL_SIZES = new Set(['SMALL', 'MEDIUM', 'LARGE']);
 const TRACKING_NUMBER = /^[0-9]{4,24}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const SHIPMENT_REJECTIONS = new Map([
@@ -16,6 +16,13 @@ const SHIPMENT_REJECTIONS = new Map([
   [3007, 'INVALID_COD'],
   [3009, 'INVALID_DESTINATION'],
 ]);
+const VALIDATION_FIELDS = [
+  [/\bspecs\.(?:size|packageType)\b|\bpackage\s*(?:type|size)\b/i, 'BOSTA_PACKAGE_REJECTED'],
+  [/\bcod\b|\bcash on delivery\b/i, 'BOSTA_COD_REJECTED'],
+  [/\b(?:dropOffAddress|firstLine|districtId|zoneId|cityId)\b/i, 'INVALID_DESTINATION'],
+  [/\b(?:receiver|firstName|lastName|phone)\b/i, 'INVALID_ORDER'],
+  [/\b(?:businessLocationId|pickup location)\b/i, 'BOSTA_PICKUP_REQUIRED'],
+];
 
 class RequestError extends Error {
   constructor(status, code) {
@@ -54,7 +61,7 @@ function deliveryPayload(order, input, location, pickupId) {
   if (!name[0] || address.length < 6 || !/^01[0125]\d{8}$/.test(phone)) {
     throw new RequestError(422, 'INVALID_ORDER');
   }
-  if (!PACKAGE_TYPES.has(input.packageType) || !['cod', 'prepaid'].includes(input.payment)) {
+  if (!PARCEL_SIZES.has(input.packageType) || !['cod', 'prepaid'].includes(input.payment)) {
     throw new RequestError(422, 'INVALID_SHIPMENT');
   }
 
@@ -73,7 +80,11 @@ function deliveryPayload(order, input, location, pickupId) {
   return {
     type: 10,
     allowToOpenPackage: false,
-    specs: { packageType: input.packageType, packageDetails: { description: 'Rou7 Perfume', itemsCount: orderItems(order.items) } },
+    specs: {
+      packageType: 'Parcel',
+      size: input.packageType,
+      packageDetails: { description: 'Rou7 Perfume', itemsCount: orderItems(order.items) },
+    },
     cod,
     businessReference,
     receiver: { firstName: name[0], lastName: name.slice(1).join(' ') || name[0], phone },
@@ -232,13 +243,16 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
         const rawCode = String(created.data?.errorCode ?? '');
         const providerCode = /^\d{3,6}$/.test(rawCode) ? Number(rawCode) : null;
         const rejectionCode = SHIPMENT_REJECTIONS.get(providerCode);
+        const validationCode = providerCode === 777
+          ? VALIDATION_FIELDS.find(([pattern]) => pattern.test(text(created.data?.message)))?.[1]
+          : null;
         const rejected = [400, 401, 403, 422].includes(created.status)
           || (created.ok && created.data?.success === false && rejectionCode);
         const updated = await record({ bosta_state: rejected ? null : 'needs_review' }).catch(() => null);
         if (!updated?.ok || !updated.data?.[0] || !rejected) throw new RequestError(409, 'SHIPMENT_REVIEW');
         const denied = created.status === 401 || created.status === 403;
         return output(res, denied ? 503 : 422, {
-          code: denied ? 'BOSTA_KEY_REJECTED' : rejectionCode || 'BOSTA_REJECTED',
+          code: denied ? 'BOSTA_KEY_REJECTED' : rejectionCode || validationCode || 'BOSTA_REJECTED',
           ...(providerCode ? { providerCode } : {}),
         });
       }

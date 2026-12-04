@@ -8,7 +8,7 @@ const form = {
   packageType: 'SMALL', payment: 'cod', shipping: '130',
 };
 
-function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection } = {}) {
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details' } = {}) {
   const calls = [];
   const order = {
     id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
@@ -36,7 +36,10 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     });
     if (url.pathname === '/api/v2/deliveries') {
       if (failure) throw new Error('request timed out');
-      if (rejection) return Response.json({ success: false, errorCode: rejection, message: 'private upstream details' }, { status: 400 });
+      if (rejection) return Response.json({ success: false, errorCode: rejection, message: rejectionMessage }, { status: 400 });
+      if (body.specs?.packageType !== 'Parcel' || !['SMALL', 'MEDIUM', 'LARGE'].includes(body.specs?.size)) {
+        return Response.json({ success: false, errorCode: 777, message: 'Invalid specs.packageType or specs.size' }, { status: 400 });
+      }
       return Response.json({ success: true, data: { _id: 'delivery-1', trackingNumber: 70123456 } });
     }
     throw new Error('Unexpected request');
@@ -130,7 +133,9 @@ test('unavailable districts and unconfirmed orders do not initiate shipping', as
 test('a fully prepaid order creates a shipment with no collection', async () => {
   const service = fixture();
   assert.equal((await service.run({ ...form, payment: 'prepaid' })).status, 201);
-  assert.equal(service.deliveries()[0].body.cod, 0);
+  const { specs, cod } = service.deliveries()[0].body;
+  assert.deepEqual(specs, { packageType: 'Parcel', size: 'SMALL', packageDetails: { description: 'Rou7 Perfume', itemsCount: 2 } });
+  assert.equal(cod, 0);
 });
 
 test('documented Bosta rejections tell the admin what to correct and release the order', async () => {
@@ -139,4 +144,12 @@ test('documented Bosta rejections tell the admin what to correct and release the
     assert.deepEqual(await service.run(form), { status: 422, body: { code, providerCode: rejection } });
     assert.equal(service.order.bosta_state, null);
   }
+});
+
+test('a 777 validation rejection identifies the field without returning private provider text', async () => {
+  const service = fixture({ rejection: 777, rejectionMessage: 'Invalid specs.size for Test Customer, private address' });
+  assert.deepEqual(await service.run({ ...form, payment: 'prepaid' }), {
+    status: 422, body: { code: 'BOSTA_PACKAGE_REJECTED', providerCode: 777 },
+  });
+  assert.equal(service.order.bosta_state, null);
 });
