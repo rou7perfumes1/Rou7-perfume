@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light;
+  --paper: #faf3e6;
+  --panel: #fffaf0;
+  --ink: #28392d;
+  --muted: #576252;
+  --accent: #934d2b;
+  --line: #d9cdb9;
+  font: 16px / 1.5 "Google Sans", sans-serif;
+}
+
+html:lang(ar) { font-family: "Amiri Quran", serif; line-height: 1.55; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+
+.account-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem clamp(.875rem, 4vw, 3rem);
+  border-block-end: 1px solid var(--line);
+}
+
+.account-header a { justify-self: start; color: inherit; text-underline-offset: .25em; }
+.account-header .account-logo { justify-self: center; }
+.account-logo img { display: block; inline-size: auto; block-size: 4.25rem; }
+.account-header button { justify-self: end; }
+
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: .6; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+#accountLanguage, .account-text-button {
+  min-block-size: 2.75rem;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  padding: .25rem .5rem;
+}
+
+.account-page { padding: clamp(1rem, 5vw, 3rem) .875rem; }
+
+.account-panel {
+  margin-inline: auto;
+  max-inline-size: 31rem;
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+}
+
+.account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.account-tabs button {
+  min-block-size: 2.75rem;
+  padding: .375rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  color: var(--ink);
+  background: transparent;
+}
+.account-tabs button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+
+#accountTitle { font-size: clamp(1.75rem, 6vw, 2.25rem); font-weight: 500; margin: 1rem 0 .25rem; }
+#accountIntro { margin: 0 0 1.25rem; color: var(--muted); }
+#customerAccountForm, #customerProfile { display: grid; gap: 1rem; }
+#customerAccountForm label { display: grid; gap: .375rem; }
+#customerAccountForm input {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+#accountSubmit, #customerSignOut {
+  min-block-size: 2.875rem;
+  padding: .5rem 1rem;
+  border: 0;
+  border-radius: .5rem;
+  background: var(--ink);
+  color: var(--panel);
+}
+#customerEmail { font-family: "Google Sans", sans-serif; overflow-wrap: anywhere; }
+#accountFeedback { margin-block: .5rem; color: var(--accent); }
+#accountFeedback:empty { display: none; }
+.account-track { display: inline-block; color: var(--ink); padding: .625rem 0; text-underline-offset: .25em; }

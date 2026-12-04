@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="store-pages.css">
   <link rel="stylesheet" href="visual-editor.css">
   <link rel="stylesheet" href="ivory-storefront.css">
+  <link rel="stylesheet" href="store-navigation.css">
 </head>
 <body class="light">
   <div class="loader" id="loader" aria-label="جاري التحميل">
@@ -36,7 +37,10 @@
     <div class="header-inner">
       <a class="brand" href="index.html" aria-label="رُوح | Rou7 Perfume">
         <div class="brand-logo-wrap">
-          <img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume">
+          <picture>
+            <source media="(max-width: 760px)" srcset="assets/branding/logo-light.png">
+            <img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume">
+          </picture>
         </div>
       </a>
       <div class="header-nav-actions-group">
@@ -51,22 +55,31 @@
             <span class="lang-globe">🌐</span>
             <span id="langText">EN</span>
           </button>
-          <button class="icon-btn" id="cartToggle" aria-label="سلة الشراء">
-            <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <button type="button" class="icon-btn search-toggle" id="searchToggle" aria-label="بحث" data-navigation-label="search" aria-expanded="false" aria-controls="productHeaderSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+          <button type="button" class="icon-btn cart-toggle" id="cartToggle" aria-label="سلة التسوق" data-navigation-label="cart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.5 13h-13L4 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
             <span class="cart-count" id="cartCount">0</span>
           </button>
+          <a class="icon-btn account-header-link" href="account.html" aria-label="تسجيل الدخول / إنشاء حساب" data-navigation-label="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5.5 20c.3-4 2.9-6.5 6.5-6.5s6.2 2.5 6.5 6.5"/></svg></a>
         </div>
-        <button class="icon-btn menu-toggle" id="menuToggle" aria-label="فتح القائمة"><span></span><span></span><span></span></button>
+        <button type="button" class="icon-btn menu-toggle" id="menuToggle" aria-label="القائمة" data-navigation-label="menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobileMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       </div>
     </div>
-    <div class="mobile-menu" id="mobileMenu">
-      <a href="index.html" data-i18n="nav_home">الرئيسية</a>
-      <a href="index.html?page=shop" data-i18n="nav_collection">تسوق العطور</a>
-      <a href="index.html?page=about" data-i18n="nav_story">حكايتنا</a>
-      <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
-      <button id="mobileLangToggle" class="mobile-lang-btn">🌐 <span id="mobileLangText">English</span></button>
-    </div>
+    <dialog class="store-menu" id="mobileMenu" aria-labelledby="mobileMenuTitle"></dialog>
+    <form class="search-bar" id="productHeaderSearch" role="search" action="index.html" method="get">
+      <div class="search-bar-inner">
+        <input type="hidden" name="page" value="shop">
+        <label class="search-input-wrap">
+          <input name="q" type="search" placeholder="ابحث عن عطر…" aria-label="بحث" data-navigation-label="search" required maxlength="120" autocomplete="off">
+        </label>
+        <button class="search-close-btn" type="submit" aria-label="بحث" data-navigation-label="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+        </button>
+        <button class="search-close-btn" type="button" data-close-search data-navigation-label="closeSearch" aria-label="إغلاق البحث">×</button>
+      </div>
+    </form>
   </header>
+  <ul class="store-benefits" id="storeBenefits" aria-label="مزايا التسوق من رُوح" data-navigation-label="benefits"></ul>
 
   <div class="store-preview-note" role="region" aria-label="Store preview">
     <span class="store-preview-message" data-i18n="preview_notice">معاينة خاصة. التغييرات لسه ما اتنشرتش.</span>
@@ -415,6 +428,7 @@
   <script src="analytics.js" defer></script>
   <script src="visual-layout.js" defer></script>
   <script src="store-layout.js" defer></script>
+  <script src="store-navigation.js" defer></script>
   <script src="product.js" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>

@@ -19,6 +19,10 @@
 - **Facebook:** [Rou7 Perfume](https://www.facebook.com/share/1ZeZtRoWD5/)
 - **WhatsApp:** [تواصل مباشر](https://wa.me/message/2YHV6BH76ZRGO1)
 
+## تفعيل حسابات العملاء
+
+اضبط مزوّد SMTP في Supabase Auth لإرسال رسائل تأكيد البريد واستعادة كلمة المرور. فعّل تسجيل العملاء وتأكيد البريد، وأضف `https://rou7-perfumes.vercel.app/account.html` و`https://rou7-perfumes.vercel.app/account.html?mode=recovery` إلى قائمة روابط العودة المسموح بها. استخدم رسالة التأكيد ورابط الاستعادة الافتراضيين من Supabase. اختبر المسارين ببريد عميل تجريبي قبل تفعيل `CUSTOMER_ACCOUNTS_ENABLED=true` في بيئة Production على Vercel. استخدم القيمة نفسها في بيئة معاينة خاصة لاختبار النموذج قبل فتحه للعملاء. [إعداد البريد في Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
+
 ## تفعيل الشحن مع بوسطة
 
 1. نفّذ [تهيئة حقول الشحن](supabase/bosta-shipping.sql) على مشروع Supabase الخاص بالمتجر.

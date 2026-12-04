@@ -1426,6 +1426,7 @@
     if (!productLayoutPreview) localStorage.setItem(LANG_KEY, lang);
     document.documentElement.lang = lang;
     document.documentElement.dir  = lang === 'ar' ? 'rtl' : 'ltr';
+    window.RoohStoreNavigation?.setLanguage(lang);
 
     const langText = $('#langText');
     if (langText) langText.textContent = lang === 'ar' ? 'EN' : 'عربي';
@@ -1603,31 +1604,6 @@
     $('#cartClose')?.addEventListener('click', () => openCartDrawer(false));
     $('#overlay')?.addEventListener('click', () => openCartDrawer(false));
 
-    // ── Mobile Menu (product page) ─────────────────────────────────
-    const menuToggle = $('#menuToggle');
-    const mobileMenu = $('#mobileMenu');
-    if (menuToggle && mobileMenu) {
-      menuToggle.addEventListener('click', () => {
-        const open = !mobileMenu.classList.contains('open');
-        mobileMenu.classList.toggle('open', open);
-        const overlay = $('#overlay');
-        if (overlay) overlay.classList.toggle('open', open);
-        document.body.style.overflow = open ? 'hidden' : '';
-      });
-      $$('#mobileMenu a').forEach(link => link.addEventListener('click', () => {
-        mobileMenu.classList.remove('open');
-        const overlay = $('#overlay');
-        if (overlay) overlay.classList.remove('open');
-        document.body.style.overflow = '';
-      }));
-      $('#overlay')?.addEventListener('click', () => {
-        mobileMenu.classList.remove('open');
-        const overlay = $('#overlay');
-        if (overlay) overlay.classList.remove('open');
-        document.body.style.overflow = '';
-      });
-    }
-
     function canStepCartItem(item, step) {
       if (!item || step <= 0) return true;
       const maxPerItem = window.RoohOrderSecurity?.MAX_ITEM_QTY || 50;
@@ -1704,6 +1680,10 @@
     // 8. Theme & Lang toggles
     $('#langToggle')?.addEventListener('click', () => {
       setLanguage(currentLang === 'ar' ? 'en' : 'ar');
+    });
+    $('#mobileLangToggle')?.addEventListener('click', () => {
+      setLanguage(currentLang === 'ar' ? 'en' : 'ar');
+      window.RoohStoreNavigation?.closeMenu();
     });
 
     $('#themeToggle')?.addEventListener('click', () => {

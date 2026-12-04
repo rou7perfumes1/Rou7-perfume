@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f9f3e7">
+  <title>حسابك في رُوح | Rou7 Perfume</title>
+  <link rel="icon" type="image/png" href="assets/branding/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Google+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="customer-account.css">
+  <script src="constants.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+  <script src="customer-account.js" defer></script>
+</head>
+<body>
+  <header class="account-header">
+    <a href="index.html?page=shop" data-account-copy="shop">العودة للمتجر</a>
+    <a href="index.html" class="account-logo" aria-label="رُوح | Rou7 Perfume"><img src="assets/branding/logo-light.png" alt="رُوح | Rou7 Perfume" width="612" height="531"></a>
+    <button type="button" id="accountLanguage" data-account-copy="language">English</button>
+  </header>
+  <main class="account-page">
+    <section class="account-panel" aria-labelledby="accountTitle">
+      <nav class="account-tabs" id="accountTabs" aria-label="الحساب">
+        <button type="button" data-account-mode="login" data-account-copy="login" aria-pressed="true">تسجيل الدخول</button>
+        <button type="button" data-account-mode="register" data-account-copy="register" aria-pressed="false">إنشاء حساب</button>
+      </nav>
+      <h1 id="accountTitle" tabindex="-1">حسابك في رُوح</h1>
+      <p id="accountIntro">سجّل الدخول ببريدك الإلكتروني.</p>
+      <form method="post" id="customerAccountForm">
+        <label id="accountEmailField">
+          <span data-account-copy="email">البريد الإلكتروني</span>
+          <input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required>
+        </label>
+        <label id="accountPasswordField">
+          <span data-account-copy="password">كلمة المرور</span>
+          <input name="password" type="password" autocomplete="current-password" dir="ltr" required>
+        </label>
+        <button type="submit" id="accountSubmit" disabled>تسجيل الدخول</button>
+      </form>
+      <button type="button" id="accountReset" class="account-text-button" data-account-copy="forgot">نسيت كلمة المرور؟</button>
+      <button type="button" id="accountBack" class="account-text-button" data-account-copy="back" hidden>الرجوع لتسجيل الدخول</button>
+      <div id="customerProfile" hidden>
+        <bdi id="customerEmail"></bdi>
+        <button type="button" id="customerSignOut" data-account-copy="signOut">تسجيل الخروج</button>
+      </div>
+      <p id="accountFeedback" role="status" aria-live="polite"></p>
+      <a href="index.html#tracking" class="account-track" data-account-copy="track">تتبّع طلبك</a>
+    </section>
+  </main>
+</body>
+</html>

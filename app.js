@@ -180,6 +180,8 @@
       reviews_eyebrow: 'تجارب حقيقية',
       reviews_title: 'ماذا يقول <em>عملاء رُوح؟</em>',
       sort_featured: 'الأكثر تميزًا',
+      sort_newest: 'أحدث الإصدارات',
+      sort_bestsellers: 'الأكثر مبيعًا',
       sort_price_asc: 'السعر: من الأقل للأعلى',
       sort_price_desc: 'السعر: من الأعلى للأقل',
       sort_name: 'الاسم أبجدياً',
@@ -349,6 +351,8 @@
       reviews_eyebrow: 'Real Experiences',
       reviews_title: 'What our clients say <em>about Rou7</em>',
       sort_featured: 'Featured',
+      sort_newest: 'Latest Release',
+      sort_bestsellers: 'Best Sellers',
       sort_price_asc: 'Price: Low to High',
       sort_price_desc: 'Price: High to Low',
       sort_name: 'Name Alphabetical',
@@ -616,9 +620,11 @@
     const rawCart = JSON.parse(localStorage.getItem('rooh-cart') || '[]');
     cart = window.RoohOrderSecurity ? window.RoohOrderSecurity.sanitizeCartArray(rawCart) : (Array.isArray(rawCart) ? rawCart : []);
   } catch (_) {}
-  let activeFilter = 'all';
+  const shopParams = new URLSearchParams(location.search);
+  const requestedCategory = storePage === 'shop' ? shopParams.get('category') : null;
+  let activeFilter = ['men', 'women', 'unisex'].includes(requestedCategory) ? requestedCategory : 'all';
   let activeBrand  = 'all';
-  let query = (new URLSearchParams(location.search).get('q') || '').slice(0, 120);
+  let query = (shopParams.get('q') || '').slice(0, 120);
   let toastTimer;
 
   // ── Brands Registry Setup ──────────────────────────────────────────────────
@@ -662,6 +668,7 @@
     currentLang = lang === 'en' ? 'en' : 'ar';
     document.documentElement.lang = currentLang;
     document.documentElement.dir  = currentLang === 'ar' ? 'rtl' : 'ltr';
+    window.RoohStoreNavigation?.setLanguage(currentLang);
 
     const t = I18N[currentLang];
     document.title = t.site_title;
@@ -2280,7 +2287,7 @@
     return norm.trim();
   }
 
-  function getHeroBestSellers(candidates) {
+  function getHeroBestSellers(candidates, fillShowcase = true) {
     const list = [];
     const seen = new Set();
     const pushUnique = p => {
@@ -2299,7 +2306,7 @@
       /best|الأكثر|مبيع|بيست/i.test(String(p.tag || ''))
     ).forEach(pushUnique);
     // 3. Ensure the Best Sellers showcase always has multiple items to flip between
-    if (list.length < 2) {
+    if (fillShowcase && list.length < 2) {
       candidates.slice(0, 5).forEach(pushUnique);
     }
 
@@ -3300,7 +3307,7 @@
       brandSel.innerHTML = optHtml;
     }
 
-    const visible = products.filter(product => {
+    let visible = products.filter(product => {
       if (product.name.startsWith('__system_') || product.in_stock === false) return false;
       const d = unpackProduct(product);
       const bObj = findBrand(d.brand || product.brand);
@@ -3346,7 +3353,11 @@
       });
     } else {
       const sortMode = $('#collectionSort')?.value || 'featured';
-      if (sortMode === 'price-asc') {
+      if (sortMode === 'newest') {
+        visible.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+      } else if (sortMode === 'bestsellers') {
+        visible = getHeroBestSellers(visible, false);
+      } else if (sortMode === 'price-asc') {
         visible.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
       } else if (sortMode === 'price-desc') {
         visible.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
@@ -3444,6 +3455,9 @@
   }
 
   // Collection sort listener
+  const initialSort = storePage === 'shop' ? shopParams.get('sort') : null;
+  if (initialSort === 'newest' || initialSort === 'bestsellers') $('#collectionSort').value = initialSort;
+  $$('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === activeFilter));
   $('#collectionSort')?.addEventListener('change', () => {
     renderProducts();
   });
@@ -4348,7 +4362,7 @@
   themeButton?.addEventListener('click', () => setTheme('light'));
   $('#mobileThemeToggle')?.addEventListener('click', () => {
     setTheme('light');
-    $('#mobileMenu')?.classList.remove('open');
+    window.RoohStoreNavigation?.closeMenu();
   });
 
   // Language switcher listeners
@@ -4358,32 +4372,32 @@
   $('#langToggle')?.addEventListener('click', toggleLanguage);
   $('#mobileLangToggle')?.addEventListener('click', () => {
     toggleLanguage();
-    $('#mobileMenu')?.classList.remove('open');
+    window.RoohStoreNavigation?.closeMenu();
   });
 
-  $('#menuToggle')?.addEventListener('click', () => $('#mobileMenu')?.classList.toggle('open'));
-  $$('#mobileMenu a').forEach(link => link.addEventListener('click', () => $('#mobileMenu').classList.remove('open')));
-
   // ── Search Bar & Live Dropdown Event Handlers ─────────────────────────────
+  function closeHeaderSearch(restoreFocus = false) {
+    const bar = $('#searchBar');
+    if (!bar?.classList.contains('open')) return;
+    bar.classList.remove('open');
+    $('#searchLiveDropdown').hidden = true;
+    const toggle = $('#searchToggle');
+    toggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) toggle.focus();
+  }
+
   $('#searchToggle')?.addEventListener('click', () => {
     const sb = $('#searchBar');
-    sb?.classList.toggle('open');
-    if (sb?.classList.contains('open')) {
-      const input = $('#searchInput');
-      input?.focus();
-      if (input && input.value.trim()) {
-        renderSearchDropdown(input.value.trim());
-      }
-    } else {
-      const dropdown = $('#searchLiveDropdown');
-      if (dropdown) dropdown.hidden = true;
-    }
+    if (sb.classList.contains('open')) return closeHeaderSearch();
+    sb.classList.add('open');
+    $('#searchToggle').setAttribute('aria-expanded', 'true');
+    const input = $('#searchInput');
+    input.focus();
+    if (input.value.trim()) renderSearchDropdown(input.value.trim());
   });
 
   $('#searchClose')?.addEventListener('click', () => {
-    $('#searchBar')?.classList.remove('open');
-    const dropdown = $('#searchLiveDropdown');
-    if (dropdown) dropdown.hidden = true;
+    closeHeaderSearch(true);
     const input = $('#searchInput');
     if (input) input.value = '';
     const clearBtn = $('#searchClearBtn');
@@ -4416,15 +4430,18 @@
   $('#searchInput')?.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      const dropdown = $('#searchLiveDropdown');
-      if (dropdown) dropdown.hidden = true;
-      $('#searchBar')?.classList.remove('open');
+      if (storePage !== 'home' && storePage !== 'shop') {
+        const value = event.target.value.trim();
+        if (!value) return;
+        const href = `index.html?page=shop&q=${encodeURIComponent(value)}#collection`;
+        location.assign(storeLayout?.previewHref(href, storeLayoutPreview) || href);
+        return;
+      }
+      closeHeaderSearch();
       renderProducts();
       scrollToCollection();
     } else if (event.key === 'Escape') {
-      $('#searchBar')?.classList.remove('open');
-      const dropdown = $('#searchLiveDropdown');
-      if (dropdown) dropdown.hidden = true;
+      closeHeaderSearch(true);
     }
   });
 
@@ -4434,9 +4451,7 @@
     const searchToggle = $('#searchToggle');
     if (searchBar?.classList.contains('open')) {
       if (!searchBar.contains(event.target) && !searchToggle?.contains(event.target)) {
-        searchBar.classList.remove('open');
-        const dropdown = $('#searchLiveDropdown');
-        if (dropdown) dropdown.hidden = true;
+        closeHeaderSearch();
       }
     }
   });
@@ -4747,9 +4762,8 @@
     trackingTrigger = null;
   }
 
-  $('#trackingLink')?.addEventListener('click', event => {
-    event.preventDefault();
-    trackingTrigger = event.currentTarget;
+  function openTrackingDialog(trigger) {
+    trackingTrigger = trigger;
     trackingDialog.classList.add('open');
     $('#trackingResult').textContent = '';
     requestAnimationFrame(() => {
@@ -4757,7 +4771,17 @@
         $('#trackingInput').focus({ preventScroll: true });
       }
     });
+  }
+
+  $('#trackingLink')?.addEventListener('click', event => {
+    event.preventDefault();
+    openTrackingDialog(event.currentTarget);
   });
+  $$('[data-open-tracking]').forEach(link => link.addEventListener('click', event => {
+    event.preventDefault();
+    window.RoohStoreNavigation?.closeMenu();
+    openTrackingDialog($('#menuToggle'));
+  }));
   $('#trackingClose')?.addEventListener('click', closeTrackingDialog);
   trackingDialog?.addEventListener('click', event => {
     if (event.target === trackingDialog) closeTrackingDialog();
@@ -4832,6 +4856,8 @@
   if (query && $('#searchInput')) $('#searchInput').value = query;
   if (storePage !== 'home' && $('#brandHeaderStage')) $('#brandHeaderStage').href = 'index.html';
   setLanguage(currentLang, false);
+  if (location.hash === '#tracking') openTrackingDialog($('#trackingLink'));
+  else if (location.hash === '#brands' && storePage === 'shop') $('#brands').scrollIntoView({ block: 'start' });
 
   // ── Robust Loader Dismissal & Keyboard Controls ─────────────────────────
   function dismissLoader() {
@@ -4856,7 +4882,7 @@
   function initHeaderBrandCinema() {
     const stage = document.getElementById('brandHeaderStage');
     if (!stage) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 760px)').matches) return;
 
     let endTimer = null;
     const play = () => {
@@ -4894,8 +4920,7 @@
       drawer(false);
       $('#checkoutModal')?.classList.remove('open');
       closeTrackingDialog();
-      $('#mobileMenu')?.classList.remove('open');
-      $('#searchBar')?.classList.remove('open');
+      closeHeaderSearch();
         if (typeof closeProductDetailModal === 'function') closeProductDetailModal();
       if (typeof closeScentQuiz === 'function') closeScentQuiz();
     }

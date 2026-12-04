@@ -1,0 +1,239 @@
+.store-benefits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-inline-size: 72rem;
+  margin: .75rem auto;
+  padding: .625rem .5rem;
+  inline-size: calc(100% - 2rem);
+  list-style: none;
+  border-radius: .75rem;
+  background: var(--rooh-ink-deep, #28392d);
+  color: #fff8ed;
+}
+
+.store-benefits:empty { display: none; }
+
+.store-benefits li {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  padding-inline: .5rem;
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.store-benefits li + li { border-inline-start: 1px solid #fff8ed36; }
+
+.store-benefits svg,
+.store-menu svg,
+#productHeaderSearch button svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.store-benefits svg { color: #eac29d; }
+
+.store-menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  inset-inline: 0 auto;
+  margin: 0;
+  padding: env(safe-area-inset-top, 0px) 1.25rem env(safe-area-inset-bottom, 0px);
+  inline-size: min(25rem, calc(100% - 1.25rem));
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--rooh-bg, #f5ecdc);
+  color: var(--rooh-ink-deep, #28392d);
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+}
+
+.store-menu::backdrop { background: rgb(28 33 25 / 48%); }
+html.store-menu-open { overflow: hidden; }
+
+.store-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-block-size: 4.5rem;
+  padding-block: .5rem;
+  border-block-end: 2px solid var(--rooh-accent, #934d2b);
+}
+
+.store-menu-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.store-menu-close {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.store-menu :is(a, #mobileLangToggle) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 2.875rem;
+  padding: .375rem .25rem;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  color: inherit;
+  background: transparent;
+  font-size: 1rem;
+  line-height: 1.45;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.store-menu a svg { inline-size: 1.125rem; block-size: 1.125rem; }
+html[dir="rtl"] .store-menu a svg { transform: scaleX(-1); }
+.store-menu a:hover, .store-menu button:hover { color: var(--rooh-accent, #934d2b); }
+.store-menu :is(a, button):focus-visible { outline: 2px solid var(--rooh-accent, #934d2b); outline-offset: -2px; }
+
+.store-menu-shortcuts {
+  margin-block: .875rem 1.25rem;
+  padding-inline: .625rem;
+  border-radius: .625rem;
+  background: rgb(255 251 240 / 62%);
+}
+
+.store-menu-shortcuts #mobileLangToggle { inline-size: 100%; border: 0; }
+
+.site-header #productHeaderSearch .search-close-btn {
+  display: grid;
+  place-items: center;
+}
+
+.site-header .search-bar :is(.search-input-wrap, input[type="search"]) { min-inline-size: 0; }
+.site-header .search-bar button { min-inline-size: 2.75rem; min-block-size: 2.75rem; }
+.site-header #productHeaderSearch input[type="search"] { inline-size: 100%; }
+
+#brands { scroll-margin-block-start: .75rem; }
+
+@media (max-width: 760px) {
+  html { scroll-padding-block-start: 6.25rem; }
+
+  .site-header,
+  .site-header.is-scrolled {
+    background: #f9f3e7 !important;
+    box-shadow: none;
+    border-block-end: 1px solid #28392d22;
+  }
+
+  .site-header .header-inner {
+    display: grid;
+    grid-template-columns: 5.75rem minmax(0, 1fr) 5.75rem;
+    grid-template-areas: "menu logo actions";
+    align-items: center;
+    gap: .25rem;
+    block-size: 5.75rem;
+    padding: 0 .75rem;
+  }
+
+  .site-header .header-nav-actions-group { display: contents; }
+  .site-header :is(.desktop-nav, #langToggle, .account-header-link, .brand-cinema, .brand-rewrite-svg) { display: none; }
+
+  .site-header .header-inner .brand {
+    grid-area: logo;
+    justify-self: center;
+    justify-content: center;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: auto;
+  }
+
+  .site-header .brand-logo-wrap { block-size: auto; max-inline-size: 100%; }
+  .site-header .brand-logo-wrap picture { display: block; }
+
+  .site-header .header-inner .brand-logo {
+    display: block;
+    inline-size: auto;
+    max-inline-size: 100%;
+    block-size: 4.625rem;
+    margin: 0;
+    animation: none;
+  }
+
+  .site-header .header-actions {
+    grid-area: actions;
+    display: flex;
+    justify-content: flex-end;
+    gap: .25rem;
+  }
+
+  .site-header #menuToggle { grid-area: menu; justify-self: start; }
+
+  .site-header .header-inner :is(#menuToggle, #searchToggle, #cartToggle) {
+    box-sizing: border-box;
+    display: grid !important;
+    place-items: center;
+    flex: none;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #28392d2e;
+    border-radius: .75rem;
+    background: #fffaf0;
+    color: var(--rooh-ink-deep, #28392d);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .site-header .header-inner :is(#menuToggle, #searchToggle, #cartToggle) svg {
+    inline-size: 1.625rem;
+    block-size: 1.625rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .site-header .cart-count {
+    inset-block-start: -.25rem;
+    inset-inline-end: -.25rem;
+    inset-inline-start: auto;
+  }
+
+  .store-benefits {
+    margin-block: .625rem .75rem;
+    inline-size: calc(100% - 1.5rem);
+  }
+
+  .store-benefits li {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: .25rem;
+    padding-inline: .25rem;
+    font-size: clamp(.6875rem, 2.9vw, .875rem);
+  }
+
+  .store-benefits svg { inline-size: 1.375rem; block-size: 1.375rem; }
+}
