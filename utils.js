@@ -253,7 +253,8 @@ function unpackProduct(p) {
     discount_badge:   p.discount_badge || meta.discount_badge || '',
     stock_quantity:   p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
     in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
-    images:           Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : []))
+    images:           Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
+    sizes:            Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) ? meta.sizes : [])
   };
 }
 
@@ -452,63 +453,63 @@ function parseSeasons(seasonsStr, accordsStr = '') {
 // ──────────────────────────────────────────────
 // Product Price Computation
 // ──────────────────────────────────────────────
-function computeProductPrice(p, campaignData = null) {
-  if (!p) return { price: 0, originalPrice: 0, hasDiscount: false, discountPercent: 0, discountBadge: '', savedAmount: 0 };
-
-  const originalPrice = Number(p.price || 0);
+function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar') {
+  if (!p) return { price: 0, originalPrice: 0, hasDiscount: false, discountPercent: 0, discountBadge: '', savedAmount: 0, selectedSize: null };
   const d = unpackProduct(p);
-
-  const rawSale = Number(p.sale_price !== undefined && p.sale_price !== null ? p.sale_price : d.sale_price);
-  const hasCustomSale = Boolean(rawSale && rawSale > 0 && rawSale < originalPrice);
-
-  const camp = campaignData || window.currentAnnouncements || {};
-  const isGlobalActive = Boolean(camp.storewide_discount_active);
+  const activeSize = typeof sizeIndex === 'number' ? d.sizes[sizeIndex] : null;
+  const originalPrice = Number((activeSize ? activeSize.price : p.price) || 0);
+  const rawSale = Number(activeSize?.sale_price ?? d.sale_price);
+  const hasCustomSale = rawSale > 0 && rawSale < originalPrice;
+  const camp = campaignData || {};
   const globalPct = Number(camp.storewide_discount_percent) || 0;
-  const globalScope = camp.storewide_discount_scope || 'only_no_custom';
-  const globalBadge = camp.storewide_discount_badge || (globalPct ? (window.currentLang === 'ar' ? `خصم ${globalPct}%` : `${globalPct}% OFF`) : '');
-
-  let activePrice = originalPrice;
-  let hasDiscount = false;
-  let discountPercent = 0;
-  let discountBadge = '';
-
-  if (hasCustomSale) {
-    if (isGlobalActive && globalPct > 0 && globalScope === 'all') {
-      const globalCalc = Math.round(originalPrice * (1 - globalPct / 100));
-      if (globalCalc < rawSale) {
-        activePrice = globalCalc;
-        hasDiscount = true;
-        discountPercent = globalPct;
-        discountBadge = globalBadge;
-      } else {
-        activePrice = rawSale;
-        hasDiscount = true;
-        discountPercent = Math.round(((originalPrice - rawSale) / originalPrice) * 100);
-        discountBadge = d.discount_badge || (window.currentLang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`);
-      }
-    } else {
-      activePrice = rawSale;
-      hasDiscount = true;
-      discountPercent = Math.round(((originalPrice - rawSale) / originalPrice) * 100);
-      discountBadge = d.discount_badge || (window.currentLang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`);
-    }
-  } else if (isGlobalActive && globalPct > 0) {
-    activePrice = Math.round(originalPrice * (1 - globalPct / 100));
-    hasDiscount = true;
-    discountPercent = globalPct;
-    discountBadge = globalBadge;
-  }
-
-  const savedAmount = hasDiscount ? (originalPrice - activePrice) : 0;
+  const globalPrice = Math.round(originalPrice * (1 - globalPct / 100));
+  const useGlobal = camp.storewide_discount_active && globalPct > 0 &&
+    (!hasCustomSale || (camp.storewide_discount_scope === 'all' && globalPrice < rawSale));
+  const price = useGlobal ? globalPrice : hasCustomSale ? rawSale : originalPrice;
+  const hasDiscount = Boolean(useGlobal || hasCustomSale);
+  const savedAmount = originalPrice - price;
+  const discountPercent = useGlobal ? globalPct : hasCustomSale ? Math.round(savedAmount / originalPrice * 100) : 0;
+  const defaultBadge = lang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`;
 
   return {
-    price: activePrice,
+    price,
     originalPrice,
     hasDiscount,
     discountPercent,
-    discountBadge,
-    savedAmount
+    discountBadge: hasDiscount ? (useGlobal ? camp.storewide_discount_badge : d.discount_badge) || defaultBadge : '',
+    savedAmount,
+    selectedSize: activeSize?.size || null
   };
+}
+
+function parseProductCost(value) {
+  if (value == null || value === '') return null;
+  const cost = Number(value);
+  return Number.isFinite(cost) && cost >= 0 ? cost : null;
+}
+
+function buildProductPricing(sizes, sizeCosts, basePrice, baseSale, baseCost) {
+  const price = Number(sizes[0]?.price ?? basePrice) || 0;
+  const sale = Number(baseSale);
+  if (!sizes.length) {
+    const cost = parseProductCost(baseCost);
+    return { price, salePrice: sale > 0 && sale < price ? sale : null, cost, storedCost: cost };
+  }
+
+  const costs = Object.fromEntries(sizeCosts
+    .map(([size, value]) => [size, parseProductCost(value)])
+    .filter(([, cost]) => cost !== null));
+  const cost = Object.hasOwn(costs, sizes[0].size) ? costs[sizes[0].size] : null;
+  // Store costs under the private cost_price key, never inside publicly projected sizes.
+  const storedCost = { amount: cost, sizes: costs };
+  return { price, salePrice: null, cost, storedCost };
+}
+
+function getPriceMargin(price, rawCost) {
+  const cost = parseProductCost(rawCost);
+  if (cost === null || !Number.isFinite(price) || price <= 0) return null;
+  const profit = Math.round((price - cost) * 100) / 100;
+  return { profit, margin: Math.round(profit / price * 1000) / 10 };
 }
 
 // ──────────────────────────────────────────────
@@ -626,6 +627,8 @@ if (typeof window !== 'undefined') {
     getAccordMeta,
     parseSeasons,
     computeProductPrice,
+    buildProductPricing,
+    getPriceMargin,
     compressImage,
     sanitizeMediaUrl,
     sanitizeCsvCell,
@@ -639,6 +642,9 @@ if (typeof module !== 'undefined' && module.exports) {
     escapeHtml,
     sanitizeMediaUrl,
     sanitizeCsvCell,
-    validateProductVariants
+    validateProductVariants,
+    computeProductPrice,
+    buildProductPricing,
+    getPriceMargin
   };
 }

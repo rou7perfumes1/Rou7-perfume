@@ -2644,67 +2644,7 @@
   }
 
   function computeProductPrice(p, campaignData = currentAnnouncements, sizeIndex = 0) {
-    if (!p) return { price: 0, originalPrice: 0, hasDiscount: false, discountPercent: 0, discountBadge: '', savedAmount: 0, selectedSize: null };
-
-    const d = unpackProduct(p);
-    const hasSizes = Array.isArray(d.sizes) && d.sizes.length > 0;
-    const activeSize = (sizeIndex !== null && typeof sizeIndex === 'number' && hasSizes && d.sizes[sizeIndex]) ? d.sizes[sizeIndex] : null;
-
-    const originalPrice = activeSize ? Number(activeSize.price || 0) : Number(p.price || 0);
-    const rawSale = activeSize && activeSize.sale_price !== undefined && activeSize.sale_price !== null
-      ? Number(activeSize.sale_price)
-      : Number(p.sale_price !== undefined && p.sale_price !== null ? p.sale_price : d.sale_price);
-    const hasCustomSale = Boolean(rawSale && rawSale > 0 && rawSale < originalPrice);
-
-    const camp = campaignData || currentAnnouncements || {};
-    const isGlobalActive = Boolean(camp.storewide_discount_active);
-    const globalPct = Number(camp.storewide_discount_percent) || 0;
-    const globalScope = camp.storewide_discount_scope || 'only_no_custom';
-    const globalBadge = camp.storewide_discount_badge || (globalPct ? (currentLang === 'ar' ? `خصم ${globalPct}%` : `${globalPct}% OFF`) : '');
-
-    let activePrice = originalPrice;
-    let hasDiscount = false;
-    let discountPercent = 0;
-    let discountBadge = '';
-
-    if (hasCustomSale) {
-      if (isGlobalActive && globalPct > 0 && globalScope === 'all') {
-        const globalCalc = Math.round(originalPrice * (1 - globalPct / 100));
-        if (globalCalc < rawSale) {
-          activePrice = globalCalc;
-          hasDiscount = true;
-          discountPercent = globalPct;
-          discountBadge = globalBadge;
-        } else {
-          activePrice = rawSale;
-          hasDiscount = true;
-          discountPercent = Math.round(((originalPrice - rawSale) / originalPrice) * 100);
-          discountBadge = d.discount_badge || (currentLang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`);
-        }
-      } else {
-        activePrice = rawSale;
-        hasDiscount = true;
-        discountPercent = Math.round(((originalPrice - rawSale) / originalPrice) * 100);
-        discountBadge = d.discount_badge || (currentLang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`);
-      }
-    } else if (isGlobalActive && globalPct > 0) {
-      activePrice = Math.round(originalPrice * (1 - globalPct / 100));
-      hasDiscount = true;
-      discountPercent = globalPct;
-      discountBadge = globalBadge;
-    }
-
-    const savedAmount = hasDiscount ? (originalPrice - activePrice) : 0;
-
-    return {
-      price: activePrice,
-      originalPrice,
-      hasDiscount,
-      discountPercent,
-      discountBadge,
-      savedAmount,
-      selectedSize: activeSize ? (activeSize.size || null) : null
-    };
+    return window.RoohUtils.computeProductPrice(p, campaignData || currentAnnouncements, sizeIndex, currentLang);
   }
 
   function getAccordDotColor(name) {
@@ -3638,7 +3578,7 @@
       }
     }
 
-    return { price: activePrice, originalPrice, hasDiscount };
+    return { price: activePrice, originalPrice, hasDiscount, selectedSize: pricing.selectedSize };
   }
 
   function updateCheckoutPage(count, total) {
@@ -4555,7 +4495,9 @@
           governorate: governorate.selectedOptions[0]?.dataset.locationNameAr || '',
           district: district.selectedOptions[0]?.dataset.locationNameAr || '',
           address: address.value,
-          cart,
+          cart: cart.map(row => row.is_custom_box || row.selectedSize
+            ? row
+            : { ...row, selectedSize: resolveCartItemPricing(row).selectedSize }),
           giftTiers: GIFT_TIERS,
         })
         : null;

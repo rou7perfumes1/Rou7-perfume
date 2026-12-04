@@ -842,15 +842,51 @@ body.light .btn-action.btn-duplicate:hover {
   gap: 8px;
   margin-bottom: 8px;
 }
+.single-product-pricing {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.single-product-pricing legend {
+  margin-block-end: 6px;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
 .admin-size-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   gap: 10px;
   align-items: flex-end;
   background: var(--surface);
   padding: 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
+}
+.single-product-pricing .admin-size-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+}
+.admin-size-margin {
+  grid-column: 1 / -1;
+  line-height: 1.5;
+}
+.admin-size-margin,
+.admin-product-cost {
+  color: #246348;
+  font-size: 12px;
+}
+.admin-size-margin.is-loss,
+.admin-product-cost.is-loss {
+  color: #a2352a;
+}
+.admin-price-box + .admin-price-box {
+  border-block-start: 1px solid var(--admin-line);
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+}
+.admin-price-size {
+  font-size: 12px;
+  color: var(--admin-muted);
 }
 .admin-size-row label {
   font-size: 11px;
@@ -878,7 +914,7 @@ body.light .btn-action.btn-duplicate:hover {
   background: rgba(255, 118, 117, 0.15);
   border-color: var(--color-accent-light);
 }
-.sizes-foot-note {
+.sizes-foot-note:not([hidden]) {
   display: block;
   font-size: 10.5px;
   color: var(--admin-muted);

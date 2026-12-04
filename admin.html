@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Lalezar&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=mobile-sections"><link rel="stylesheet" href="luxury-glass.css">
+  <link rel="stylesheet" href="admin.css?v=size-pricing"><link rel="stylesheet" href="luxury-glass.css">
   <link rel="stylesheet" href="store-editor.css?v=mobile-sections">
 </head>
 <body class="light">
@@ -215,9 +215,7 @@
               <label>شارة العرض (Badge)
                 <input id="spotlightBadgeInput" name="spotlight_badge" maxlength="40" placeholder="مثال: ✨ مختاراتنا اليوم أو خصم ٢٥٪">
               </label>
-              <label>سعر العرض الخاص <span>(ج.م)</span>
-                <input id="spotlightPriceInput" name="spotlight_price" type="number" min="0" placeholder="اتركه فارغاً لاعتماد السعر الأصلي">
-              </label>
+              <p class="sizes-foot-note">سعر عطر اليوم بيتحدد من «الأسعار والأحجام» في تعديل العطر.</p>
             </div>
 
             <label style="margin-bottom: 12px;">عنوان مخصص للعرض <span>(اختياري)</span>
@@ -635,10 +633,10 @@
               <strong id="finTotalCost" style="color:#e74c3c;">٠ ج.م</strong>
             </div>
             <div class="fin-row fin-total">
-              <span>صافي الأرباح المحققة:</span>
+              <span>أرباح المنتجات التقديرية</span>
               <strong id="finNetProfit" style="color:#2ecc71;">٠ ج.م</strong>
             </div>
-            <small class="fin-note">* ملاحظة: حساب التكلفة والأرباح يعتمد على "سعر الشراء" المُدخل في بطاقة كل عطر.</small>
+            <small class="fin-note">الربح محسوب من سعر البيع المسجّل في الطلب وتكلفة الحجم الحالية، قبل مصاريف الشحن.</small>
           </div>
         </div>
       </div>
@@ -799,8 +797,8 @@
         <form id="productForm">
           <input type="hidden" id="productId" name="id">
           <nav class="product-editor-jumps" aria-label="حقول العطر" data-admin-label-ar="حقول العطر" data-admin-label-en="Fragrance fields">
-            <button type="button" data-product-jump="productDetailsFields" data-admin-ar="البيانات والسعر" data-admin-en="Details &amp; price">البيانات والسعر</button>
-            <button type="button" data-product-jump="prodSizesPanel" data-admin-ar="التقسيمات" data-admin-en="Sizes">التقسيمات</button>
+            <button type="button" data-product-jump="productDetailsFields" data-admin-ar="البيانات" data-admin-en="Details">البيانات</button>
+            <button type="button" data-product-jump="prodSizesPanel" data-admin-ar="الأسعار والأحجام" data-admin-en="Sizes &amp; prices">الأسعار والأحجام</button>
             <button type="button" data-product-jump="productNotesFields" data-admin-ar="الوصف والنوتات" data-admin-en="Scent notes">الوصف والنوتات</button>
             <button type="button" data-product-jump="productImagesFields" data-admin-ar="الصور" data-admin-en="Photos">الصور</button>
             <button type="button" data-product-jump="productStockFields" data-admin-ar="المخزون" data-admin-en="Stock">المخزون</button>
@@ -843,12 +841,6 @@
             </label>
           </div>
           <div class="form-row">
-            <label>سعر البيع للجمهور (ج.م) *
-              <input id="prodPrice" name="price" type="number" step="0.01" min="0" required placeholder="مثال: 350">
-            </label>
-            <label>سعر الشراء / التكلفة (ج.م)
-              <input id="prodCostPrice" name="cost_price" type="number" step="0.01" min="0" placeholder="مثال: 200">
-            </label>
             <label>مصدر البضاعة / المورد
               <select id="prodSupplierSource" name="supplier_source">
                 <option value="المصدر 1">المصدر 1 (المورد الأول)</option>
@@ -883,48 +875,13 @@
             </label>
           </div>
 
-          <!-- Real-Time Profit Calculation Panel -->
-          <div id="prodProfitBox" style="background: rgba(46, 204, 113, 0.08); border: 1px solid rgba(46, 204, 113, 0.25); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-            <div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px;">
-              <span>📈</span>
-              <strong>حساب الأرباح التلقائي:</strong>
-              <span id="profitSummaryText" style="color: #2ecc71; font-weight: 600;">أدخل سعر الشراء لحساب صافي الربح وهامش الربح تلقائياً.</span>
-            </div>
-            <div style="font-size: 11px; color: var(--admin-muted);" id="profitFormulaHint">
-              (سعر البيع الفعلي − سعر الشراء)
-            </div>
-          </div>
-
-          <!-- Product Discount Box -->
-          <div class="prod-discount-panel" style="background: rgba(245, 165, 173, 0.04); border: 1px dashed rgba(245, 165, 173, 0.3); border-radius: 10px; padding: 14px; margin-bottom: 14px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-              <strong style="font-size: 13px; color: var(--admin-accent); display: flex; align-items: center; gap: 6px;">
-                <span>🏷️</span> خصم / عرض خاص على هذا العطر
-              </strong>
-              <small style="font-size: 11px; color: var(--admin-muted);">(اتركه فارغاً إذا لم يكن عليه خصم)</small>
-            </div>
-            <div class="form-row" style="margin-bottom: 6px;">
-              <label>سعر البيع بعد الخصم (ج.م)
-                <input id="prodSalePrice" name="sale_price" type="number" step="0.01" min="0" placeholder="مثال: 280">
-              </label>
-              <label>نسبة الخصم % <small style="opacity:.6">(تلقائية)</small>
-                <input id="prodDiscountPercent" type="number" min="1" max="99" placeholder="مثال: 20">
-              </label>
-              <label>شارة الخصم <small style="opacity:.6">(Badge)</small>
-                <input id="prodDiscountBadge" name="discount_badge" placeholder="مثال: خصم 20% أو عرض خاص">
-              </label>
-            </div>
-            <div id="prodDiscountFeedback" style="font-size: 11.5px; color: var(--admin-accent); padding: 4px 6px; display: none;"></div>
-          </div>
-
-          <!-- Multi-Sizes & Pricing Panel (أحجام العطر وأسعارها) -->
           <div class="prod-sizes-panel" id="prodSizesPanel" tabindex="-1">
             <div class="sizes-panel-head">
               <div class="sizes-head-title">
                 <span class="sizes-icon">🧴</span>
                 <div>
-                  <strong>الأحجام والتقسيمات</strong>
-                  <p>أضف حجم كل تقسيمة بالملي وحدد سعر بيعها بالجنيه. العميل بيختار الحجم من صفحة العطر.</p>
+                  <strong>الأسعار والأحجام</strong>
+                  <p>سجّل سعر البيع والتكلفة لكل حجم بالجنيه. أضف أي مصاريف تعبئة للحجم ضمن تكلفته.</p>
                 </div>
               </div>
               <button type="button" class="button button-outline btn-add-size" id="btnAddSizeRow">
@@ -944,11 +901,27 @@
               <button type="button" class="quick-size-btn" data-preset-size="200">+ 200 مل</button>
             </div>
 
-            <div id="adminSizesContainer" class="admin-sizes-container">
-              <!-- Dynamic size rows rendered via JS -->
-            </div>
+            <fieldset id="singleProductPricing" class="single-product-pricing">
+              <legend>عبوة واحدة بدون حجم محدد</legend>
+              <div class="admin-size-row">
+                <label>سعر البيع (ج.م)
+                  <input id="prodPrice" type="number" step="0.01" min="0" required placeholder="مثال: 350">
+                </label>
+                <label>السعر بعد الخصم
+                  <input id="prodSalePrice" type="number" step="0.01" min="0" placeholder="اختياري">
+                </label>
+                <label>تكلفة العبوة
+                  <input id="prodCostPrice" type="number" step="0.01" min="0" placeholder="اختياري">
+                </label>
+                <output class="admin-size-margin"></output>
+              </div>
+            </fieldset>
+            <div id="adminSizesContainer" class="admin-sizes-container"></div>
             <p id="productVariantsError" class="product-variants-error" role="alert" hidden></p>
-            <small class="sizes-foot-note">لو بتبيع العبوة الكاملة، ضيف حجمها وسعرها هنا كمان. أول حجم في القائمة هو الاختيار الافتراضي. لو القائمة فاضية، بيتعرض السعر الأساسي.</small>
+            <small id="productSizeNote" class="sizes-foot-note" hidden>أول حجم هو اللي بيظهر للعميل بشكل افتراضي. لو بتبيع العبوة الكاملة والتقسيمات، ضيف العبوة الكاملة ضمن الأحجام.</small>
+            <label>شارة الخصم (اختياري)
+              <input id="prodDiscountBadge" name="discount_badge" placeholder="مثال: عرض خاص">
+            </label>
           </div>
 
           <!-- Gift Box Details (إعدادات بوكسات الهدايا والتجميع) -->
@@ -1330,7 +1303,7 @@
   </div>
 
   <script src="constants.js"></script>
-  <script src="utils.js"></script>
+  <script src="utils.js?v=size-pricing"></script>
   <script src="privacy-utils.js"></script>
   <script src="upload-security.js"></script>
   <script src="perfume-i18n.js"></script>
@@ -1340,7 +1313,7 @@
   <script src="store-layout.js"></script>
   <script src="store-editor.js"></script>
   <script src="admin-bosta.js"></script>
-  <script src="admin.js?v=mobile-sections"></script>
+  <script src="admin.js?v=size-pricing"></script>
   <script src="luxury-motion.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>
 </body>

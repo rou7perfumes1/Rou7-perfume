@@ -703,7 +703,6 @@
     // Spotlight Preview
     const spotlightSel = $('#spotlightPerfumeSelect');
     const spotlightBadgeInput = $('#spotlightBadgeInput');
-    const spotlightPriceInput = $('#spotlightPriceInput');
     const spotlightActiveInput = $('#spotlightActiveInput');
     const spotlightCard = $('#spotlightPreviewCard');
     const spotlightNameEl = $('#spotlightPreviewName');
@@ -719,12 +718,8 @@
         if (spotlightBadgeEl) spotlightBadgeEl.textContent = spotlightBadgeInput?.value.trim() || '✨ عطر اليوم';
         if (spotlightImgEl) { const sUrl = safeMediaUrl(targetProd.image_url, ''); if (sUrl) spotlightImgEl.src = sUrl; }
         if (spotlightPriceEl) {
-          const offerPrice = Number(spotlightPriceInput?.value);
-          if (offerPrice && offerPrice < targetProd.price) {
-            spotlightPriceEl.innerHTML = `<span style="color:var(--admin-accent); font-size:13px; font-weight:700;">${arabicNum(offerPrice)} ج.م</span> <del style="opacity:0.6; font-size:10px; margin-inline-start:4px;">${arabicNum(targetProd.price)} ج.م</del> (وفر ${arabicNum(targetProd.price - offerPrice)} ج.م)`;
-          } else {
-            spotlightPriceEl.textContent = `${arabicNum(targetProd.price)} ج.م`;
-          }
+          const pricing = window.RoohUtils.computeProductPrice(targetProd, campaignRaw, 0, adminLang);
+          spotlightPriceEl.textContent = money(pricing.price);
         }
       }
       if (spotlightActiveInput) {
@@ -774,7 +769,6 @@
     if ($('#promoActiveInput')) $('#promoActiveInput').checked = data.promo_active !== false;
     if ($('#spotlightPerfumeSelect') && data.spotlight_perfume_id) $('#spotlightPerfumeSelect').value = data.spotlight_perfume_id;
     if ($('#spotlightBadgeInput')) $('#spotlightBadgeInput').value = data.spotlight_badge || '';
-    if ($('#spotlightPriceInput')) $('#spotlightPriceInput').value = data.spotlight_price !== undefined ? data.spotlight_price : '';
     if ($('#spotlightTitleInput')) $('#spotlightTitleInput').value = data.spotlight_title || '';
     if ($('#spotlightDescInput')) $('#spotlightDescInput').value = data.spotlight_desc || '';
     if ($('#spotlightActiveInput')) $('#spotlightActiveInput').checked = data.spotlight_active !== false;
@@ -815,8 +809,10 @@
             campaignRaw = data;
             populateCampaignInputs({
               ...defaultCampaign,
-              ...data
+                ...data
             });
+            if (currentProducts.length) renderProductsTable();
+            syncProfitFeedback();
             try {
               localStorage.setItem(campaignKey, JSON.stringify(data));
               localStorage.setItem('rooh-announcements', JSON.stringify(data));
@@ -835,6 +831,8 @@
     const latest = await window.RoohPrivacy.fetchPublicConfig(SUPABASE_URL, SUPABASE_ANON, name);
     campaignRaw = await savePublicConfiguration(name, { ...latest, ...changes }, latest != null);
     cacheCampaignPayload(campaignRaw);
+    if (currentProducts.length) renderProductsTable();
+    syncProfitFeedback();
   }
 
   async function savePublicConfiguration(name, value, exists) {
@@ -884,7 +882,7 @@
         promo_active: $('#promoActiveInput')?.checked !== false,
         spotlight_perfume_id: $('#spotlightPerfumeSelect')?.value || '',
         spotlight_badge: $('#spotlightBadgeInput')?.value.trim() || '✨ عطر اليوم المميز',
-        spotlight_price: $('#spotlightPriceInput')?.value ? Number($('#spotlightPriceInput').value) : '',
+        spotlight_price: '',
         spotlight_title: $('#spotlightTitleInput')?.value.trim() || '',
         spotlight_desc: $('#spotlightDescInput')?.value.trim() || '',
         spotlight_active: $('#spotlightActiveInput')?.checked !== false,
@@ -1100,27 +1098,18 @@
       });
     }
 
-    // Build product maps for price and cost lookup
-    const productCostMap = new Map();
-    const productPriceMap = new Map();
-    const productObjMap = new Map();
+    const productById = new Map();
+    const productByName = new Map();
     (currentProducts || []).forEach(p => {
-      const d = unpackProductDetails(p);
-      const c = parseFloat(d.cost_price || p.cost_price) || 0;
-      const s = parseFloat(d.sale_price || p.sale_price) || parseFloat(p.price) || 0;
-      productCostMap.set(String(p.id), c);
-      productPriceMap.set(String(p.id), s);
-      productObjMap.set(String(p.id), p);
-      if (p.name) {
-        const normName = p.name.trim().toLowerCase();
-        productCostMap.set(normName, c);
-        productPriceMap.set(normName, s);
-        productObjMap.set(normName, p);
-      }
+      const record = { product: p, details: unpackProductDetails(p) };
+      productById.set(String(p.id), record);
+      if (p.name) productByName.set(p.name.trim().toLowerCase(), record);
     });
 
     let totalRevenue = 0;
     let totalEstimatedCost = 0;
+    let costedRevenue = 0;
+    let costedUnits = 0;
     let totalBottlesSold = 0;
     const perfumeLeaderboard = new Map();
     const statusCounts = {
@@ -1146,54 +1135,66 @@
         const pPrice = parseFloat(item.price) || 0;
         totalBottlesSold += q;
 
-        let itemCost = 0;
-        let pObj = null;
-        if (item.id && productCostMap.has(String(item.id))) {
-          itemCost = productCostMap.get(String(item.id));
-          pObj = productObjMap.get(String(item.id));
-        } else if (item.name && productCostMap.has(item.name.trim().toLowerCase())) {
-          itemCost = productCostMap.get(item.name.trim().toLowerCase());
-          pObj = productObjMap.get(item.name.trim().toLowerCase());
+        const entry = productById.get(String(item.id)) || productByName.get(String(item.name || '').trim().toLowerCase());
+        const product = entry?.product;
+        const details = entry?.details;
+        const sizeLabel = String(item.selected_size || item.selectedSize || item.size || '').trim();
+        const size = sizeLabel
+          ? details?.sizes.find(option => String(option.size).trim() === sizeLabel)
+          : details?.sizes[0];
+        const itemCost = size ? getSizeCost(details, size, product.price) : sizeLabel ? null : details?.cost_price;
+        const itemRev = pPrice * q;
+        const profit = st === 'cancelled' ? null : window.RoohUtils.getPriceMargin(pPrice, itemCost);
+        const itemTotCost = profit ? Number(itemCost) * q : 0;
+        if (profit) {
+          totalEstimatedCost += itemTotCost;
+          costedRevenue += itemRev;
+          costedUnits += q;
         }
 
-        const itemRev = pPrice > 0 ? (pPrice * q) : (orderTotal);
-        const itemTotCost = itemCost * q;
-        totalEstimatedCost += itemTotCost;
-
-        const perfumeKey = item.name || (pObj ? pObj.name : 'عطر رُوح');
+        const name = item.name || product?.name || 'عطر رُوح';
+        const perfumeKey = JSON.stringify([item.id || name, sizeLabel]);
         if (!perfumeLeaderboard.has(perfumeKey)) {
           perfumeLeaderboard.set(perfumeKey, {
-            name: perfumeKey,
-            image: pObj ? pObj.image_url : null,
-            sellingPrice: pPrice || (pObj ? pObj.price : 0),
+            name: sizeLabel ? `${name} · ${sizeLabel}` : name,
+            image: product?.image_url,
             costPrice: itemCost,
             unitsSold: 0,
             revenue: 0,
+            costedRevenue: 0,
+            costedUnits: 0,
             profit: 0
           });
         }
         const record = perfumeLeaderboard.get(perfumeKey);
         record.unitsSold += q;
         record.revenue += itemRev;
-        record.profit += (itemRev - itemTotCost);
+        if (profit) {
+          record.costedRevenue += itemRev;
+          record.costedUnits += q;
+          record.profit += itemRev - itemTotCost;
+        }
       });
     });
 
-    const netProfit = totalRevenue - totalEstimatedCost;
-    const profitMargin = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : 0;
+    const netProfit = costedRevenue - totalEstimatedCost;
+    const profitAmount = costedUnits ? money(netProfit) : '—';
+    const profitMargin = costedRevenue > 0 ? `${arabicNum((netProfit / costedRevenue * 100).toFixed(1))}%` : '—';
     const avgOrderValue = filteredOrders.length > 0 ? (totalRevenue / filteredOrders.length) : 0;
 
     // Render KPIs
     if ($('#kpiTotalRevenue')) $('#kpiTotalRevenue').textContent = money(totalRevenue);
     if ($('#kpiRevenueSub')) $('#kpiRevenueSub').textContent = `${arabicNum(filteredOrders.length)} ${adminLang === 'ar' ? 'طلبات مسجلة' : 'recorded orders'}`;
-    if ($('#kpiNetProfit')) $('#kpiNetProfit').textContent = money(netProfit);
-    if ($('#kpiMarginSub')) $('#kpiMarginSub').textContent = `${adminLang === 'ar' ? 'هامش الربح الإجمالي:' : 'Total Margin:'} ${arabicNum(profitMargin)}%`;
+    if ($('#kpiNetProfit')) $('#kpiNetProfit').textContent = profitAmount;
+    if ($('#kpiMarginSub')) $('#kpiMarginSub').textContent = adminLang === 'ar'
+      ? `هامش ${profitMargin} على ${arabicNum(costedUnits)} قطعة بتكلفة مسجّلة`
+      : `${profitMargin} margin across ${costedUnits} units with a recorded cost`;
     if ($('#kpiTotalBottles')) $('#kpiTotalBottles').textContent = arabicNum(totalBottlesSold);
     if ($('#kpiOrdersCountSub')) $('#kpiOrdersCountSub').textContent = `${adminLang === 'ar' ? 'من خلال' : 'across'} ${arabicNum(filteredOrders.length)} ${adminLang === 'ar' ? 'طلبات' : 'orders'}`;
     if ($('#kpiAvgOrder')) $('#kpiAvgOrder').textContent = money(avgOrderValue);
 
     // Overview stat card
-    if ($('#statProfit')) $('#statProfit').textContent = money(netProfit);
+    if ($('#statProfit')) $('#statProfit').textContent = profitAmount;
 
     // Leaderboard table
     const sortedPerfumes = Array.from(perfumeLeaderboard.values()).sort((a, b) => b.unitsSold - a.unitsSold || b.profit - a.profit);
@@ -1204,17 +1205,17 @@
       } else {
         tbody.innerHTML = sortedPerfumes.map((p, idx) => {
           const safeRankImg = safeMediaUrl(p.image, ''); const imgH = safeRankImg ? `<img src="${escapeHtml(safeRankImg)}" style="width:28px;height:28px;object-fit:contain;border-radius:4px;margin-inline-end:8px;vertical-align:middle;background:rgba(255,255,255,0.05);">` : '🧴 ';
-          const margin = p.revenue > 0 ? ((p.profit / p.revenue) * 100).toFixed(0) : 0;
+          const margin = p.costedRevenue > 0 ? `${arabicNum((p.profit / p.costedRevenue * 100).toFixed(1))}%` : '—';
           const rankBadge = idx === 0 ? '🥇 ' : (idx === 1 ? '🥈 ' : (idx === 2 ? '🥉 ' : ''));
           return `
             <tr role="row">
               <td role="cell"><strong>${rankBadge}${imgH}${escapeHtml(p.name)}</strong></td>
-              ${reportMetric('سعر البيع', 'Unit price', money(p.sellingPrice))}
-              ${reportMetric('التكلفة', 'Cost', p.costPrice > 0 ? money(p.costPrice) : '—')}
+              ${reportMetric('متوسط سعر البيع', 'Average unit price', money(p.revenue / p.unitsSold))}
+              ${reportMetric('التكلفة الحالية', 'Current cost', p.costedUnits ? money(p.costPrice) : '—')}
               ${reportMetric('الزجاجات المباعة', 'Bottles sold', arabicNum(p.unitsSold))}
               ${reportMetric('إجمالي المبيعات', 'Revenue', `<strong>${money(p.revenue)}</strong>`)}
-              ${reportMetric('صافي الربح', 'Net profit', `<strong style="color:${p.profit >= 0 ? '#2ecc71' : '#e74c3c'};">${money(p.profit)}</strong>`)}
-              ${reportMetric('معدل الربح', 'Margin', `${arabicNum(margin)}%`)}
+              ${reportMetric('الربح التقديري', 'Estimated profit', p.costedUnits ? money(p.profit) : '—')}
+              ${reportMetric('معدل الربح', 'Margin', margin)}
             </tr>
           `;
         }).join('');
@@ -1224,7 +1225,7 @@
     // Financial statement summary
     if ($('#finGrossSales')) $('#finGrossSales').textContent = money(totalRevenue);
     if ($('#finTotalCost')) $('#finTotalCost').textContent = money(totalEstimatedCost);
-    if ($('#finNetProfit')) $('#finNetProfit').textContent = money(netProfit);
+    if ($('#finNetProfit')) $('#finNetProfit').textContent = profitAmount;
 
     renderStatusBreakdownBars(statusCounts, filteredOrders.length);
   }
@@ -1425,38 +1426,22 @@
         displayNotes = `${adminLang === 'ar' ? 'مستوحى من' : 'Inspired by'}: ${d.inspired_by} · ${displayNotes}`;
       }
 
-      const saleVal = Number(p.sale_price !== undefined && p.sale_price !== null ? p.sale_price : d.sale_price);
-      const costVal = Number(p.cost_price !== undefined && p.cost_price !== null ? p.cost_price : d.cost_price);
-      let priceCellHtml = `<strong>${money(p.price)}</strong>`;
-      if (saleVal && saleVal > 0 && saleVal < p.price) {
-        const pct = Math.round(((p.price - saleVal) / p.price) * 100);
-        priceCellHtml = `
-          <div class="admin-price-box">
-            <strong class="admin-sale-price">${money(saleVal)}</strong>
-            <del class="admin-old-price">${money(p.price)}</del>
-            <span class="admin-discount-badge">${escapeHtml(d.discount_badge || `-${pct}%`)}</span>
-          </div>
-        `;
-      }
-      if (costVal > 0) {
-        const activePrice = (saleVal && saleVal > 0 && saleVal < p.price) ? saleVal : p.price;
-        const netProfit = activePrice - costVal;
-        const marginPct = activePrice > 0 ? ((netProfit / activePrice) * 100).toFixed(0) : 0;
-        priceCellHtml += `
-          <div class="admin-product-cost" style="font-size:10px; color:${netProfit >= 0 ? '#2ecc71' : '#e74c3c'}; margin-top:3px;" title="سعر الشراء: ${money(costVal)} · صافي الربح: ${money(netProfit)}">
-            <span style="opacity:0.75;">تكلفة:</span> ${money(costVal)} · <span style="font-weight:600;">ربح: +${money(netProfit)} (${arabicNum(marginPct)}%)</span>
-          </div>
-        `;
-      }
-      if (d.sizes && d.sizes.length) {
-        priceCellHtml += `
-          <div style="margin-top:3px;">
-            <span style="display:inline-block; font-size:10px; background:rgba(59,130,246,0.12); color:#1d4ed8; border:1px solid rgba(59,130,246,0.25); padding:1px 6px; border-radius:4px; font-weight:600;" title="${escapeHtml(d.sizes.map(s => `${s.size}: ${money(s.price)}`).join(' · '))}">
-              ${arabicNum(d.sizes.length)} ${adminLang === 'ar' ? 'أحجام' : 'sizes'} 🧴
-            </span>
-          </div>
-        `;
-      }
+      const priceCellHtml = (d.sizes.length ? d.sizes : [null]).map((size, index) => {
+        const pricing = window.RoohUtils.computeProductPrice(p, campaignRaw, index, adminLang);
+        const cost = size ? getSizeCost(d, size, p.price) : d.cost_price;
+        const profit = window.RoohUtils.getPriceMargin(pricing.price, cost);
+        const volume = window.RoohUtils.productVariantVolume(size?.size);
+        const label = volume ? `${arabicNum(volume)} ${adminLang === 'ar' ? 'مل' : 'ml'}` : size?.size;
+        return `<div class="admin-price-box">
+          ${label ? `<bdi class="admin-price-size">${escapeHtml(label)}</bdi>` : ''}
+          <strong class="admin-sale-price">${money(pricing.price)}</strong>
+          ${pricing.hasDiscount ? `<del class="admin-old-price">${money(pricing.originalPrice)}</del>
+            <span class="admin-discount-badge">−${arabicNum(pricing.discountPercent)}%</span>` : ''}
+          ${profit ? `<span class="admin-product-cost ${profit.profit < 0 ? 'is-loss' : ''}">
+            ${adminLang === 'ar' ? 'التكلفة' : 'Cost'} ${money(cost)} · ${adminLang === 'ar' ? 'الربح' : 'Profit'} ${money(profit.profit)} (${arabicNum(profit.margin)}%)
+          </span>` : ''}
+        </div>`;
+      }).join('');
 
       return `<tr role="row">
         <td class="admin-product-image" role="cell">${imgHtml}</td>
@@ -1926,6 +1911,8 @@
     if (p.notes && typeof p.notes === 'string' && (p.notes.trim().startsWith('{') || p.notes.trim().startsWith('['))) {
       try { meta = JSON.parse(p.notes); } catch (_) {}
     }
+    const storedCost = meta.cost_price;
+    const sizeCosts = storedCost && typeof storedCost === 'object' ? storedCost.sizes : null;
     return {
       brand:        p.brand || meta.brand || '',
       notes:        meta.desc !== undefined ? meta.desc : (p.notes || ''),
@@ -1942,7 +1929,8 @@
       discount_percent: p.discount_percent || meta.discount_percent || '',
       discount_badge:   p.discount_badge || meta.discount_badge || '',
       stock_quantity:   p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
-      cost_price:       p.cost_price !== undefined && p.cost_price !== null ? p.cost_price : (meta.cost_price !== undefined && meta.cost_price !== null ? meta.cost_price : ''),
+      cost_price:       p.cost_price ?? (sizeCosts ? storedCost.amount : storedCost) ?? '',
+      size_costs:       sizeCosts,
       supplier_source:  p.supplier_source || meta.supplier_source || meta.supplier || 'المصدر 1',
       in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
       images:           Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
@@ -1950,20 +1938,46 @@
     };
   }
 
-  function renderAdminSizes(sizes = []) {
+  function getSizeCost(details, size, productPrice) {
+    if (details.size_costs) {
+      return Object.hasOwn(details.size_costs, size.size) ? details.size_costs[size.size] : '';
+    }
+    const matchingSizes = details.sizes.filter(option => Number(option.price) === Number(productPrice));
+    const previouslyCosted = details.sizes.length === 1 ? details.sizes[0] : matchingSizes.length === 1 ? matchingSizes[0] : null;
+    return previouslyCosted === size ? details.cost_price : '';
+  }
+
+  function syncPricingRows() {
+    const hasSizes = Boolean($('#adminSizesContainer').childElementCount);
+    const single = $('#singleProductPricing');
+    single.hidden = hasSizes;
+    single.disabled = hasSizes;
+    $('#productSizeNote').hidden = !hasSizes;
+    syncProfitFeedback();
+  }
+
+  function renderAdminSizes(product, details = {}) {
     const container = $('#adminSizesContainer');
     if (!container) return;
     container.innerHTML = '';
     $('#productVariantsError').hidden = true;
-    if (!Array.isArray(sizes) || !sizes.length) return;
-    sizes.forEach(s => {
+    $('#prodPrice').value = product?.price ?? '';
+    $('#prodSalePrice').value = details.sale_price || '';
+    $('#prodCostPrice').value = details.cost_price ?? '';
+    for (const s of details.sizes || []) {
       const storedSize = s.size || '';
       const volume = window.RoohUtils.productVariantVolume(storedSize);
-      addAdminSizeRow({ size: volume ?? storedSize, price: s.price || '', salePrice: s.sale_price || '', storedSize });
-    });
+      const sale = Number(s.sale_price ?? details.sale_price);
+      const salePrice = sale > 0 && sale < Number(s.price) ? sale : '';
+      addAdminSizeRow({
+        size: volume ?? storedSize, price: s.price || '', salePrice,
+        cost: getSizeCost(details, s, product?.price), storedSize
+      });
+    }
+    syncPricingRows();
   }
 
-  function addAdminSizeRow({ size = '', price = '', salePrice = '', storedSize = '' } = {}) {
+  function addAdminSizeRow({ size = '', price = '', salePrice = '', cost = '', storedSize = '' } = {}) {
     const container = $('#adminSizesContainer');
     if (!container) return;
     const row = document.createElement('div');
@@ -1976,66 +1990,46 @@
       <label>سعر البيع (ج.م)
         <input type="number" step="0.01" min="0.01" class="size-price-input" placeholder="مثال 180" value="${escapeHtml(price)}">
       </label>
-      <label>سعر الخصم (اختياري)
-        <input type="number" step="0.01" min="0.01" class="size-sale-input" placeholder="مثال 150" value="${escapeHtml(salePrice)}">
+      <label>السعر بعد الخصم
+        <input type="number" step="0.01" min="0.01" class="size-sale-input" placeholder="اختياري" value="${escapeHtml(salePrice)}">
+      </label>
+      <label>تكلفة الحجم
+        <input type="number" step="0.01" min="0" class="size-cost-input" placeholder="اختياري" value="${escapeHtml(cost)}">
       </label>
       <button type="button" class="btn-remove-size" title="حذف هذا الحجم" aria-label="حذف الحجم">✕</button>
+      <output class="admin-size-margin"></output>
     `;
     row.querySelector('.btn-remove-size').addEventListener('click', () => {
+      const price = row.querySelector('.size-price-input').value;
+      if (container.childElementCount === 1 && Number(price) > 0) {
+        $('#prodPrice').value = price;
+        $('#prodSalePrice').value = row.querySelector('.size-sale-input').value;
+        $('#prodCostPrice').value = row.querySelector('.size-cost-input').value;
+      }
       row.remove();
       $('#productVariantsError').hidden = true;
+      syncPricingRows();
     });
     container.appendChild(row);
+    syncPricingRows();
     return row;
   }
 
-  function syncDiscountFeedback() {
-    const priceVal = parseFloat($('#prodPrice')?.value) || 0;
-    const saleVal = parseFloat($('#prodSalePrice')?.value);
-    const pctInp = $('#prodDiscountPercent');
-    const feedback = $('#prodDiscountFeedback');
-
-    if (priceVal > 0 && !isNaN(saleVal) && saleVal > 0 && saleVal < priceVal) {
-      const saved = priceVal - saleVal;
-      const pct = Math.round((saved / priceVal) * 100);
-      if (pctInp && document.activeElement !== pctInp) pctInp.value = pct;
-      if (feedback) {
-        feedback.style.display = 'block';
-        feedback.innerHTML = `✓ السعر للعميل: <strong>${money(saleVal)}</strong> بدلاً من <del style="opacity:0.7;">${money(priceVal)}</del> (توفير <strong>${money(saved)}</strong> — خصم <strong>${pct}%</strong>)`;
-      }
-    } else {
-      if (pctInp && document.activeElement !== pctInp) pctInp.value = '';
-      if (feedback) {
-        feedback.style.display = 'none';
-        feedback.textContent = '';
-      }
-    }
-  }
-
   function syncProfitFeedback() {
-    const priceVal = parseFloat($('#prodPrice')?.value) || 0;
-    const saleVal = parseFloat($('#prodSalePrice')?.value);
-    const costVal = parseFloat($('#prodCostPrice')?.value) || 0;
-    const activePrice = (!isNaN(saleVal) && saleVal > 0 && saleVal < priceVal) ? saleVal : priceVal;
-
-    const summaryEl = $('#profitSummaryText');
-    const hintEl = $('#profitFormulaHint');
-    if (!summaryEl) return;
-
-    if (costVal > 0 && activePrice > 0) {
-      const profit = activePrice - costVal;
-      const margin = ((profit / activePrice) * 100).toFixed(1);
-      const isPositive = profit >= 0;
-      summaryEl.style.color = isPositive ? '#2ecc71' : '#e74c3c';
-      summaryEl.innerHTML = `صافي الربح المتوقع: <strong>${money(profit)}</strong> لكل زجاجة · هامش الربح: <strong>${arabicNum(margin)}%</strong> ${isPositive ? '📈' : '⚠️'}`;
-      if (hintEl) hintEl.innerHTML = `(سعر البيع الفعلي ${money(activePrice)} − سعر الشراء ${money(costVal)})`;
-    } else if (costVal > 0 && activePrice <= 0) {
-      summaryEl.style.color = 'var(--admin-muted)';
-      summaryEl.textContent = 'أدخل سعر البيع لحساب الربح المتوقع.';
-    } else {
-      summaryEl.style.color = 'var(--admin-muted)';
-      summaryEl.textContent = 'أدخل سعر الشراء / التكلفة لحساب نسبة وصافي الربح تلقائياً.';
-      if (hintEl) hintEl.textContent = '(سعر البيع الفعلي − سعر الشراء)';
+    const single = $('#singleProductPricing');
+    const rows = single.hidden ? $$('#adminSizesContainer .admin-size-row') : [single];
+    for (const row of rows) {
+      const price = row.querySelector('#prodPrice, .size-price-input').value;
+      const sale = row.querySelector('#prodSalePrice, .size-sale-input').value;
+      const cost = row.querySelector('#prodCostPrice, .size-cost-input').value;
+      const pricing = window.RoohUtils.computeProductPrice({ price, sale_price: sale }, campaignRaw, null, adminLang);
+      const margin = price !== '' ? window.RoohUtils.getPriceMargin(pricing.price, cost) : null;
+      const output = row.querySelector('.admin-size-margin');
+      output.classList.toggle('is-loss', Boolean(margin && margin.profit < 0));
+      const priceText = price !== '' ? `سعر العميل: ${money(pricing.price)}. ` : '';
+      output.textContent = margin
+        ? `${priceText}الربح: ${money(margin.profit)} · الهامش: ${arabicNum(margin.margin)}%`
+        : `${priceText}أدخل السعر والتكلفة لحساب الربح.`;
     }
   }
 
@@ -2056,10 +2050,7 @@
       sFeedback.className = 'scrape-feedback';
     }
 
-    const saleInp = $('#prodSalePrice');
     const badgeInp = $('#prodDiscountBadge');
-    const pctInp = $('#prodDiscountPercent');
-    const feedback = $('#prodDiscountFeedback');
 
     if (product) {
       const details = unpackProductDetails(product);
@@ -2075,7 +2066,6 @@
       $('#prodName').value        = product.name || '';
       $('#prodLatin').value       = product.latin || '';
       populateBrandSelects(details.brand || product.brand || '');
-      $('#prodPrice').value       = product.price || '';
       $('#prodCategory').value    = product.category || 'unisex';
       $('#prodNotes').value       = details.notes;
       $('#prodImage').value       = product.image_url || '';
@@ -2098,19 +2088,13 @@
       }
 
       // Discount inputs
-      if (saleInp) saleInp.value = details.sale_price || '';
       if (badgeInp) badgeInp.value = details.discount_badge || '';
-      if ($('#prodCostPrice')) $('#prodCostPrice').value = details.cost_price !== '' && details.cost_price !== undefined ? details.cost_price : '';
       if ($('#prodSupplierSource')) $('#prodSupplierSource').value = details.supplier_source || 'المصدر 1';
       if ($('#prodBoxItems')) $('#prodBoxItems').value = details.box_items || product.box_items || '';
       if ($('#prodCustomBox')) $('#prodCustomBox').checked = Boolean(details.is_custom_box || product.is_custom_box);
       if ($('#prodExtraPrice')) $('#prodExtraPrice').value = (details.extra_item_price !== '' && details.extra_item_price !== undefined) ? details.extra_item_price : '';
       if ($('#prodMaxItems')) $('#prodMaxItems').value = details.max_box_items || product.max_box_items || '4';
-      syncDiscountFeedback();
-      syncProfitFeedback();
-
-      // Multi-Sizes
-      renderAdminSizes(details.sizes || []);
+      renderAdminSizes(product, details);
 
       // Scent DNA Accords & Main Accord
       let currentAccordsList = (details.accords || '').split(/[,،;|\n]+/).map(s => s.trim()).filter(Boolean);
@@ -2132,20 +2116,13 @@
       if ($('#prodFeatured')) $('#prodFeatured').checked = false;
       if ($('#prodStockQuantity')) $('#prodStockQuantity').value = '';
 
-      if (saleInp) saleInp.value = '';
-      if (pctInp) pctInp.value = '';
       if (badgeInp) badgeInp.value = '';
-      if ($('#prodCostPrice')) $('#prodCostPrice').value = '';
       if ($('#prodSupplierSource')) $('#prodSupplierSource').value = 'المصدر 1';
       if ($('#prodBoxItems')) $('#prodBoxItems').value = '';
       if ($('#prodCustomBox')) $('#prodCustomBox').checked = false;
       if ($('#prodExtraPrice')) $('#prodExtraPrice').value = '';
       if ($('#prodMaxItems')) $('#prodMaxItems').value = '4';
-      if (feedback) feedback.style.display = 'none';
-      syncProfitFeedback();
-
-      // Multi-Sizes
-      renderAdminSizes([]);
+      renderAdminSizes(null);
 
       if ($('#prodMainAccord')) $('#prodMainAccord').value = '';
       renderAdminAccordsChips([]);
@@ -2273,7 +2250,10 @@
   $('#btnAddSizeRow')?.addEventListener('click', () => {
     addAdminSizeRow()?.querySelector('.size-name-input').focus();
   });
-  $('#adminSizesContainer')?.addEventListener('input', () => { $('#productVariantsError').hidden = true; });
+  $('#prodSizesPanel')?.addEventListener('input', () => {
+    $('#productVariantsError').hidden = true;
+    syncProfitFeedback();
+  });
   document.querySelectorAll('.quick-size-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const size = btn.dataset.presetSize;
@@ -2482,9 +2462,7 @@
           $('#prodMiddleNotes').value = details.middle_notes || '';
           $('#prodBaseNotes').value = details.base_notes || '';
           $('#prodNotes').value = details.notes || '';
-          $('#prodPrice').value = localProd.price || '';
-          if (details.sale_price && $('#prodSalePrice')) $('#prodSalePrice').value = details.sale_price;
-          if (details.cost_price && $('#prodCostPrice')) $('#prodCostPrice').value = details.cost_price;
+          renderAdminSizes(localProd, details);
           $('#prodLongevity').value = details.longevity || '4';
           $('#prodSillage').value = details.sillage || '3';
 
@@ -2505,7 +2483,7 @@
             feedback.innerHTML = `<span>✓</span> <strong>تم سحب بيانات العطر بنجاح!</strong> تم استيراد النوتات، والصور، وكافة التفاصيل.`;
           }
           if (fetchBtn) fetchBtn.classList.remove('loading');
-          $('#prodPrice')?.focus();
+          $('#prodSizesPanel :is(.size-price-input, #prodPrice:not(:disabled))')?.focus();
           return;
         }
       }
@@ -2931,151 +2909,58 @@
     }
   });
 
-  // Live sync between Price, Sale Price, Cost Price, and Discount Percent in product modal
-  $('#prodCostPrice')?.addEventListener('input', () => syncProfitFeedback());
-  $('#prodSalePrice')?.addEventListener('input', () => {
-    syncDiscountFeedback();
-    syncProfitFeedback();
-  });
-  $('#prodPrice')?.addEventListener('input', () => {
-    if ($('#prodSalePrice')?.value) syncDiscountFeedback();
-    syncProfitFeedback();
-  });
-  $('#prodDiscountPercent')?.addEventListener('input', () => {
-    const pPrice = parseFloat($('#prodPrice')?.value) || 0;
-    const pct = parseFloat($('#prodDiscountPercent')?.value);
-    const saleInp = $('#prodSalePrice');
-    if (pPrice > 0 && !isNaN(pct) && pct > 0 && pct < 100) {
-      const sPrice = Math.round(pPrice * (1 - pct / 100));
-      if (saleInp) saleInp.value = sPrice;
-      syncDiscountFeedback();
-      syncProfitFeedback();
-    } else if (!pct) {
-      if (saleInp) saleInp.value = '';
-      syncDiscountFeedback();
-      syncProfitFeedback();
-    }
-  });
+  async function saveCatalogDiscount(button, percentage) {
+    const products = currentProducts.filter(p => !p.name.startsWith('__system_'));
+    if (!products.length) return;
+    const message = percentage === null
+      ? 'هل أنت متأكد من إزالة الخصومات المسجّلة لكل العطور والأحجام؟'
+      : `هل تريد تطبيق خصم ${percentage}% على جميع أحجام العطور؟`;
+    if (!confirm(message)) return;
 
-  // Bulk Discount Handlers (Storewide)
-  $('#btnApplyBulkDiscount')?.addEventListener('click', async () => {
-    const rawPct = $('#storewideDiscountPercent')?.value;
-    const pct = parseInt(rawPct) || 20;
-    const targetProds = currentProducts.filter(p => !p.name.startsWith('__system_'));
-    if (!targetProds.length) {
-      alert('لا توجد عطور حالياً لتطبيق الخصم عليها.');
-      return;
-    }
-
-    if (!confirm(`هل أنت متأكد من تطبيق خصم ${pct}% على أسعار جميع العطور الـ (${targetProds.length}) في المتجر فورياً؟`)) {
-      return;
-    }
-
-    const btn = $('#btnApplyBulkDiscount');
-    const prevText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'جاري تطبيق الخصم...';
-
+    const text = button.textContent;
+    button.disabled = true;
+    button.textContent = 'جاري الحفظ…';
+    let saved = 0;
     try {
-      for (const p of targetProds) {
+      for (const p of products) {
         const d = unpackProductDetails(p);
-        const original = Number(p.price || 0);
-        if (!original) continue;
-        const salePrice = Math.round(original * (1 - pct / 100));
-        const badge = `خصم ${pct}%`;
-
-        p.sale_price = salePrice;
-        p.discount_percent = pct;
-        p.discount_badge = badge;
-
-        const notesObj = {
-          ...d,
-          sale_price: salePrice,
-          discount_percent: pct,
-          discount_badge: badge
+        const discountedPrice = price => {
+          const sale = Math.round(Number(price) * (1 - percentage / 100) * 100) / 100;
+          return percentage !== null && sale > 0 && sale < Number(price) ? sale : null;
         };
-
-        try {
-          await supaFetch('products', {
-            method: 'PATCH',
-            filters: `&id=eq.${encodeURIComponent(p.id)}`,
-            body: {
-              sale_price: salePrice,
-              discount_percent: pct,
-              discount_badge: badge,
-              notes: JSON.stringify(notesObj)
-            }
-          });
-        } catch (_) {
-          await supaFetch('products', {
-            method: 'PATCH',
-            filters: `&id=eq.${encodeURIComponent(p.id)}`,
-            body: { notes: JSON.stringify(notesObj) }
-          }).catch(() => {});
-        }
+        const sizes = d.sizes.map(size => ({ ...size, sale_price: discountedPrice(size.price) }));
+        const metadata = {
+          sale_price: sizes.length ? null : discountedPrice(p.price),
+          discount_percent: sizes.length ? null : percentage,
+          discount_badge: percentage === null ? null : `خصم ${percentage}%`,
+          sizes,
+        };
+        const columns = Object.fromEntries(Object.entries(metadata).filter(([key]) => Object.hasOwn(p, key)));
+        const notes = JSON.stringify({ ...productNotesObject(p.notes), ...metadata });
+        await saveProductRow({ ...columns, notes }, p.id, unchangedProductNotes(p.notes));
+        saved++;
       }
-
-      renderProductsTable(currentProducts);
-      alert(`تم تطبيق خصم ${pct}% بنجاح على جميع عطور المتجر!`);
-    } catch (err) {
-      alert('حدث خطأ أثناء تطبيق الخصم: ' + err.message);
+      alert(`تم تحديث التسعير لـ ${saved} عطر.`);
+    } catch (error) {
+      alert(`تم تحديث ${saved} من ${products.length} عطر. تعذر استكمال التحديث: ${error.message}`);
     } finally {
-      btn.disabled = false;
-      btn.textContent = prevText;
+      renderProductsTable();
+      button.disabled = false;
+      button.textContent = text;
     }
-  });
+  }
 
-  $('#btnRemoveBulkDiscounts')?.addEventListener('click', async () => {
-    const targetProds = currentProducts.filter(p => !p.name.startsWith('__system_'));
-    if (!confirm('هل أنت متأكد من إزالة جميع الخصومات من كافة العطور واستعادة أسعارها الأصلية؟')) {
+  $('#btnApplyBulkDiscount')?.addEventListener('click', event => {
+    const input = $('#storewideDiscountPercent');
+    const percentage = Number(input.value || 20);
+    if (percentage < 1 || percentage > 99 || !input.checkValidity()) {
+      input.reportValidity();
       return;
     }
-
-    const btn = $('#btnRemoveBulkDiscounts');
-    const prevText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = 'جاري إزالة الخصومات...';
-
-    try {
-      for (const p of targetProds) {
-        const d = unpackProductDetails(p);
-        p.sale_price = null;
-        p.discount_percent = null;
-        p.discount_badge = null;
-
-        const notesObj = { ...d };
-        delete notesObj.sale_price;
-        delete notesObj.discount_percent;
-        delete notesObj.discount_badge;
-
-        try {
-          await supaFetch('products', {
-            method: 'PATCH',
-            filters: `&id=eq.${encodeURIComponent(p.id)}`,
-            body: {
-              sale_price: null,
-              discount_percent: null,
-              discount_badge: null,
-              notes: JSON.stringify(notesObj)
-            }
-          });
-        } catch (_) {
-          await supaFetch('products', {
-            method: 'PATCH',
-            filters: `&id=eq.${encodeURIComponent(p.id)}`,
-            body: { notes: JSON.stringify(notesObj) }
-          }).catch(() => {});
-        }
-      }
-
-      renderProductsTable(currentProducts);
-      alert('تمت إزالة جميع الخصومات بنجاح واستعادة الأسعار الأصلية لكافة العطور!');
-    } catch (err) {
-      alert('حدث خطأ أثناء إزالة الخصومات: ' + err.message);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = prevText;
-    }
+    void saveCatalogDiscount(event.currentTarget, percentage);
+  });
+  $('#btnRemoveBulkDiscounts')?.addEventListener('click', event => {
+    void saveCatalogDiscount(event.currentTarget, null);
   });
 
   // Handle Edit, Delete & Solar Orbit button clicks inside table
@@ -3295,6 +3180,18 @@
       return;
     }
     const collectedSizes = variants.sizes;
+    const sizeCosts = collectedSizes.map((size, index) => [size.size, sizeRows[index].querySelector('.size-cost-input').value]);
+    const baseSale = $('#prodSalePrice');
+    const basePrice = $('#prodPrice').value;
+    if (!collectedSizes.length && Number(baseSale.value) > 0 && Number(baseSale.value) >= Number(basePrice)) {
+      variantsError.textContent = 'سعر الخصم لازم يكون أقل من سعر البيع.';
+      variantsError.hidden = false;
+      baseSale.focus();
+      return;
+    }
+    const pricing = window.RoohUtils.buildProductPricing(
+      collectedSizes, sizeCosts, basePrice, baseSale.value, $('#prodCostPrice').value
+    );
     const saveBtn = $('#saveProdBtn');
     saveBtn.disabled = true;
     saveBtn.textContent = 'جاري الحفظ…';
@@ -3367,11 +3264,7 @@
       }
     }
 
-    const rawPrice = parseFloat($('#prodPrice').value) || 0;
-    const rawSale = parseFloat($('#prodSalePrice')?.value);
-    const validSalePrice = (!isNaN(rawSale) && rawSale > 0 && rawSale < rawPrice) ? rawSale : null;
-    const rawCost = parseFloat($('#prodCostPrice')?.value);
-    const costPrice = (!isNaN(rawCost) && rawCost >= 0) ? rawCost : null;
+    const { price: rawPrice, salePrice: validSalePrice, cost: costPrice, storedCost } = pricing;
     const validBadge = $('#prodDiscountBadge')?.value.trim() || null;
     const validPercent = validSalePrice ? Math.round(((rawPrice - validSalePrice) / rawPrice) * 100) : null;
     const rawStock = $('#prodStockQuantity')?.value.trim();
@@ -3446,6 +3339,7 @@
       const packedNotes = JSON.stringify({
         ...productNotesObject(existing?.notes),
         ...metadata,
+        cost_price: storedCost,
         desc: notes || '',
         desc_ar: autoDescAr,
         desc_en: autoDescEn,
@@ -5189,6 +5083,8 @@
     let selUnits = 0;
     let selSaleVal = 0;
     let selCostVal = 0;
+    let selProfit = 0;
+    let selCostedUnits = 0;
 
     selectedInvProductIds.forEach(id => {
       const p = currentProducts.find(item => String(item.id) === String(id));
@@ -5196,21 +5092,23 @@
       const d = unpackProductDetails(p);
       const isAvail = p.in_stock !== false;
       const qty = d.stock_quantity !== '' && d.stock_quantity !== undefined ? parseInt(d.stock_quantity) : (isAvail ? 10 : 0);
-      const sellPrice = parseFloat(d.sale_price) || parseFloat(p.price) || 0;
-      const costPrice = parseFloat(d.cost_price) || 0;
+      const { price: sellPrice } = window.RoohUtils.computeProductPrice(p, campaignRaw);
+      const profit = window.RoohUtils.getPriceMargin(sellPrice, d.cost_price);
 
       selUnits += qty;
       selSaleVal += (qty * sellPrice);
-      selCostVal += (qty * costPrice);
+      if (profit) {
+        selCostVal += qty * Number(d.cost_price);
+        selProfit += qty * profit.profit;
+        selCostedUnits += qty;
+      }
     });
-
-    const selProfit = Math.max(0, selSaleVal - selCostVal);
 
     if ($('#selPerfumeCount')) $('#selPerfumeCount').textContent = arabicNum(selectedInvProductIds.size);
     if ($('#selUnitCount')) $('#selUnitCount').textContent = arabicNum(selUnits);
     if ($('#selTotalSale')) $('#selTotalSale').textContent = money(selSaleVal);
     if ($('#selTotalCost')) $('#selTotalCost').textContent = money(selCostVal);
-    if ($('#selTotalProfit')) $('#selTotalProfit').textContent = '+' + money(selProfit);
+    if ($('#selTotalProfit')) $('#selTotalProfit').textContent = selCostedUnits ? money(selProfit) : '—';
 
     bar.style.display = 'block';
   }
@@ -5242,7 +5140,7 @@
       const d = unpackProductDetails(p);
       const isAvailable = p.in_stock !== false;
       const qtyRaw = d.stock_quantity !== '' && d.stock_quantity !== undefined ? parseInt(d.stock_quantity) : (isAvailable ? 10 : 0);
-      const priceVal = parseFloat(d.sale_price) || parseFloat(p.price) || 0;
+      const { price: priceVal } = window.RoohUtils.computeProductPrice(p, campaignRaw);
       const costVal = parseFloat(d.cost_price) || 0;
       const src = d.supplier_source || 'المصدر 1';
 
@@ -5389,9 +5287,9 @@
       const isAvail = p.in_stock !== false;
       const qty = d.stock_quantity !== '' && d.stock_quantity !== undefined ? parseInt(d.stock_quantity) : (isAvail ? 10 : 0);
       const draftQty = inventoryQuantityDrafts.get(id) ?? qty;
-      const sellPrice = parseFloat(d.sale_price) || parseFloat(p.price) || 0;
-      const costPrice = parseFloat(d.cost_price) || 0;
-      const profitPerPiece = Math.max(0, sellPrice - costPrice);
+      const { price: sellPrice, selectedSize } = window.RoohUtils.computeProductPrice(p, campaignRaw);
+      const costPrice = d.cost_price;
+      const margin = window.RoohUtils.getPriceMargin(sellPrice, costPrice);
       const src = pending?.supplier_source ?? d.supplier_source;
       const img = p.image_url || 'assets/branding/2.svg';
       const bObj = findBrandObject(p.brand || d.brand);
@@ -5434,8 +5332,8 @@
           </td>
           <td class="admin-stock-prices" role="cell">
             <div style="font-weight:700;color:var(--ink);">${money(sellPrice)}</div>
-            ${costPrice ? `<div style="font-size:11px;color:var(--color-accent-dark);font-weight:600;">${adminLang === 'ar' ? 'تكلفة:' : 'Cost:'} ${money(costPrice)}</div>` : `<div style="font-size:11px;color:var(--muted);">${adminLang === 'ar' ? 'بدون تكلفة' : 'No cost'}</div>`}
-            ${costPrice && profitPerPiece > 0 ? `<div style="font-size:10px;color:#059669;">${adminLang === 'ar' ? 'ربح:' : 'Profit:'} +${money(profitPerPiece)}</div>` : ''}
+            ${selectedSize ? `<bdi class="admin-price-size">${escapeHtml(selectedSize)}</bdi>` : ''}
+            ${margin ? `<div class="admin-product-cost ${margin.profit < 0 ? 'is-loss' : ''}">${adminLang === 'ar' ? 'التكلفة' : 'Cost'} ${money(costPrice)} · ${adminLang === 'ar' ? 'الربح' : 'Profit'} ${money(margin.profit)}</div>` : ''}
           </td>
           <td class="admin-stock-level" role="cell">
             <div class="stock-level-bar-wrap">
@@ -5619,8 +5517,7 @@
       const d = unpackProductDetails(p);
       const isAvail = p.in_stock !== false;
       const qty = d.stock_quantity !== '' && d.stock_quantity !== undefined ? parseInt(d.stock_quantity) : (isAvail ? 10 : 0);
-      const sellPrice = parseFloat(d.sale_price) || parseFloat(p.price) || 0;
-      const costPrice = parseFloat(d.cost_price) || 0;
+      const pricing = window.RoohUtils.computeProductPrice(p, campaignRaw);
       return [
         p.id,
         p.name || '',
@@ -5628,12 +5525,12 @@
         d.brand || '',
         p.category || '',
         d.supplier_source || 'المصدر 1',
-        p.price || 0,
-        d.sale_price || '',
-        costPrice || '',
+        pricing.originalPrice,
+        pricing.hasDiscount ? pricing.price : '',
+        d.cost_price,
         isAvail ? 'Yes' : 'No',
         qty,
-        (qty * sellPrice)
+        (qty * pricing.price)
       ];
     });
     const formatCsvCell = val => window.RoohUtils?.sanitizeCsvCell
