@@ -78,9 +78,23 @@
   </section>
 
   <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> محرّر المتجر</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span class="sidebar-user-meta"><strong>فريق رُوح</strong><small id="adminUserEmail" dir="ltr">مساحة الإدارة</small></span><button type="button" class="btn-admin-logout js-admin-logout" id="adminLogoutBtn" title="تسجيل الخروج">خروج</button></div></aside>
+  <dialog class="admin-menu-dialog" id="adminMenuDialog" aria-labelledby="adminMenuTitle">
+    <header class="admin-menu-heading">
+      <h2 id="adminMenuTitle" data-admin-ar="أقسام الإدارة" data-admin-en="Admin sections">أقسام الإدارة</h2>
+      <form method="dialog">
+        <button type="submit" class="admin-menu-close" aria-label="إغلاق القائمة" data-admin-label-ar="إغلاق القائمة" data-admin-label-en="Close menu" autofocus>×</button>
+      </form>
+    </header>
+  </dialog>
   <main class="admin-main" id="overview">
     <header class="admin-topbar">
-      <div><span class="crumb">رُوح /</span> <span id="adminTopTitle">نظرة عامة</span></div>
+      <div class="admin-topbar-title">
+        <button type="button" class="admin-menu-toggle" id="adminMenuToggle" aria-controls="adminMenuDialog" aria-haspopup="dialog" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span data-admin-ar="القائمة" data-admin-en="Menu">القائمة</span>
+        </button>
+        <span class="crumb">رُوح /</span> <span id="adminTopTitle">نظرة عامة</span>
+      </div>
       <div class="top-actions">
         <button class="admin-lang-toggle" id="adminLangToggle" aria-label="Switch Language" title="تغيير اللغة | Switch Language"><span class="lang-globe">🌐</span> <span id="adminLangText">EN</span></button>
         <a class="view-store" href="index.html" id="adminViewStore">عرض المتجر <span>↗</span></a>
@@ -98,14 +112,14 @@
           <p class="admin-kicker">مجموعة عطور رُوح</p>
           <h2>إدارة العطور والمخزون</h2>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <div class="admin-products-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <button class="button button-outline" id="optimizeStorageImgsBtn" style="padding:10px 14px;" title="ضغط الصور الكبيرة في التخزين إلى WebP لتقليل استهلاك الباندويث"><span>⚡</span> ضغط الصور (WebP)</button>
           <button class="button button-outline" id="refreshProdsBtn" style="padding:10px 14px;" title="تحديث العطور"><span>🔄</span> تحديث</button>
           <button class="button button-primary" id="openAddProduct"><span>＋</span> إضافة عطر جديد</button>
         </div>
       </div>
       <div class="admin-table-filters">
-        <input type="search" id="adminProdSearch" class="admin-search-input" placeholder="🔍 بحث في العطور بالاسم، البراند، أو التصنيف...">
+        <input type="search" id="adminProdSearch" class="admin-search-input" aria-label="بحث في العطور" data-admin-label-ar="بحث في العطور" data-admin-label-en="Search fragrances" placeholder="🔍 بحث في العطور بالاسم، البراند، أو التصنيف...">
         <select id="adminCatFilter" class="admin-filter-select" aria-label="تصنيف العطور">
           <option value="all">كل الأصناف (نسائي / رجالي / للجنسين / هدايا)</option>
           <option value="women">نسائي</option>
@@ -122,7 +136,7 @@
         </button>
       </div>
       <div class="table-wrap">
-        <table>
+        <table class="admin-card-table admin-products-table" role="table">
           <thead>
             <tr>
               <th>الصورة</th>
@@ -135,7 +149,7 @@
               <th>الإجراءات</th>
             </tr>
           </thead>
-          <tbody id="productsTable">
+          <tbody id="productsTable" role="rowgroup">
             <tr><td colspan="8" class="empty-table">جاري تحميل العطور…</td></tr>
           </tbody>
         </table>
@@ -303,7 +317,7 @@
       <p id="bostaConnectionFeedback" class="admin-save-status" role="status" hidden></p>
       <p id="orderPushFeedback" class="admin-save-status" role="status" hidden></p>
       <div class="table-wrap">
-        <table>
+        <table class="admin-card-table admin-orders-table" role="table">
           <thead>
             <tr>
               <th>رقم الطلب</th>
@@ -315,7 +329,7 @@
               <th>الإجراءات</th>
             </tr>
           </thead>
-          <tbody id="ordersTable">
+          <tbody id="ordersTable" role="rowgroup">
             <tr><td colspan="7" class="empty-table">جاري تحميل الطلبات…</td></tr>
           </tbody>
         </table>
@@ -771,15 +785,27 @@
   <!-- Modal إضافة وتعديل عطر -->
   <div class="modal" id="productModal" role="dialog" aria-modal="true" aria-labelledby="modalProductTitle">
     <div class="modal-card">
-      <button class="modal-close" id="productModalClose" aria-label="إغلاق">×</button>
+      <button type="button" class="modal-close" id="productModalClose" aria-label="إغلاق محرر العطر" data-admin-label-ar="إغلاق محرر العطر" data-admin-label-en="Close fragrance editor">×</button>
       <div class="modal-brand"><img class="brand-logo" src="assets/branding/2.svg" data-dark="assets/branding/2.svg" data-light="assets/branding/1.svg" alt="رُوح"></div>
       <div class="product-form-view">
-        <p class="eyebrow"><span></span> إدارة المجموعة</p>
-        <h2 id="modalProductTitle">إضافة <em>عطر جديد</em></h2>
+        <div class="product-editor-heading">
+          <p class="eyebrow"><span></span> إدارة المجموعة</p>
+          <h2 id="modalProductTitle">إضافة <em>عطر جديد</em></h2>
+        </div>
         <form id="productForm">
           <input type="hidden" id="productId" name="id">
+          <nav class="product-editor-jumps" aria-label="حقول العطر" data-admin-label-ar="حقول العطر" data-admin-label-en="Fragrance fields">
+            <button type="button" data-product-jump="productDetailsFields" data-admin-ar="البيانات والسعر" data-admin-en="Details &amp; price">البيانات والسعر</button>
+            <button type="button" data-product-jump="prodSizesPanel" data-admin-ar="التقسيمات" data-admin-en="Sizes">التقسيمات</button>
+            <button type="button" data-product-jump="productNotesFields" data-admin-ar="الوصف والنوتات" data-admin-en="Scent notes">الوصف والنوتات</button>
+            <button type="button" data-product-jump="productImagesFields" data-admin-ar="الصور" data-admin-en="Photos">الصور</button>
+            <button type="button" data-product-jump="productStockFields" data-admin-ar="المخزون" data-admin-en="Stock">المخزون</button>
+          </nav>
+          <div class="product-editor-scroll">
 
           <!-- 🪄 Quick URL Importer (سحب بيانات العطر عبر الرابط) -->
+          <details class="product-import-disclosure" open>
+          <summary data-admin-ar="استيراد بيانات العطر" data-admin-en="Import fragrance details">استيراد بيانات العطر</summary>
           <div class="url-importer-box" id="urlImporterBox">
             <div class="url-importer-header">
               <div class="url-importer-title-group">
@@ -802,8 +828,9 @@
             </div>
             <div id="scrapeFeedback" class="scrape-feedback" style="display:none;"></div>
           </div>
+          </details>
 
-          <div class="form-row">
+          <div class="form-row" id="productDetailsFields" tabindex="-1">
             <label>اسم العطر (عربي) *
               <input id="prodName" name="name" required placeholder="مثال: رُوح الورد">
             </label>
@@ -887,7 +914,7 @@
           </div>
 
           <!-- Multi-Sizes & Pricing Panel (أحجام العطر وأسعارها) -->
-          <div class="prod-sizes-panel" id="prodSizesPanel">
+          <div class="prod-sizes-panel" id="prodSizesPanel" tabindex="-1">
             <div class="sizes-panel-head">
               <div class="sizes-head-title">
                 <span class="sizes-icon">🧴</span>
@@ -943,7 +970,7 @@
               </label>
             </div>
           </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; margin-bottom: 4px;">
+          <div id="productNotesFields" tabindex="-1" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 6px; margin-bottom: 4px;">
             <label style="margin: 0; font-weight: 500;">الوصف العام للعطر (Description)</label>
             <div style="display: flex; gap: 6px;">
               <button type="button" class="button button-outline" id="btnTranslateDescAr" style="padding: 4px 9px; font-size: 11px; cursor: pointer;" title="ترجمة الوصف المكتوب إلى العربية فورياً">
@@ -1121,7 +1148,7 @@
             <input id="prodInspiredBy" name="inspired_by" placeholder="مثال: Drunk Lovers">
           </label>
 
-          <div class="form-group image-upload-group">
+          <div class="form-group image-upload-group" id="productImagesFields" tabindex="-1">
             <div class="image-gallery-header">
               <label>معرض صور العطر (يمكنك رفع أو إضافة أكثر من صورة — الأولى ستكون الغلاف الرئيسي)</label>
               <span class="gallery-count-badge" id="galleryCountBadge">0 صور</span>
@@ -1153,7 +1180,7 @@
               <input id="prodTag" name="tag" placeholder="مثال: جديد / الأكثر مبيعاً">
             </label>
           </div>
-          <div class="form-section-title">📦 إدارة المخزون والكميات (Inventory & Stock)</div>
+          <div class="form-section-title" id="productStockFields" tabindex="-1">📦 إدارة المخزون والكميات (Inventory & Stock)</div>
           <div class="form-row">
             <label>الكمية المتاحة في المخزون (عدد القطع)
               <input id="prodStockQuantity" name="stock_quantity" type="number" min="0" step="1" placeholder="مثال: 15 (اتركه فارغاً لكمية مفتوحة)">
@@ -1173,6 +1200,7 @@
               <input id="prodFeatured" name="is_featured" type="checkbox">
               <span style="font-weight: 700; color: var(--admin-accent);">⭐ إضافة إلى الأكثر مبيعاً بالواجهة 3D (Best Sellers Carousel)</span>
             </label>
+          </div>
           </div>
           <div class="form-actions">
             <button class="button button-primary" type="submit" id="saveProdBtn">حفظ العطر <span>←</span></button>

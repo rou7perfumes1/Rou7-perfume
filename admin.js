@@ -528,6 +528,8 @@
     adminLang = lang === 'en' ? 'en' : 'ar';
     document.documentElement.lang = adminLang;
     document.documentElement.dir  = adminLang === 'ar' ? 'rtl' : 'ltr';
+    $$('[data-admin-ar]').forEach(element => { element.textContent = element.dataset[adminLang === 'ar' ? 'adminAr' : 'adminEn']; });
+    $$('[data-admin-label-ar]').forEach(element => { element.setAttribute('aria-label', element.dataset[adminLang === 'ar' ? 'adminLabelAr' : 'adminLabelEn']); });
     renderOrderPush();
     document.querySelectorAll('[data-unisex-label]').forEach(option => {
       option.textContent = adminLang === 'ar' ? 'للجنسين' : 'Unisex';
@@ -1063,25 +1065,25 @@
         `<option value="${opt.val}" ${opt.val === currentStatus ? 'selected' : ''}>${opt.label}</option>`
       ).join('');
 
-      return `<tr>
-        <td><span class="order-num-pill">${escapeHtml(o.order_number || '—')}</span></td>
-        <td class="client-cell">
+      return `<tr role="row">
+        <td class="order-card-number" role="cell"><span class="order-num-pill">${escapeHtml(o.order_number || '—')}</span></td>
+        <td class="client-cell" role="cell">
           <strong>${escapeHtml(o.customer_name || (adminLang === 'ar' ? 'عميل رُوح' : 'Rou7 Customer'))}</strong>
           <small dir="ltr">${escapeHtml(o.phone || '—')}</small>
           ${safeMediaUrl(waLink, '') ? `<a href="${escapeHtml(safeMediaUrl(waLink, ''))}" target="_blank" rel="noopener noreferrer" class="btn-wa-client" title="WhatsApp">💬 WhatsApp</a>` : ''}
         </td>
-        <td><div class="order-items-summary">${itemsSummary}</div></td>
-        <td><strong>${money(o.total || 0)}</strong></td>
-        <td>
-          <select class="status-select ${escapeHtml(currentStatus)}" data-status-id="${escapeHtml(o.id)}" ${pendingOrderUpdates.has(String(o.id)) ? 'disabled' : ''}>
+        <td class="order-card-items" role="cell"><div class="order-items-summary">${itemsSummary}</div></td>
+        <td class="order-card-total" role="cell"><strong>${money(o.total || 0)}</strong></td>
+        <td class="order-card-status" role="cell">
+          <select class="status-select ${escapeHtml(currentStatus)}" data-status-id="${escapeHtml(o.id)}" aria-label="${adminLang === 'ar' ? 'حالة الطلب' : 'Order status'}" ${pendingOrderUpdates.has(String(o.id)) ? 'disabled' : ''}>
             ${optionsHtml}
           </select>
         </td>
-        <td><span style="font-size:10px;color:var(--muted);">${escapeHtml(dateText)}</span></td>
-        <td>
+        <td class="order-card-date" role="cell"><span style="font-size:10px;color:var(--muted);">${escapeHtml(dateText)}</span></td>
+        <td class="admin-card-actions" role="cell">
           <div class="action-btns">
             <button class="btn-action" data-view-order="${escapeHtml(o.id)}" title="${adminLang === 'ar' ? 'عرض وطباعة الفاتورة' : 'View and Print Invoice'}">${adminLang === 'ar' ? '📄 الفاتورة' : '📄 Invoice'}</button>
-            <button class="btn-action btn-delete" data-del-order="${escapeHtml(o.id)}" title="${adminLang === 'ar' ? 'حذف الطلب' : 'Delete Order'}">🗑</button>
+            <button class="btn-action btn-delete" data-del-order="${escapeHtml(o.id)}" aria-label="${adminLang === 'ar' ? 'حذف الطلب' : 'Delete Order'}">🗑</button>
           </div>
         </td>
       </tr>`;
@@ -1464,7 +1466,7 @@
         const netProfit = activePrice - costVal;
         const marginPct = activePrice > 0 ? ((netProfit / activePrice) * 100).toFixed(0) : 0;
         priceCellHtml += `
-          <div style="font-size:10px; color:${netProfit >= 0 ? '#2ecc71' : '#e74c3c'}; margin-top:3px; white-space:nowrap;" title="سعر الشراء: ${money(costVal)} · صافي الربح: ${money(netProfit)}">
+          <div class="admin-product-cost" style="font-size:10px; color:${netProfit >= 0 ? '#2ecc71' : '#e74c3c'}; margin-top:3px;" title="سعر الشراء: ${money(costVal)} · صافي الربح: ${money(netProfit)}">
             <span style="opacity:0.75;">تكلفة:</span> ${money(costVal)} · <span style="font-weight:600;">ربح: +${money(netProfit)} (${arabicNum(marginPct)}%)</span>
           </div>
         `;
@@ -1479,17 +1481,17 @@
         `;
       }
 
-      return `<tr>
-        <td>${imgHtml}</td>
-        <td class="prod-title-cell">
+      return `<tr role="row">
+        <td class="admin-product-image" role="cell">${imgHtml}</td>
+        <td class="prod-title-cell" role="cell">
           <strong>${escapeHtml(titlePrimary)}</strong>
           ${titleSub ? `<small>${escapeHtml(titleSub)}</small>` : ''}
         </td>
-        <td><span class="brand-pill" style="display:inline-flex;align-items:center;">${brandLogoHtml}${escapeHtml(brandDisplay)}</span></td>
-        <td><span class="cat-pill ${cat.class}">${cat.text}</span></td>
-        <td>${priceCellHtml}</td>
-        <td><span style="font-size:10px;color:var(--muted);">${escapeHtml(displayNotes)}</span></td>
-        <td>
+        <td class="admin-product-brand" role="cell"><span class="brand-pill" style="display:inline-flex;align-items:center;">${brandLogoHtml}${escapeHtml(brandDisplay)}</span></td>
+        <td class="admin-product-category" role="cell"><span class="cat-pill ${cat.class}">${cat.text}</span></td>
+        <td class="admin-product-price" role="cell">${priceCellHtml}</td>
+        <td class="admin-product-notes" role="cell"><span style="font-size:10px;color:var(--muted);">${escapeHtml(displayNotes)}</span></td>
+        <td class="admin-product-stock" role="cell">
           <span class="stock-tag ${p.in_stock !== false && (d.stock_quantity === '' || d.stock_quantity === undefined || parseInt(d.stock_quantity) > 0) ? 'in' : 'out'}">
             ${p.in_stock !== false && (d.stock_quantity === '' || d.stock_quantity === undefined || parseInt(d.stock_quantity) > 0)
               ? (d.stock_quantity !== '' && d.stock_quantity !== undefined
@@ -1500,13 +1502,13 @@
           ${p.is_featured ? `<span class="featured-mark" title="${adminLang === 'ar' ? 'معروض في الأكثر مبيعاً بالواجهة 3D ⭐' : 'In 3D Best Sellers Hero ⭐'}">⭐ ${adminLang === 'ar' ? 'الأكثر مبيعاً' : 'Best Seller'}</span>` : ''}
           ${p.tag ? `<span class="tag-badge">${escapeHtml(p.tag)}</span>` : ''}
         </td>
-        <td>
+        <td class="admin-card-actions" role="cell">
           <div class="action-btns">
+            <button class="btn-action btn-edit" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل' : 'Edit'}">${adminLang === 'ar' ? 'تعديل ✎' : 'Edit ✎'}</button>
             <button class="btn-action btn-hero-toggle ${p.is_featured ? 'in-hero' : ''}" data-toggle-hero="${escapeHtml(p.id)}" title="${p.is_featured ? (adminLang === 'ar' ? 'معروض في الأكثر مبيعاً بالواجهة 3D (انقر للإزالة)' : 'In 3D Best Sellers Hero (click to remove)') : (adminLang === 'ar' ? 'إضافة إلى الأكثر مبيعاً بالواجهة 3D' : 'Add to 3D Best Sellers Hero')}">
               ${p.is_featured ? (adminLang === 'ar' ? '⭐ بيست سيلر' : '⭐ Best Seller') : (adminLang === 'ar' ? '＋ بيست سيلر' : '＋ Best Seller')}
             </button>
             <button class="btn-action btn-duplicate" data-duplicate="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'نسخ هذا العطر كمنتج جديد' : 'Duplicate Product'}">${adminLang === 'ar' ? 'نسخ ⧉' : 'Duplicate ⧉'}</button>
-            <button class="btn-action btn-edit" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل' : 'Edit'}">${adminLang === 'ar' ? 'تعديل ✎' : 'Edit ✎'}</button>
             <button class="btn-action btn-delete" data-del="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حذف' : 'Delete'}">${adminLang === 'ar' ? 'حذف 🗑' : 'Delete 🗑'}</button>
           </div>
         </td>
@@ -1604,6 +1606,21 @@
   // ── Product Modal Controls ────────────────────────────────────────────────
   const prodModal   = $('#productModal');
   const prodForm    = $('#productForm');
+  const compactAdmin = window.matchMedia('(max-width: 850px)');
+  let productEditorTrigger = null;
+
+  function fitProductEditor() {
+    const open = compactAdmin.matches && prodModal.classList.contains('open');
+    $('.admin-main').inert = open;
+    const viewport = window.visualViewport;
+    if (open && viewport) {
+      prodModal.style.setProperty('--product-editor-height', `${viewport.height}px`);
+      prodModal.style.setProperty('--product-editor-offset', `${viewport.offsetTop}px`);
+    } else {
+      prodModal.style.removeProperty('--product-editor-height');
+      prodModal.style.removeProperty('--product-editor-offset');
+    }
+  }
   const modalTitle  = $('#modalProductTitle');
   const formStatus  = $('#prodFormStatus');
   const fileInput   = $('#prodFileInput');
@@ -2044,6 +2061,7 @@
   }
 
   function openProductModal(product = null, isDuplicate = false) {
+    productEditorTrigger = document.activeElement;
     prodForm.reset();
     formStatus.textContent = '';
     formStatus.className   = '';
@@ -2161,10 +2179,20 @@
     }
 
     prodModal.classList.add('open');
+    document.body.classList.add('admin-product-editor-open');
+    fitProductEditor();
+    prodModal.querySelector('.product-import-disclosure').open = !compactAdmin.matches;
+    prodModal.querySelector('.modal-card').scrollTop = 0;
+    prodModal.querySelector('.product-editor-scroll').scrollTop = 0;
+    if (compactAdmin.matches) $('#productModalClose').focus({ preventScroll: true });
   }
 
   function closeProductModal() {
     prodModal.classList.remove('open');
+    document.body.classList.remove('admin-product-editor-open');
+    fitProductEditor();
+    if (productEditorTrigger?.isConnected) productEditorTrigger.focus({ preventScroll: true });
+    productEditorTrigger = null;
     currentProductImages = [];
     renderAdminGallery();
   }
@@ -2242,6 +2270,25 @@
   $('#productModalClose')?.addEventListener('click', closeProductModal);
   $('#cancelProdBtn')?.addEventListener('click', closeProductModal);
   prodModal?.addEventListener('click', e => { if (e.target === prodModal) closeProductModal(); });
+  $('.product-editor-jumps')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-product-jump]');
+    if (!button) return;
+    const field = document.getElementById(button.dataset.productJump);
+    const scrollArea = $('.product-editor-scroll');
+    scrollArea.scrollTop += field.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 12;
+    field.focus({ preventScroll: true });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && prodModal.classList.contains('open') && !$('#brandModal').classList.contains('open')) {
+      closeProductModal();
+    }
+  });
+  compactAdmin.addEventListener('change', () => {
+    if (!compactAdmin.matches) prodModal.querySelector('.product-import-disclosure').open = true;
+    fitProductEditor();
+  });
+  window.visualViewport?.addEventListener('resize', fitProductEditor);
+  window.visualViewport?.addEventListener('scroll', fitProductEditor);
 
   // Multi-Sizes Admin Listeners
   $('#btnAddSizeRow')?.addEventListener('click', () => {
@@ -4523,6 +4570,8 @@
 
   function lockAdminDashboard(reason = '') {
     document.body.classList.remove('admin-authenticated');
+    $('#adminMenuDialog')?.close();
+    if (prodModal.classList.contains('open')) closeProductModal();
     setAdminMfaStep();
     adminDashboardInitialized = false;
     currentProducts = [];
@@ -4669,7 +4718,38 @@
   window.addEventListener('hashchange', () => {
     if (document.body.classList.contains('admin-authenticated')) {
       switchAdminView();
+      if (compactAdmin.matches) window.scrollTo(0, 0);
     }
+  });
+
+  const adminMenuDialog = $('#adminMenuDialog');
+  const adminMenuToggle = $('#adminMenuToggle');
+  const adminSidebar = $('.admin-sidebar');
+  const adminSecurityLink = $('#adminSecuritySetup');
+  function positionAdminMenu() {
+    if (compactAdmin.matches) {
+      adminMenuDialog.append(adminSidebar);
+      adminSidebar.append(adminSecurityLink);
+    } else {
+      adminMenuDialog.close();
+      adminMenuDialog.before(adminSidebar);
+      $('#adminTopLogoutBtn').before(adminSecurityLink);
+    }
+  }
+  positionAdminMenu();
+  compactAdmin.addEventListener('change', positionAdminMenu);
+  adminMenuToggle.addEventListener('click', () => {
+    if (!compactAdmin.matches || !document.body.classList.contains('admin-authenticated') || adminMenuDialog.open) return;
+    adminMenuDialog.showModal();
+    adminMenuToggle.setAttribute('aria-expanded', 'true');
+    document.documentElement.classList.add('admin-menu-open');
+  });
+  adminMenuDialog.addEventListener('click', event => {
+    if (event.target === adminMenuDialog || event.target.closest('a, .js-admin-logout')) adminMenuDialog.close();
+  });
+  adminMenuDialog.addEventListener('close', () => {
+    adminMenuToggle.setAttribute('aria-expanded', 'false');
+    document.documentElement.classList.remove('admin-menu-open');
   });
 
   // ── Auth Gate Event Wiring & Session Verification ──────────────────────────
