@@ -1,3 +1,5 @@
+import { createHash, createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
 
@@ -7,6 +9,7 @@ const ORDER_COLUMNS = 'id,order_number,status,customer_name,phone,address,items,
 const PARCEL_SIZES = new Set(['SMALL', 'MEDIUM', 'LARGE']);
 const TRACKING_NUMBER = /^[0-9]{4,24}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
+const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHIPMENT_REJECTIONS = new Map([
   [1073, 'BOSTA_PICKUP_REQUIRED'],
   [3001, 'INVALID_DESTINATION'],
@@ -25,10 +28,11 @@ const VALIDATION_FIELDS = [
 ];
 
 class RequestError extends Error {
-  constructor(status, code) {
+  constructor(status, code, details) {
     super(code);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -54,10 +58,14 @@ function orderItems(value) {
   }
 }
 
+function egyptianPhone(value) {
+  return orderSecurity.normalizeDigits(text(value)).replace(/[\s()-]/g, '').replace(/^(?:\+20|0020|20)(?=1\d{9}$)/, '0');
+}
+
 function deliveryPayload(order, input, location, pickupId) {
   const name = text(order.customer_name).split(/\s+/);
   const address = text(order.address);
-  const phone = orderSecurity.normalizeDigits(String(order.phone || '')).replace(/[\s()-]/g, '').replace(/^(?:\+20|0020|20)(?=1\d{9}$)/, '0');
+  const phone = egyptianPhone(order.phone);
   if (!name[0] || address.length < 6 || !/^01[0125]\d{8}$/.test(phone)) {
     throw new RequestError(422, 'INVALID_ORDER');
   }
@@ -140,6 +148,161 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       || (locations.length === 1 ? locations[0] : null);
   }
 
+  function database(authorization, path, options) {
+    return request(`${constants.SUPABASE_URL}/rest/v1/${path}`, {
+      ...options,
+      headers: { apikey: constants.SUPABASE_ANON, Authorization: authorization, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    });
+  }
+
+  const checkoutSecret = key => createHmac('sha256', key).update('rou7-bosta-checkout-v1').digest('hex');
+
+  async function checkoutRpc(name, body) {
+    const result = await database(`Bearer ${constants.SUPABASE_ANON}`, `rpc/${name}`, { method: 'POST', body });
+    if (!result.ok) {
+      const message = result.data?.message;
+      const codes = {
+        CHECKOUT_SHIPPING_DISABLED: 503, INVALID_PHONE: 422, INVALID_COD: 422, RATE_LIMITED: 429,
+        CHECKOUT_TOTAL_CHANGED: 409, INSUFFICIENT_STOCK: 409, NOT_IN_STOCK: 409, INVALID_PRODUCT: 409,
+      };
+      if (Object.hasOwn(codes, message)) throw new RequestError(codes[message], message === 'NOT_IN_STOCK' ? 'INSUFFICIENT_STOCK' : message);
+      throw new RequestError(503, 'CHECKOUT_SHIPPING_UNAVAILABLE');
+    }
+    return result.data;
+  }
+
+  async function destination(cityId, districtId) {
+    const [cityList, districtList] = await Promise.all([cities(), districts(cityId)]);
+    const city = cityList.find(candidate => candidate.id === cityId);
+    const district = districtList.find(candidate => candidate.id === districtId);
+    if (!city || !district) throw new RequestError(422, 'INVALID_DESTINATION');
+    return { city, district };
+  }
+
+  async function estimate(key, pickup, city, cod) {
+    const pickupCity = text(pickup?.address?.city?.name);
+    if (!pickupCity) throw new RequestError(422, 'BOSTA_PICKUP_REQUIRED');
+    const query = new URLSearchParams({ pickupCity, dropOffCity: city.name, size: 'Normal', type: 'SEND', cod: String(cod) });
+    const result = await request(BOSTA_API + '/pricing/shipment/calculator?' + query, { headers: { Authorization: key } });
+    const amount = (result.data?.data ?? result.data)?.priceAfterVat;
+    if (!result.ok || result.data?.success === false || !/^\d+(?:\.\d+)?$/.test(String(amount))) {
+      throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
+    }
+    const cents = Math.round(Number(amount) * 100);
+    if (!Number.isSafeInteger(cents)) throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
+    return cents;
+  }
+
+  async function checkout(req, input) {
+    const key = text(env.BOSTA_API_KEY);
+    if (!key) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
+    const secret = checkoutSecret(key);
+    const sourceIp = text(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for']).split(',')[0].trim();
+    if (!isIP(sourceIp)) throw new RequestError(503, 'CHECKOUT_SHIPPING_UNAVAILABLE');
+    const source = createHmac('sha256', secret).update(sourceIp).digest('hex');
+    const placing = input.action === 'checkout-place';
+    if (placing && !REQUEST_ID.test(text(input.requestId))) throw new RequestError(422, 'INVALID_REQUEST');
+    const requestInfo = { p_secret: secret, p_request_id: input.requestId, p_source: source };
+    if (placing) {
+      const previous = await checkoutRpc('rooh_begin_bosta_checkout', { ...requestInfo, p_order: null });
+      if (previous) return previous;
+    } else {
+      const active = await checkoutRpc('rooh_bosta_checkout_status', { p_secret: secret });
+      if (!active) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
+    }
+    if (!(await checkoutRpc('rooh_bosta_quote_limit', { p_secret: secret, p_source: source }))) {
+      throw new RequestError(429, 'RATE_LIMITED');
+    }
+
+    const subtotal = input.subtotal;
+    if (typeof subtotal !== 'number' || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 30000) throw new RequestError(422, 'INVALID_COD');
+    const subtotalCents = Math.round(subtotal * 100);
+    const [location, pickup] = await Promise.all([
+      destination(id(input.cityId), id(input.districtId)), resolvePickupLocation(key, text(env.BOSTA_PICKUP_LOCATION_ID)),
+    ]);
+    let feeCents = 0;
+    let priceConfirmed = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (subtotalCents + feeCents > 3000000) throw new RequestError(422, 'INVALID_COD');
+      const estimated = await estimate(key, pickup, location.city, (subtotalCents + feeCents) / 100);
+      if (estimated === feeCents) {
+        priceConfirmed = true;
+        break;
+      }
+      feeCents = estimated;
+    }
+    if (!priceConfirmed) throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
+    const fee = feeCents / 100;
+    if (!placing) return { fee };
+    if (fee !== input.fee) throw new RequestError(409, 'CHECKOUT_FEE_CHANGED', { fee });
+
+    const name = text(input.name);
+    const phone = egyptianPhone(input.phone);
+    const street = text(input.address);
+    if (!/^01[0125]\d{8}$/.test(phone)) throw new RequestError(422, 'INVALID_PHONE');
+    const address = [location.city.nameAr, location.district.nameAr, street].join('، ');
+    if (name.length < 2 || name.length > 120 || street.length < 6 || address.length > 400 ||
+        !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 25) throw new RequestError(422, 'INVALID_ORDER');
+    if (input.items.some(item => !orderSecurity.isValidQuantity(item?.qty))) throw new RequestError(422, 'INVALID_QUANTITY');
+    const order = await checkoutRpc('rooh_begin_bosta_checkout', {
+      ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee },
+    });
+    if (!order?.order_number) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
+    if (!order.reserved) return order;
+    const receipt = { order_number: order.order_number, total: order.total, shipping_fee: fee, items: order.items };
+    const record = async result => {
+      const saved = await checkoutRpc('rooh_finish_bosta_checkout', {
+        p_secret: secret, p_request_id: input.requestId, p_result: result,
+      });
+      return { ok: saved === true, data: saved ? [{ ...order, ...result }] : [] };
+    };
+    try {
+      const shipping = await book(order, { packageType: 'MEDIUM', payment: 'cod', shipping: String(fee) }, location, pickup, key, record);
+      return { ...receipt, trackingNumber: shipping.trackingNumber };
+    } catch {
+      // The customer already has an order. Keep it for follow-up in the admin dashboard.
+      return receipt;
+    }
+  }
+
+  async function book(order, input, location, pickup, key, record) {
+    let created;
+    try {
+      const payload = deliveryPayload(order, input, location, pickup?._id);
+      created = await request(BOSTA_API + '/deliveries?apiVersion=1', {
+        method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: payload,
+      });
+    } catch (error) {
+      await record({ bosta_state: error instanceof RequestError ? null : 'needs_review' }).catch(() => null);
+      throw error instanceof RequestError ? error : new RequestError(409, 'SHIPMENT_REVIEW');
+    }
+
+    const delivery = created.data?.data || created.data;
+    const deliveryId = String(delivery?._id || '');
+    const trackingNumber = String(delivery?.trackingNumber || '');
+    if (!created.ok || created.data?.success === false || !ID.test(deliveryId) || !TRACKING_NUMBER.test(trackingNumber)) {
+      const rawCode = String(created.data?.errorCode ?? '');
+      const providerCode = /^\d{3,6}$/.test(rawCode) ? Number(rawCode) : null;
+      const rejectionCode = SHIPMENT_REJECTIONS.get(providerCode);
+      const validationCode = providerCode === 777
+        ? VALIDATION_FIELDS.find(([pattern]) => pattern.test(text(created.data?.message)))?.[1]
+        : null;
+      const rejected = [400, 401, 403, 422].includes(created.status)
+        || (created.ok && created.data?.success === false && rejectionCode);
+      const updated = await record({ bosta_state: rejected ? null : 'needs_review' }).catch(() => null);
+      if (!updated?.ok || !updated.data?.[0] || !rejected) throw new RequestError(409, 'SHIPMENT_REVIEW');
+      const denied = created.status === 401 || created.status === 403;
+      throw new RequestError(denied ? 503 : 422, denied ? 'BOSTA_KEY_REJECTED' : rejectionCode || validationCode || 'BOSTA_REJECTED',
+        providerCode ? { providerCode } : undefined);
+    }
+
+    const saved = await record({ bosta_state: 'created', bosta_delivery_id: deliveryId, bosta_tracking_number: trackingNumber }).catch(() => null);
+    if (!saved?.ok || !saved.data?.[0]) {
+      throw new RequestError(409, 'SHIPMENT_REVIEW', { shipment: { state: 'needs_review', trackingNumber, reference: shipment(order).reference } });
+    }
+    return shipment(saved.data[0]);
+  }
+
   function output(res, status, data, cacheControl = 'private, no-store') {
     res.statusCode = status;
     res.setHeader('Cache-Control', cacheControl);
@@ -168,15 +331,26 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       res.setHeader('Allow', 'GET, POST');
       return output(res, 405, { code: 'METHOD_NOT_ALLOWED' });
     }
+    let input;
+    try {
+      input = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    } catch {
+      return output(res, 400, { code: 'INVALID_REQUEST' });
+    }
+    if (input && ['checkout-place', 'checkout-quote'].includes(input.action)) {
+      try {
+        return output(res, 200, await checkout(req, input));
+      } catch (error) {
+        return output(res, error instanceof RequestError ? error.status : 502,
+          { code: error instanceof RequestError ? error.code : 'CHECKOUT_SHIPPING_UNAVAILABLE', ...error.details });
+      }
+    }
     const authorization = req.headers.authorization;
     if (typeof authorization !== 'string' || !/^Bearer [A-Za-z0-9._-]{20,4096}$/.test(authorization)) {
       return output(res, 401, { code: 'SIGN_IN_REQUIRED' });
     }
 
-    const db = (path, options = {}) => request(`${constants.SUPABASE_URL}/rest/v1/${path}`, {
-      ...options,
-      headers: { apikey: constants.SUPABASE_ANON, Authorization: authorization, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-    });
+    const db = (path, options) => database(authorization, path, options);
 
     try {
       const access = await db('rpc/is_rooh_admin', { method: 'POST', body: {} });
@@ -186,13 +360,19 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       if (!key) throw new RequestError(503, 'BOSTA_NOT_CONFIGURED');
       const pickupId = text(env.BOSTA_PICKUP_LOCATION_ID);
       if (pickupId && !ID.test(pickupId)) throw new RequestError(503, 'BOSTA_NOT_CONFIGURED');
-      let input;
-      try {
-        input = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      } catch {
-        throw new RequestError(400, 'INVALID_REQUEST');
-      }
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new RequestError(400, 'INVALID_REQUEST');
+      if (input.action === 'checkout-settings') {
+        const secret = checkoutSecret(key);
+        const enabled = typeof input.enabled === 'boolean'
+          ? await db('rpc/rooh_set_bosta_checkout', { method: 'POST', body: {
+            p_hash: input.enabled ? createHash('sha256').update(secret).digest('hex') : null,
+          } }).then(result => {
+            if (!result.ok) throw new RequestError(503, 'CHECKOUT_SHIPPING_UNAVAILABLE');
+            return result.data;
+          })
+          : await checkoutRpc('rooh_bosta_checkout_status', { p_secret: secret });
+        return output(res, 200, { enabled });
+      }
       if (input.action === 'connection' || input.action === 'cities') {
         await resolvePickupLocation(key, pickupId);
         if (input.action === 'connection') return output(res, 200, { connected: true });
@@ -213,27 +393,10 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       if (order.bosta_state) throw new RequestError(409, 'SHIPMENT_REVIEW');
       if (order.status !== 'confirmed') throw new RequestError(409, 'CONFIRM_ORDER_FIRST');
 
-      const [cityList, districtList, pickupLocation] = await Promise.all([cities(), districts(cityId), resolvePickupLocation(key, pickupId)]);
-      const city = cityList.find(candidate => candidate.id === cityId);
-      const district = districtList.find(candidate => candidate.id === districtId);
-      if (!city || !district) throw new RequestError(422, 'INVALID_DESTINATION');
-      const payload = deliveryPayload(order, input, { city, district }, pickupLocation?._id);
+      const [location, pickupLocation] = await Promise.all([destination(cityId, districtId), resolvePickupLocation(key, pickupId)]);
+      const payload = deliveryPayload(order, input, location, pickupLocation?._id);
       if (input.action === 'quote') {
-        const pickupCity = text(pickupLocation?.address?.city?.name);
-        if (!pickupCity) throw new RequestError(422, 'BOSTA_PICKUP_REQUIRED');
-        const query = new URLSearchParams({
-          pickupCity, dropOffCity: city.name, size: 'Normal', type: 'SEND', cod: String(payload.cod),
-        });
-        const result = await request(BOSTA_API + '/pricing/shipment/calculator?' + query, {
-          headers: { Authorization: key },
-        });
-        const amount = (result.data?.data ?? result.data)?.priceAfterVat;
-        if (!result.ok || result.data?.success === false || !/^\d+(?:\.\d+)?$/.test(String(amount))) {
-          throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
-        }
-        const fee = Math.round(Number(amount) * 100) / 100;
-        if (!Number.isFinite(fee)) throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
-        return output(res, 200, { fee });
+        return output(res, 200, { fee: await estimate(key, pickupLocation, location.city, payload.cod) / 100 });
       }
 
       const reserved = await db(`${orderPath}&status=eq.confirmed&bosta_state=is.null`, {
@@ -243,46 +406,10 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       if (!reserved.data?.[0]) throw new RequestError(409, 'ORDER_CHANGED');
 
       const record = body => db(`${orderPath}&bosta_state=eq.creating`, { method: 'PATCH', body });
-      let created;
-      try {
-        const payload = deliveryPayload(reserved.data[0], input, { city, district }, pickupLocation?._id);
-        created = await request(BOSTA_API + '/deliveries?apiVersion=1', {
-          method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: payload,
-        });
-      } catch (error) {
-        await record({ bosta_state: error instanceof RequestError ? null : 'needs_review' }).catch(() => null);
-        throw error instanceof RequestError ? error : new RequestError(409, 'SHIPMENT_REVIEW');
-      }
-
-      const delivery = created.data?.data || created.data;
-      const deliveryId = String(delivery?._id || '');
-      const trackingNumber = String(delivery?.trackingNumber || '');
-      if (!created.ok || created.data?.success === false || !ID.test(deliveryId) || !TRACKING_NUMBER.test(trackingNumber)) {
-        const rawCode = String(created.data?.errorCode ?? '');
-        const providerCode = /^\d{3,6}$/.test(rawCode) ? Number(rawCode) : null;
-        const rejectionCode = SHIPMENT_REJECTIONS.get(providerCode);
-        const validationCode = providerCode === 777
-          ? VALIDATION_FIELDS.find(([pattern]) => pattern.test(text(created.data?.message)))?.[1]
-          : null;
-        const rejected = [400, 401, 403, 422].includes(created.status)
-          || (created.ok && created.data?.success === false && rejectionCode);
-        const updated = await record({ bosta_state: rejected ? null : 'needs_review' }).catch(() => null);
-        if (!updated?.ok || !updated.data?.[0] || !rejected) throw new RequestError(409, 'SHIPMENT_REVIEW');
-        const denied = created.status === 401 || created.status === 403;
-        return output(res, denied ? 503 : 422, {
-          code: denied ? 'BOSTA_KEY_REJECTED' : rejectionCode || validationCode || 'BOSTA_REJECTED',
-          ...(providerCode ? { providerCode } : {}),
-        });
-      }
-
-      const saved = await record({ bosta_state: 'created', bosta_delivery_id: deliveryId, bosta_tracking_number: trackingNumber }).catch(() => null);
-      if (!saved?.ok || !saved.data?.[0]) {
-        return output(res, 409, { code: 'SHIPMENT_REVIEW', shipment: { state: 'needs_review', trackingNumber, reference: shipment(order).reference } });
-      }
-      return output(res, 201, { shipment: shipment(saved.data[0]) });
+      return output(res, 201, { shipment: await book(reserved.data[0], input, location, pickupLocation, key, record) });
     } catch (error) {
       return output(res, error instanceof RequestError ? error.status : 502,
-        { code: error instanceof RequestError ? error.code : 'SHIPPING_UNAVAILABLE' });
+        { code: error instanceof RequestError ? error.code : 'SHIPPING_UNAVAILABLE', ...error.details });
     }
   };
 }

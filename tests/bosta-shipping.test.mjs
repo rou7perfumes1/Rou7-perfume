@@ -10,6 +10,7 @@ const form = {
 
 function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 } } = {}) {
   const calls = [];
+  let checkoutOrderCreated = false;
   const order = {
     id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
     customer_name: 'Test Customer', phone: '٠١٠٠٠٠٠٠٠٠٠', address: '12 Example Street',
@@ -20,6 +21,18 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     const body = init.body && JSON.parse(init.body);
     calls.push({ url, method: init.method, body, headers: init.headers });
     if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(admin);
+    if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
+    if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
+      if (checkoutOrderCreated) return Response.json({ order_number: order.order_number, trackingNumber: order.bosta_tracking_number, total: order.total });
+      if (!body.p_order) return Response.json(null);
+      checkoutOrderCreated = true;
+      order.bosta_state = 'creating';
+      return Response.json({ ...order, reserved: true, shipping_fee: body.p_order.fee });
+    }
+    if (url.pathname.endsWith('/rooh_finish_bosta_checkout')) {
+      Object.assign(order, body.p_result);
+      return Response.json(true);
+    }
     if (url.pathname === '/api/v2/pickup-locations') return Response.json({
       success: true, data: [{ _id: 'pickup-1', address: { city: { name: 'Giza' } } }],
     });
@@ -57,7 +70,9 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
       setHeader() {},
       end(value) { result.body = JSON.parse(value); },
     };
-    await handler({ method: query ? 'GET' : 'POST', url: '/api/bosta' + query, headers: { authorization: auth }, body }, response);
+    await handler({ method: query ? 'GET' : 'POST', url: '/api/bosta' + query, headers: {
+      authorization: auth, 'x-forwarded-for': '192.0.2.50',
+    }, body }, response);
     return { status: response.statusCode, ...result };
   }
   return { run, order, calls, deliveries: () => calls.filter(call => call.url.pathname === '/api/v2/deliveries') };
@@ -171,4 +186,38 @@ test('the shipment quote uses the pickup city and Bosta’s VAT-inclusive amount
   assert.deepEqual(await fixture({ quote: { priceBeforeVat: 50 } }).run(request), {
     status: 502, body: { code: 'BOSTA_QUOTE_UNAVAILABLE' },
   });
+});
+
+test('checkout uses Bosta fees and books a saved order once without an admin token', async () => {
+  const { run, deliveries, calls } = fixture();
+  const fields = { cityId: 'city-1', districtId: 'district-1', subtotal: 1000 };
+  assert.deepEqual(await run({ ...fields, action: 'checkout-quote' }, ''), { status: 200, body: { fee: 57 } });
+  assert.equal(deliveries().length, 0);
+  const input = { ...fields, action: 'checkout-place', fee: 57, requestId: '8b981269-89b6-41f3-9da1-9f24707a2146',
+    name: 'Test Customer', phone: '01000000000', address: '12 Example Street', items: [{ product_id: 'item-1', qty: 2 }] };
+  assert.equal((await run(input, '')).body.order_number, 'RO-00001');
+  assert.equal((await run(input, '')).body.trackingNumber, '70123456');
+  assert.equal(deliveries().length, 1);
+  assert.equal(deliveries()[0].body.cod, 1057);
+  assert.ok(calls.find(call => call.url.pathname.endsWith('/rooh_begin_bosta_checkout') && call.body.p_order?.fee === 57));
+});
+
+test('a changed shipping fee requires a new confirmation before an order or shipment is created', async () => {
+  const { run, deliveries, calls } = fixture();
+  const input = { action: 'checkout-place', cityId: 'city-1', districtId: 'district-1', subtotal: 1000,
+    fee: 50, requestId: '8b981269-89b6-41f3-9da1-9f24707a2146' };
+  assert.deepEqual(await run(input, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 57 } });
+  assert.equal(deliveries().length, 0);
+  assert.equal(calls.some(call => call.body?.p_order), false);
+});
+
+test('an uncertain shipment preserves the saved order and is never automatically sent again', async () => {
+  const { run, order, deliveries } = fixture({ failure: true });
+  const input = { action: 'checkout-place', cityId: 'city-1', districtId: 'district-1', subtotal: 1000, fee: 57,
+    requestId: '8b981269-89b6-41f3-9da1-9f24707a2146', name: 'Test Customer', phone: '01000000000',
+    address: '12 Example Street', items: [{ product_id: 'item-1', qty: 2 }] };
+  assert.equal((await run(input, '')).body.order_number, 'RO-00001');
+  assert.equal(order.bosta_state, 'needs_review');
+  assert.equal((await run(input, '')).body.order_number, 'RO-00001');
+  assert.equal(deliveries().length, 1);
 });

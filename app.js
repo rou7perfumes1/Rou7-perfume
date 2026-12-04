@@ -96,6 +96,15 @@
     checkout_total_standard: 'الدفع عند الاستلام لباقي المحافظات',
     checkout_total_upper: 'الدفع عند الاستلام في الصعيد',
     checkout_loading_item: 'جاري تحميل العطر',
+    checkout_bosta_shipping: 'شحن بوسطة',
+    checkout_bosta_total: 'الإجمالي عند الاستلام',
+    checkout_bosta_privacy: 'تُشارك بيانات التوصيل مع بوسطة لتنفيذ الشحنة.',
+    checkout_bosta_choose: 'اختار المحافظة والمنطقة لعرض رسوم الشحن.',
+    checkout_bosta_loading: 'جاري حساب رسوم بوسطة…',
+    checkout_bosta_error: 'تعذّر حساب رسوم الشحن. حاول تاني.',
+    checkout_bosta_changed: 'رسوم الشحن اتغيّرت. راجع الإجمالي وأكّد الطلب.',
+    checkout_bosta_pending: 'جارٍ التحقق من محاولة الطلب السابقة. تواصل معنا لو ما ظهرش رقم الطلب.',
+    checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
       quick_add: 'أضف إلى السلة',
       no_results: 'ملقيناش عطرك… جرّب كلمة تانية.',
@@ -259,6 +268,15 @@
     checkout_total_standard: 'Pay on delivery outside Upper Egypt',
     checkout_total_upper: 'Pay on delivery in Upper Egypt',
     checkout_loading_item: 'Loading fragrance',
+    checkout_bosta_shipping: 'Bosta shipping',
+    checkout_bosta_total: 'Total due on delivery',
+    checkout_bosta_privacy: 'Delivery details are shared with Bosta to fulfil your shipment.',
+    checkout_bosta_choose: 'Choose your governorate and district to see the shipping fee.',
+    checkout_bosta_loading: 'Getting the shipping fee from Bosta…',
+    checkout_bosta_error: 'Could not get the shipping fee. Try again.',
+    checkout_bosta_changed: 'The shipping fee changed. Review the total and confirm your order.',
+    checkout_bosta_pending: 'The previous order attempt needs to be checked. Contact us if you did not receive an order number.',
+    checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
       quick_add: 'Add to bag',
       no_results: 'No fragrance found… Try another search.',
@@ -373,6 +391,8 @@
   const storeLayoutPreview = storeLayout?.preview();
   let checkoutSubmitting = false;
   let checkoutStockMessage = '';
+  let checkoutQuote = { signature: '', status: 'choose' };
+  let checkoutPriceRequest = 0;
   let currentLang = 'ar';
   try { currentLang = storeLayoutPreview?.lang || localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
 
@@ -3687,7 +3707,6 @@
     $('#checkoutPageEmpty').hidden = !empty;
     $('#checkoutFormView').hidden = empty || complete;
     $('#checkoutModal').hidden = empty;
-    syncCheckoutSubmit();
     $('#checkoutStockNotice').textContent = !complete && checkoutStockMessage ? I18N[currentLang][checkoutStockMessage] : '';
     const showReview = !empty && !complete;
     summary.closest('[data-store-section]').hidden = !showReview;
@@ -3697,6 +3716,8 @@
     $('#checkoutShippingUpper').textContent = money(DELIVERY_FEES.upperEgypt);
     $('#checkoutTotalStandard').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEES.standard);
     $('#checkoutTotalUpper').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEES.upperEgypt);
+    updateCheckoutQuote(count && !pendingProducts && !complete ? total : 0);
+    syncCheckoutSubmit();
     const rows = cart.map(row => {
       const product = products.find(p => String(p.id) === String(row.id));
       const name = row.is_custom_box ? row.name : (currentLang === 'en' ? product?.latin || product?.name : product?.name);
@@ -3711,9 +3732,59 @@
     summary.replaceChildren(...rows);
   }
 
+  async function requestCheckout(input) {
+    const response = await fetch('/api/bosta', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    });
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.code), data);
+    return data;
+  }
+
+  function renderCheckoutQuote() {
+    const { status, fee, subtotal } = checkoutQuote;
+    const legacy = status === 'legacy';
+    $('#checkoutLiveShipping').hidden = legacy;
+    $('#checkoutLiveTotal').hidden = legacy;
+    $$('[data-checkout-shipping-legacy]').forEach(row => { row.hidden = !legacy; });
+    $('#checkoutBostaFee').textContent = fee == null ? '—' : money(fee);
+    $('#checkoutBostaTotal').textContent = fee == null ? '—' : money(subtotal + fee);
+    $('#checkoutQuoteStatus').textContent = I18N[currentLang][`checkout_bosta_${status}`] || '';
+    $('#checkoutQuoteRetry').hidden = status !== 'error';
+    syncCheckoutSubmit();
+  }
+
+  async function updateCheckoutQuote(subtotal, retry = false) {
+    const { governorate, district } = $('#checkoutForm').elements;
+    if (!subtotal || !governorate.value || !district.value || storeLayoutPreview) {
+      checkoutPriceRequest++;
+      checkoutQuote = { signature: '', status: 'choose' };
+      renderCheckoutQuote();
+      return;
+    }
+    const signature = [governorate.value, district.value, subtotal].join(':');
+    if (!retry && checkoutQuote.signature === signature) {
+      renderCheckoutQuote();
+      return;
+    }
+    const request = ++checkoutPriceRequest;
+    checkoutQuote = { signature, subtotal, status: 'loading' };
+    renderCheckoutQuote();
+    try {
+      const { fee } = await requestCheckout({ action: 'checkout-quote', cityId: governorate.value, districtId: district.value, subtotal });
+      if (request !== checkoutPriceRequest) return;
+      checkoutQuote = { signature, subtotal, status: 'live', fee };
+    } catch (error) {
+      if (request !== checkoutPriceRequest) return;
+      checkoutQuote = { signature, subtotal, status: error.code === 'CHECKOUT_SHIPPING_DISABLED' ? 'legacy' : 'error' };
+    }
+    renderCheckoutQuote();
+  }
+
   function syncCheckoutSubmit() {
     const pending = cart.some(row => !row.is_custom_box && !products.some(product => String(product.id) === String(row.id)));
-    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || $('#checkoutForm').elements.district.disabled;
+    const ready = ['legacy', 'live'].includes(checkoutQuote.status);
+    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || !ready || $('#checkoutForm').elements.district.disabled;
   }
 
   function updateCart() {
@@ -4522,6 +4593,7 @@
     governorate.addEventListener('change', () => {
       district.length = 1;
       district.disabled = true;
+      updateCart();
       if (governorate.value) {
         loadLocations();
       } else {
@@ -4530,6 +4602,8 @@
         syncCheckoutSubmit();
       }
     });
+    district.addEventListener('change', updateCart);
+    $('#checkoutQuoteRetry').addEventListener('click', () => updateCheckoutQuote(checkoutQuote.subtotal, true));
     retry.addEventListener('click', loadLocations);
     loadLocations();
   }
@@ -4543,7 +4617,7 @@
 
   $('#checkoutForm')?.addEventListener('submit', async event => {
     event.preventDefault();
-    if (checkoutSubmitting || storeLayoutPreview || !cart.length || cart.some(row => !row.is_custom_box && !products.some(p => String(p.id) === String(row.id)))) return;
+    if (checkoutSubmitting || storeLayoutPreview || !cart.length || $('#checkoutSubmit').disabled) return;
 
     const form    = event.currentTarget;
     const { name, phone, governorate, district, address } = form.elements;
@@ -4598,18 +4672,37 @@
 
     let serverOrder;
     try {
-      serverOrder = await window.RoohOrderSecurity.callSupaRpc(
-        SUPABASE_URL,
-        SUPABASE_ANON,
-        'create_public_order',
-        {
-          p_customer_name: validated.customer_name,
-          p_phone: validated.phone,
-          p_address: validated.address,
-          p_items: validated.items,
+      let requestId;
+      try { requestId = sessionStorage.getItem('rou7-checkout-request'); } catch (_) {}
+      if (checkoutQuote.status === 'live') {
+        if (!requestId) {
+          requestId = crypto.randomUUID();
+          try { sessionStorage.setItem('rou7-checkout-request', requestId); } catch (_) {}
         }
-      );
+        serverOrder = await requestCheckout({
+          action: 'checkout-place', requestId, cityId: governorate.value, districtId: district.value,
+          subtotal: checkoutQuote.subtotal, fee: checkoutQuote.fee,
+          name: validated.customer_name, phone: validated.phone, address: address.value, items: validated.items,
+        });
+      } else {
+        if (requestId) {
+          feedback.textContent = I18N[currentLang].checkout_bosta_pending;
+          return;
+        }
+        serverOrder = await window.RoohOrderSecurity.callSupaRpc(
+          SUPABASE_URL,
+          SUPABASE_ANON,
+          'create_public_order',
+          {
+            p_customer_name: validated.customer_name,
+            p_phone: validated.phone,
+            p_address: validated.address,
+            p_items: validated.items,
+          }
+        );
+      }
       if (!serverOrder?.order_number) throw new Error('Missing server order confirmation');
+      try { sessionStorage.removeItem('rou7-checkout-request'); } catch (_) {}
     } catch (err) {
       if (err?.code === 'INSUFFICIENT_STOCK' || err?.code === 'INVALID_PRODUCT') {
         checkoutStockMessage = 'checkout_stock_error';
@@ -4617,6 +4710,18 @@
         await loadProductsFromSupa();
       } else if (err?.code === 'INVALID_QUANTITY') {
         feedback.textContent = I18N[currentLang].checkout_invalid_qty;
+      } else if (err?.code === 'INVALID_PHONE') {
+        feedback.textContent = I18N[currentLang].checkout_invalid_phone;
+        phone.setAttribute('aria-invalid', 'true');
+        phone.setAttribute('aria-describedby', feedback.id);
+        phone.focus();
+      } else if (err?.code === 'CHECKOUT_FEE_CHANGED' && Number.isFinite(err.fee)) {
+        checkoutQuote.fee = err.fee;
+        renderCheckoutQuote();
+        feedback.textContent = I18N[currentLang].checkout_bosta_changed;
+      } else if (err?.code === 'CHECKOUT_TOTAL_CHANGED') {
+        feedback.textContent = I18N[currentLang].checkout_bosta_changed;
+        await loadProductsFromSupa();
       } else {
         feedback.textContent = I18N[currentLang].checkout_rpc_error;
       }
@@ -4637,6 +4742,8 @@
     form.reset();
     checkoutStockMessage = '';
     $('#orderNumber').textContent = orderNumber;
+    $('#orderTracking').textContent = serverOrder.trackingNumber || '';
+    $('#orderTrackingLine').hidden = !serverOrder.trackingNumber;
     $('#checkoutFormView').hidden = true;
     $('#orderSuccess').hidden = false;
 

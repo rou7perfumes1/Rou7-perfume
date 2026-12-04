@@ -9,6 +9,12 @@
       shipping: 'الشحن المتفق عليه (ج.م)', collection: 'مبلغ التحصيل عند التسليم', tracking: 'رقم التتبع',
       track: 'تتبع على موقع بوسطة', egp: 'ج.م', confirmed: 'أكّد الطلب أولًا عشان تجهز الشحنة.',
       connected: 'تم الاتصال بحساب بوسطة والتحقق من وجود موقع استلام.',
+      autoOn: 'الشحن التلقائي شغال من صفحة العميل.',
+      autoOff: 'الشحن التلقائي متوقف.',
+      autoPending: 'الطلب اتسجّل بتسعيرة بوسطة ولسه محتاج تجهيز الشحنة.',
+      enableAuto: 'فعّل الشحن التلقائي',
+      disableAuto: 'أوقف الشحن التلقائي',
+      CHECKOUT_SHIPPING_UNAVAILABLE: 'تعذّر تحديث إعداد الشحن التلقائي.',
       review: 'راجع الشحنة في حساب بوسطة بمرجع الطلب قبل إعادة الإرسال.',
       BOSTA_NOT_CONFIGURED: 'الربط محتاج تفعيل مفتاح بوسطة على الخادم.',
       BOSTA_KEY_REJECTED: 'بوسطة رفضت المفتاح. راجع إن المفتاح شغال وصلاحيته قراءة وكتابة.',
@@ -35,6 +41,12 @@
       shipping: 'Agreed shipping fee (EGP)', collection: 'Amount to collect on delivery', tracking: 'Tracking number',
       track: 'Track on Bosta', egp: 'EGP', confirmed: 'Confirm the order to prepare its shipment.',
       connected: 'Bosta is connected and a pickup location is available.',
+      autoOn: 'Automatic Bosta shipping is enabled at checkout.',
+      autoOff: 'Automatic Bosta shipping is disabled.',
+      autoPending: 'This order has a Bosta quote and still needs its shipment prepared.',
+      enableAuto: 'Enable automatic shipping',
+      disableAuto: 'Disable automatic shipping',
+      CHECKOUT_SHIPPING_UNAVAILABLE: 'Could not update automatic shipping.',
       review: 'Check the shipment in Bosta by the order reference before resending.',
       BOSTA_NOT_CONFIGURED: 'A Bosta API key needs to be configured on the server.',
       BOSTA_KEY_REJECTED: 'Bosta rejected the key. Check that it is active and has read/write access.',
@@ -56,7 +68,7 @@
     },
   };
 
-  function createPanel({ panel, getAdminHeaders, onUpdate, connectionButton, connectionFeedback, getLanguage }) {
+  function createPanel({ panel, getAdminHeaders, onUpdate, connectionButton, autoButton, connectionFeedback, getLanguage }) {
     let revision = 0;
 
     async function request(fields) {
@@ -91,6 +103,27 @@
         connectionFeedback.textContent = t[error.code] || t.fallback;
       } finally {
         connectionButton.disabled = false;
+      }
+    });
+
+    let autoEnabled;
+    autoButton?.addEventListener('click', async () => {
+      const t = copy[getLanguage()] || copy.ar;
+      autoButton.disabled = true;
+      connectionFeedback.hidden = false;
+      connectionFeedback.classList.remove('error');
+      connectionFeedback.textContent = t.loading;
+      try {
+        const setting = typeof autoEnabled === 'boolean' ? { enabled: !autoEnabled } : {};
+        const result = await request({ action: 'checkout-settings', ...setting });
+        autoEnabled = result.enabled;
+        autoButton.textContent = autoEnabled ? t.disableAuto : t.enableAuto;
+        connectionFeedback.textContent = autoEnabled ? t.autoOn : t.autoOff;
+      } catch (error) {
+        connectionFeedback.classList.add('error');
+        connectionFeedback.textContent = t[error.code] || t.fallback;
+      } finally {
+        autoButton.disabled = false;
       }
     });
 
@@ -134,6 +167,7 @@
       open.className = 'button button-outline';
       open.textContent = t.open;
       content.replaceChildren(open);
+      if (order.bosta_checkout_fee != null) message(t.autoPending);
       open.addEventListener('click', async () => {
         open.disabled = true;
         message(t.loading);
@@ -165,6 +199,7 @@
         const district = form.elements.districtId;
         const payment = form.elements.payment;
         const shipping = form.elements.shipping;
+        if (order.bosta_checkout_fee != null) shipping.value = String(order.bosta_checkout_fee);
         const send = form.querySelector('[type="submit"]');
         const quote = form.querySelector('[data-bosta-quote]');
         const quoteResult = form.querySelector('[data-bosta-quote-result]');
@@ -220,6 +255,10 @@
         }
         payment.addEventListener('change', updateCollection);
         shipping.addEventListener('input', updateCollection);
+        if (order.bosta_checkout_fee != null) {
+          payment.value = 'cod';
+          updateCollection();
+        }
         form.addEventListener('change', () => showQuote(''));
         shipping.addEventListener('input', () => showQuote(''));
         quote.addEventListener('click', async () => {

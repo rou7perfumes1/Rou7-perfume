@@ -3373,6 +3373,7 @@
     panel: $('#bostaOrderPanel'),
     getAdminHeaders,
     connectionButton: $('#bostaConnectionBtn'),
+    autoButton: $('#bostaAutoBtn'),
     connectionFeedback: $('#bostaConnectionFeedback'),
     getLanguage: () => adminLang,
     onUpdate: () => { void loadOrders(); },
