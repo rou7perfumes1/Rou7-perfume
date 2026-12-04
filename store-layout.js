@@ -18,7 +18,7 @@
           field('text', '[data-i18n="cp_desc"]', text, true),
           field('cta', '[data-i18n="cp_cta"]', ['نص الزر', 'Button label'])
         ]),
-        section('collection', ['مختارات رُوح', 'Rou7 Curations'], [
+        section('collection', ['كل العطور', 'All Fragrances'], [
           field('title', '[data-i18n-html="coll_title"]')
         ]),
         section('story', ['عطر اليوم', 'Fragrance spotlight'], [
