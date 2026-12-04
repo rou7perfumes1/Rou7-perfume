@@ -34,6 +34,10 @@ alter table rou7_shipping.quote_limits enable row level security;
 
 alter table public.orders add column if not exists bosta_checkout_fee numeric(10,2)
   check (bosta_checkout_fee >= 0);
+alter table public.orders add column if not exists whatsapp_confirmation_language text
+  check (whatsapp_confirmation_language in ('ar', 'en_US'));
+alter table public.orders add column if not exists whatsapp_confirmation_state text
+  check (whatsapp_confirmation_state in ('pending', 'sending', 'accepted', 'failed', 'needs_review'));
 
 create or replace function public.rooh_set_bosta_checkout(p_hash text)
 returns boolean language plpgsql security definer set search_path = ''
@@ -88,6 +92,7 @@ declare
   existing public.orders%rowtype;
   receipt jsonb;
   customer_hash text;
+  whatsapp_language text;
 begin
   if not public.rooh_bosta_checkout_status(p_secret) then raise exception 'CHECKOUT_SHIPPING_DISABLED'; end if;
   if p_request_id is null or p_source is null or p_source !~ '^[0-9a-f]{64}$' then raise exception 'INVALID_REQUEST'; end if;
@@ -115,7 +120,12 @@ begin
   if (receipt->>'total')::numeric is distinct from (p_order->>'subtotal')::numeric then
     raise exception 'CHECKOUT_TOTAL_CHANGED';
   end if;
-  update public.orders set status = 'confirmed', bosta_state = 'creating', bosta_checkout_fee = (p_order->>'fee')::numeric
+  if p_order->>'whatsapp_language' in ('ar', 'en_US') then
+    whatsapp_language := p_order->>'whatsapp_language';
+  end if;
+  update public.orders set status = 'confirmed', bosta_state = 'creating', bosta_checkout_fee = (p_order->>'fee')::numeric,
+    whatsapp_confirmation_language = whatsapp_language,
+    whatsapp_confirmation_state = case when whatsapp_language is not null then 'pending' end
     where order_number = receipt->>'order_number' and status = 'pending' returning * into existing;
   if not found then raise exception 'SHIPPING_STORE_UNAVAILABLE'; end if;
   insert into rou7_shipping.checkout_requests(request_id, order_number, source_hash, phone_hash)

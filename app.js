@@ -95,6 +95,7 @@
     checkout_bosta_shipping: 'الشحن',
     checkout_bosta_total: 'الإجمالي عند الاستلام',
     checkout_bosta_privacy: 'تُشارك بيانات التوصيل مع بوسطة لتنفيذ الشحنة.',
+    checkout_whatsapp_consent: 'أوافق على مشاركة رقمي مع واتساب لاستلام تأكيد الطلب من رُوح.',
     checkout_bosta_changed: 'إجمالي الطلب اتغيّر. راجعه وأكّد الطلب.',
     checkout_bosta_pending: 'جارٍ التحقق من محاولة الطلب السابقة. تواصل معنا لو ما ظهرش رقم الطلب.',
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
@@ -144,8 +145,8 @@
       checkout_submitting: 'جاري الإرسال…',
       success_title: 'شكراً لاختيارك <em>رُوح</em>',
       success_order_msg: 'تم تسجيل طلبك بنجاح. رقم الطلب:',
-      success_wa_note: 'تقدر تتواصل معنا على واتساب لتأكيد رقم طلبك.',
-      success_wa_btn: 'تأكيد الطلب على واتساب',
+      success_wa_note: 'لو محتاج مساعدة بخصوص طلبك، تواصل معانا على واتساب.',
+      success_wa_btn: 'تواصل على واتساب',
       success_back_btn: 'العودة للتسوق',
       track_title: 'تتبع <em>طلبك</em>',
       track_subtext: 'أدخل رقم الطلب وآخر ٤ أرقام من رقم الهاتف الذي سجّلت به الطلب.',
@@ -263,6 +264,7 @@
     checkout_bosta_shipping: 'Shipping',
     checkout_bosta_total: 'Total due on delivery',
     checkout_bosta_privacy: 'Delivery details are shared with Bosta to fulfil your shipment.',
+    checkout_whatsapp_consent: 'I agree to share my phone number with WhatsApp to receive an order confirmation from Rou7.',
     checkout_bosta_changed: 'The order total changed. Review it and confirm your order.',
     checkout_bosta_pending: 'The previous order attempt needs to be checked. Contact us if you did not receive an order number.',
     checkout_bosta_tracking: 'Bosta tracking number',
@@ -312,8 +314,8 @@
       checkout_submitting: 'Submitting…',
       success_title: 'Thank you for choosing <em>Rou7</em>',
       success_order_msg: 'Your order was registered successfully. Order number:',
-      success_wa_note: 'You can contact us on WhatsApp to confirm your order reference.',
-      success_wa_btn: 'Confirm order on WhatsApp',
+      success_wa_note: 'Contact us on WhatsApp if you need help with your order.',
+      success_wa_btn: 'Contact us on WhatsApp',
       success_back_btn: 'Continue Shopping',
       track_title: 'Track <em>Your Order</em>',
       track_subtext: 'Enter your order number and the last 4 digits of the order phone number.',
@@ -4497,6 +4499,12 @@
   if (storePage === 'checkout') {
     const form = $('#checkoutForm');
     const { governorate, district } = form.elements;
+    if (!storeLayoutPreview) {
+      fetch('/api/order-notifications', { signal: AbortSignal.timeout(5000) })
+        .then(response => response.ok ? response.json() : null)
+        .then(settings => { $('#checkoutWhatsAppConsent').hidden = settings?.whatsapp !== true; })
+        .catch(() => {});
+    }
     if (window.RoohLocationSearch) {
       for (const select of [governorate, district]) {
         checkoutLocationPickers.set(select, window.RoohLocationSearch.mount(select, () => ({
@@ -4643,6 +4651,7 @@
           action: 'checkout-place', requestId, cityId: governorate.value, districtId: district.value,
           subtotal: checkoutSubtotal, fee: DELIVERY_FEE,
           name: validated.customer_name, phone: validated.phone, address: address.value, items: validated.items,
+          whatsappOptIn: !$('#checkoutWhatsAppConsent').hidden && form.elements.whatsappOptIn.checked, language: currentLang,
         });
       } catch (error) {
         if (error.code !== 'CHECKOUT_SHIPPING_DISABLED') throw error;

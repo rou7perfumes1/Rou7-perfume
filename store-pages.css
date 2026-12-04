@@ -415,6 +415,22 @@ html[dir="rtl"] .hstage-arrow-btn svg {
   opacity: .65;
 }
 
+#checkoutDelivery #checkoutForm .checkout-whatsapp-consent {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .625rem;
+  cursor: pointer;
+}
+
+#checkoutDelivery #checkoutForm .checkout-whatsapp-consent input {
+  accent-color: var(--rooh-ink-deep);
+  inline-size: 1.125rem;
+  min-block-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-block-start: .1875rem;
+  padding: 0;
+}
+
 .checkout-location-fields {
   display: grid;
   gap: 1rem;

@@ -27,3 +27,17 @@
 4. من **إدارة الطلبات** اضغط **اختبار اتصال بوسطة** للتحقق من المفتاح وموقع الاستلام. من فاتورة الطلب المؤكّد، اختر المحافظة والمنطقة وحجم الطرد وراجع الدفع والرسوم المتفق عليها، ثم اضغط **إرسال الشحنة إلى بوسطة**. يظهر رقم التتبع في نفس الفاتورة.
 
 إذا ظهرت رسالة المراجعة، ابحث عن الشحنة بمرجع الطلب في حساب بوسطة قبل اتخاذ أي إجراء. إنشاء الشحنة في بوسطة يسبق عادةً تسليم الطرد لشركة الشحن، ولذلك يمكن تحديث حالة الطلب في لوحة رُوح بعد الاستلام الفعلي.
+
+## تفعيل إشعارات الطلبات
+
+نفّذ [ترحيل إتمام الطلب](supabase/bosta-checkout.sql) ثم [ترحيل الإشعارات](supabase/order-notifications.sql) على Supabase. أنشئ قيمة عشوائية من 32 بايت بترميز hex واحفظها باسم `rooh_order_notification_secret` في Supabase Vault وباسم `ORDER_NOTIFICATION_SECRET` في بيئة Production في Vercel. يرسل مشغّل قاعدة البيانات رقم الطلب وتوقيعه فقط إلى الموقع بعد حفظ الطلب.
+
+### إشعار جهاز الإدارة
+
+أنشئ مفتاحي VAPID باستخدام `npx web-push generate-vapid-keys` في طرفية خاصة. أضف المفتاح العام إلى `ORDER_PUSH_PUBLIC_KEY` والخاص إلى `ORDER_PUSH_PRIVATE_KEY` في Vercel ثم أعد النشر. افتح **الطلبات** واضغط **تفعيل إشعارات الطلبات** على كل جهاز. يظهر إشعار اختبار عند اكتمال الاشتراك. على iOS وiPadOS 16.4 فأحدث، أضف لوحة الإدارة إلى الشاشة الرئيسية وافتحها من الأيقونة قبل تفعيل الإشعارات. [دعم إشعارات iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
+### تأكيد العميل عبر واتساب
+
+اربط رقم المتجر بمنصة WhatsApp Business Platform. أنشئ قالب Utility بالنسختين `ar` و`en_US` ومتغيرين بالترتيب هما رقم الطلب وإجمالي الدفع عند الاستلام بالجنيه. مثال عربي للقالب «استلمنا طلبك رقم {{1}} من رُوح للعطور. إجمالي الدفع عند الاستلام {{2}} جنيه مصري. شكرًا لاختيارك رُوح.» [قوالب Meta](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
+
+بعد اعتماد القالب، أضف `WHATSAPP_ACCESS_TOKEN` كسر لخادم Vercel و`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_ORDER_TEMPLATE` إلى بيئة Production، ثم أعد النشر. خيار الموافقة يظهر في Checkout عند تهيئة الإرسال لمسار شحن بوسطة التلقائي. حالة قبول الإرسال تظهر في تفاصيل الطلب داخل لوحة الإدارة. [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)

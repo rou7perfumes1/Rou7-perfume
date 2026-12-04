@@ -5,6 +5,8 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co wss://qnqawxaktgbxewhwiikr.supabase.co https://api.microlink.io https://r.jina.ai; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="theme-color" content="#E3D8C5"><meta name="description" content="لوحة إدارة رُوح | Rou7 Perfume">
+  <link rel="manifest" href="/admin.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/branding/favicon.png">
   <title>لوحة رُوح | Rou7 Perfume</title><link rel="icon" type="image/png" href="assets/branding/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -292,12 +294,14 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <button class="button button-outline" id="bostaConnectionBtn" type="button">اختبار اتصال بوسطة</button>
           <button class="button button-outline" id="bostaAutoBtn" type="button">إعداد الشحن التلقائي</button>
+          <button class="button button-outline" id="orderPushBtn" type="button" aria-describedby="orderPushFeedback" disabled>تفعيل إشعارات الطلبات</button>
           <button class="button button-outline" id="refreshOrdersBtn" style="padding:10px 14px;" title="تحديث الطلبات"><span>🔄</span> تحديث</button>
           <span class="local-label" id="ordersCountBadge">٠ طلبات</span>
         </div>
       </div>
       <p id="orderStatusFeedback" class="admin-save-status" role="status"></p>
       <p id="bostaConnectionFeedback" class="admin-save-status" role="status" hidden></p>
+      <p id="orderPushFeedback" class="admin-save-status" role="status" hidden></p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1249,6 +1253,7 @@
               💬 مراسلة واتساب
             </a>
           </div>
+          <p id="modalOrderWhatsAppState" hidden></p>
         </div>
         <div class="client-info-item full">
           <small>عنوان التوصيل بالكامل</small>

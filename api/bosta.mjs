@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
+import { whatsappConfig } from '../server/notification-config.mjs';
 
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
@@ -232,8 +233,12 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     ]);
     const address = [location.city.nameAr, location.district.nameAr, street].join('، ');
     if (address.length > 400) throw new RequestError(422, 'INVALID_ORDER');
+    const whatsappLanguage = input.whatsappOptIn === true && whatsappConfig(env)
+      ? (input.language === 'en' ? 'en_US' : 'ar')
+      : null;
     const order = await checkoutRpc('rooh_begin_bosta_checkout', {
-      ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee },
+      ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee,
+        whatsapp_language: whatsappLanguage },
     });
     if (!order?.order_number) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
     if (!order.reserved) return order;

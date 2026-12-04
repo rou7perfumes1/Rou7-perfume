@@ -5,6 +5,11 @@
   let trafficRequest = null;
   let trafficVersion = 0;
   let storeEditor = null;
+  let orderPushVersion = 0;
+  let orderPushRegistration = null;
+  let orderPushPublicKey = '';
+  let orderPushSubscription = null;
+  let orderPushStatus = '';
 
   // ── Fault-Tolerant Architectural Primitives (fallback if utils.js not loaded) ──────────────────────────────
   const $ = window.RoohUtils?.$ || (selector => { try { return document.querySelector(selector); } catch (_) { return null; } });
@@ -55,6 +60,114 @@
     }
     return adminAuth.getAuthHeaders(extraHeaders);
   }
+
+  const orderPushMessages = {
+    unsupported: ['على الآيفون أو الآيباد، افتح لوحة رُوح من الشاشة الرئيسية لتفعيل الإشعارات.', 'On iPhone or iPad, open the Rou7 dashboard from your Home Screen to enable alerts.'],
+    unavailable: ['إشعارات الجهاز غير متاحة حاليًا.', 'Device alerts are currently unavailable.'],
+    enabled: ['إشعارات الطلبات مفعّلة على الجهاز ده.', 'Order alerts are enabled on this device.'],
+    disabled: ['تم إيقاف إشعارات الطلبات على الجهاز ده.', 'Order alerts are off on this device.'],
+    denied: ['اسمح بإشعارات الموقع من إعدادات المتصفح أو الجهاز وحاول تاني.', 'Allow notifications for this site in your browser or device settings and try again.'],
+    unverified: ['اتحفظ الاشتراك، لكن خدمة الإشعارات ما قبلتش رسالة الاختبار. جرّب إيقاف الإشعارات وتفعيلها تاني.', 'The subscription was saved, but the push service did not accept the test alert. Turn alerts off and back on to retry.'],
+    error: ['تعذر ضبط الإشعارات. جرّب تاني.', 'Could not update alerts. Try again.'],
+  };
+
+  function renderOrderPush() {
+    const button = $('#orderPushBtn');
+    const feedback = $('#orderPushFeedback');
+    if (!button || !feedback) return;
+    const en = adminLang === 'en';
+    button.textContent = orderPushSubscription
+      ? (en ? 'Turn off order alerts' : 'إيقاف إشعارات الطلبات')
+      : (en ? 'Enable order alerts' : 'تفعيل إشعارات الطلبات');
+    feedback.textContent = orderPushMessages[orderPushStatus]?.[en ? 1 : 0] || '';
+    feedback.hidden = !feedback.textContent;
+  }
+
+  async function requestOrderPush(action, data = {}) {
+    const response = await fetch('/api/order-notifications', {
+      method: 'POST',
+      headers: await getAdminHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ action, ...data }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error('Could not update order alerts');
+    return response.json();
+  }
+
+  async function initOrderPush() {
+    const version = ++orderPushVersion;
+    const button = $('#orderPushBtn');
+    button.disabled = true;
+    orderPushStatus = '';
+    renderOrderPush();
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      orderPushStatus = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+        ? 'unsupported' : 'unavailable';
+      renderOrderPush();
+      return;
+    }
+    try {
+      const settings = await requestOrderPush('settings');
+      if (version !== orderPushVersion) return;
+      if (!settings.publicKey) {
+        orderPushStatus = 'unavailable';
+        renderOrderPush();
+        return;
+      }
+      await navigator.serviceWorker.register('/order-notification-sw.js');
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (version !== orderPushVersion) return;
+      orderPushPublicKey = settings.publicKey;
+      orderPushRegistration = registration;
+      orderPushSubscription = subscription;
+      orderPushStatus = subscription ? 'enabled' : '';
+      button.disabled = false;
+    } catch {
+      if (version !== orderPushVersion) return;
+      orderPushStatus = 'unavailable';
+    }
+    renderOrderPush();
+  }
+
+  $('#orderPushBtn')?.addEventListener('click', async event => {
+    if (!orderPushRegistration || !document.body.classList.contains('admin-authenticated')) return;
+    const button = event.currentTarget;
+    const version = orderPushVersion;
+    button.disabled = true;
+    try {
+      if (orderPushSubscription) {
+        const device = orderPushSubscription;
+        await requestOrderPush('unsubscribe', { endpoint: device.endpoint });
+        await device.unsubscribe();
+        if (version !== orderPushVersion) return;
+        orderPushSubscription = null;
+        orderPushStatus = 'disabled';
+      } else {
+        const device = await orderPushRegistration.pushManager.subscribe({
+          userVisibleOnly: true, applicationServerKey: orderPushPublicKey,
+        });
+        try {
+          if (version !== orderPushVersion) throw new Error('Administrator session ended');
+          const result = await requestOrderPush('subscribe', { subscription: device.toJSON(), language: adminLang });
+          if (version !== orderPushVersion) return;
+          orderPushSubscription = device;
+          orderPushStatus = result.testAccepted ? 'enabled' : 'unverified';
+        } catch (error) {
+          await device.unsubscribe().catch(() => {});
+          throw error;
+        }
+      }
+    } catch {
+      if (version !== orderPushVersion) return;
+      orderPushStatus = Notification.permission === 'denied' ? 'denied' : 'error';
+    } finally {
+      if (version === orderPushVersion) {
+        button.disabled = false;
+        renderOrderPush();
+      }
+    }
+  });
 
   async function supaFetch(table, { method = 'GET', filters = '', body = null, select = '*', reportPermissionError = false } = {}) {
     const extraHeaders = {
@@ -415,6 +528,7 @@
     adminLang = lang === 'en' ? 'en' : 'ar';
     document.documentElement.lang = adminLang;
     document.documentElement.dir  = adminLang === 'ar' ? 'rtl' : 'ltr';
+    renderOrderPush();
     document.querySelectorAll('[data-unisex-label]').forEach(option => {
       option.textContent = adminLang === 'ar' ? 'للجنسين' : 'Unisex';
     });
@@ -3387,6 +3501,16 @@
     $('#modalOrderPhone').textContent = order.phone || 'غير مسجل';
     $('#modalOrderAddress').textContent = order.address || 'لم يتم إدخال عنوان محدد';
     $('#modalOrderTotal').textContent = money(order.total || 0);
+    const whatsappStatus = $('#modalOrderWhatsAppState');
+    const statusLabels = {
+      pending: ['تأكيد واتساب قيد الانتظار', 'WhatsApp confirmation pending'],
+      sending: ['جاري إرسال تأكيد واتساب', 'Sending WhatsApp confirmation'],
+      accepted: ['واتساب قَبِل رسالة التأكيد للإرسال', 'WhatsApp accepted the confirmation for sending'],
+      failed: ['تعذر إرسال تأكيد واتساب', 'WhatsApp confirmation failed'],
+      needs_review: ['تأكيد واتساب يحتاج مراجعة', 'WhatsApp confirmation needs review'],
+    };
+    whatsappStatus.textContent = statusLabels[order.whatsapp_confirmation_state]?.[adminLang === 'en' ? 1 : 0] || '';
+    whatsappStatus.hidden = !whatsappStatus.textContent;
     renderBostaOrder?.(order, adminLang);
 
     const cleanPhone = cleanPhoneForWhatsApp(order.phone);
@@ -4384,6 +4508,12 @@
     adminDashboardInitialized = false;
     currentProducts = [];
     currentOrders = [];
+    ++orderPushVersion;
+    orderPushRegistration = null;
+    orderPushSubscription = null;
+    orderPushStatus = '';
+    $('#orderPushBtn').disabled = true;
+    renderOrderPush();
     ++productRequestVersion;
     ++orderRequestVersion;
     ++trafficVersion;
@@ -4404,7 +4534,7 @@
     for (const selector of [
       '#productsTable', '#inventoryTable', '#ordersTable', '#recentVisitorsBody',
       '#modalOrderItemsTable', '#modalOrderNumber', '#modalOrderDate', '#modalOrderName',
-      '#modalOrderPhone', '#modalOrderAddress', '#modalOrderTotal',
+      '#modalOrderPhone', '#modalOrderAddress', '#modalOrderTotal', '#modalOrderWhatsAppState',
     ]) {
       const element = $(selector);
       if (element) element.textContent = '';
@@ -4437,6 +4567,7 @@
       adminDashboardInitialized = true;
       loadDeletedOrderIds();
       loadInventoryQuantityDrafts(verifiedUser.id);
+      void initOrderPush();
       populateCampaignInputs(readCampaignLocal());
       initStoreEditor();
       switchAdminView();

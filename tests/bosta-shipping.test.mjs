@@ -8,7 +8,14 @@ const form = {
   packageType: 'SMALL', payment: 'cod', shipping: '130',
 };
 
-function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 } } = {}) {
+const checkoutInput = {
+  action: 'checkout-place', cityId: 'city-1', districtId: 'district-1',
+  subtotal: 1000, fee: 100, requestId: '8b981269-89b6-41f3-9da1-9f24707a2146',
+  name: 'Test Customer', phone: '01000000000', address: '12 Example Street',
+  items: [{ product_id: 'item-1', qty: 2 }],
+};
+
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 }, whatsapp = false } = {}) {
   const calls = [];
   let checkoutOrderCreated = false;
   const order = {
@@ -27,6 +34,10 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
       if (!body.p_order) return Response.json(null);
       checkoutOrderCreated = true;
       order.bosta_state = 'creating';
+      if (body.p_order.whatsapp_language) {
+        order.whatsapp_confirmation_state = 'pending';
+        order.whatsapp_confirmation_language = body.p_order.whatsapp_language;
+      }
       return Response.json({ ...order, reserved: true, shipping_fee: body.p_order.fee });
     }
     if (url.pathname.endsWith('/rooh_finish_bosta_checkout')) {
@@ -62,7 +73,14 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     }
     throw new Error('Unexpected request');
   };
-  const handler = createBostaHandler({ fetchImpl, env: { BOSTA_API_KEY: key } });
+  const env = { BOSTA_API_KEY: key };
+  if (whatsapp) Object.assign(env, {
+    WHATSAPP_ACCESS_TOKEN: 'mock-meta-token',
+    WHATSAPP_PHONE_NUMBER_ID: '1234567890',
+    WHATSAPP_ORDER_TEMPLATE: 'rou7_order_confirmation',
+    ORDER_NOTIFICATION_SECRET: 'a'.repeat(64),
+  });
+  const handler = createBostaHandler({ fetchImpl, env });
   async function run(body, auth = authorization, query = '') {
     const result = {};
     const response = {
@@ -221,4 +239,21 @@ test('an uncertain shipment preserves the saved order and is never automatically
   assert.equal(order.bosta_state, 'needs_review');
   assert.equal((await run(input, '')).body.order_number, 'RO-00001');
   assert.equal(deliveries().length, 1);
+});
+
+test('checkout records WhatsApp consent alongside the saved order', async () => {
+  const service = fixture({ whatsapp: true });
+  const input = { ...checkoutInput, whatsappOptIn: true, language: 'ar' };
+  const receipt = await service.run(input, '');
+  assert.equal(receipt.body.order_number, 'RO-00001');
+  assert.equal((await service.run(input, '')).body.order_number, 'RO-00001');
+  const reservations = service.calls.filter(call => call.body?.p_order);
+  assert.equal(reservations.length, 1);
+  assert.equal(reservations[0].body.p_order.whatsapp_language, 'ar');
+});
+
+test('customer WhatsApp confirmation requires affirmative opt-in', async () => {
+  const service = fixture({ whatsapp: true });
+  assert.equal((await service.run({ ...checkoutInput, whatsappOptIn: 'true' }, '')).status, 200);
+  assert.equal(service.order.whatsapp_confirmation_language, undefined);
 });
