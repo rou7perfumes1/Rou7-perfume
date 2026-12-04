@@ -11,6 +11,7 @@
     back: ['الرجوع لتسجيل الدخول', 'Back to sign in'],
     signOut: ['تسجيل الخروج', 'Sign out'],
     track: ['تتبّع طلبك', 'Track your order'],
+    account: ['الحساب', 'Account'],
     pageTitle: ['حسابك في رُوح', 'Your Rou7 account'],
     loginIntro: ['سجّل الدخول ببريدك الإلكتروني.', 'Sign in with your email address.'],
     registerIntro: ['هنبعت لك رابط لتأكيد بريدك الإلكتروني.', 'We’ll email you a link to confirm your address.'],
@@ -69,6 +70,7 @@
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     document.title = copy('pageTitle') + ' | Rou7 Perfume';
     for (const element of document.querySelectorAll('[data-account-copy]')) element.textContent = copy(element.dataset.accountCopy);
+    for (const element of document.querySelectorAll('[data-account-label]')) element.setAttribute('aria-label', copy(element.dataset.accountLabel));
     const [title, intro, action] = modes[mode];
     $('#accountTitle').textContent = copy(title);
     $('#accountIntro').textContent = copy(intro);
