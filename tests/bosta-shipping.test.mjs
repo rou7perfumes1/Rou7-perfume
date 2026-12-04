@@ -8,7 +8,7 @@ const form = {
   packageType: 'SMALL', payment: 'cod', shipping: '130',
 };
 
-function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details' } = {}) {
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 } } = {}) {
   const calls = [];
   const order = {
     id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
@@ -20,7 +20,12 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     const body = init.body && JSON.parse(init.body);
     calls.push({ url, method: init.method, body, headers: init.headers });
     if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(admin);
-    if (url.pathname === '/api/v2/pickup-locations') return Response.json({ success: true, data: [{ _id: 'pickup-1' }] });
+    if (url.pathname === '/api/v2/pickup-locations') return Response.json({
+      success: true, data: [{ _id: 'pickup-1', address: { city: { name: 'Giza' } } }],
+    });
+    if (url.pathname === '/api/v2/pricing/shipment/calculator') {
+      return Response.json({ success: true, data: quote });
+    }
     if (url.pathname === '/rest/v1/orders') {
       if (init.method === 'PATCH') {
         const claim = url.searchParams.get('bosta_state');
@@ -152,4 +157,18 @@ test('a 777 validation rejection identifies the field without returning private 
     status: 422, body: { code: 'BOSTA_PACKAGE_REJECTED', providerCode: 777 },
   });
   assert.equal(service.order.bosta_state, null);
+});
+
+test('the shipment quote uses the pickup city and Bosta’s VAT-inclusive amount without booking', async () => {
+  const service = fixture();
+  const request = { ...form, action: 'quote', payment: 'prepaid' };
+  assert.deepEqual(await service.run(request), { status: 200, body: { fee: 57 } });
+  const carrier = service.calls.at(-1);
+  assert.equal(carrier.method, 'GET');
+  assert.deepEqual(Object.fromEntries(carrier.url.searchParams), { pickupCity: 'Giza', dropOffCity: 'Cairo', size: 'Normal', type: 'SEND', cod: '0' });
+  assert.equal(service.order.bosta_state, null);
+  assert.equal(service.deliveries().length, 0);
+  assert.deepEqual(await fixture({ quote: { priceBeforeVat: 50 } }).run(request), {
+    status: 502, body: { code: 'BOSTA_QUOTE_UNAVAILABLE' },
+  });
 });

@@ -16,6 +16,9 @@
       BOSTA_REJECTED: 'بوسطة رفضت الشحنة ولم تحدد الحقل في ردّها.',
       BOSTA_PACKAGE_REJECTED: 'بوسطة رفضت بيانات الطرد. راجع الحجم المحدد.',
       BOSTA_COD_REJECTED: 'بوسطة رفضت مبلغ التحصيل. راجع حالة الدفع ومبلغ التحصيل.',
+      quote: 'احسب تكلفة بوسطة',
+      quotedFee: 'تقدير رسوم بوسطة شامل الضريبة',
+      BOSTA_QUOTE_UNAVAILABLE: 'تعذّر جلب تقدير رسوم الشحن من بوسطة.',
       rejectionCode: 'كود بوسطة',
       INVALID_ORDER: 'راجع الاسم ورقم الموبايل المصري والعنوان ومحتويات الطلب.',
       INVALID_COD: 'راجع مبلغ التحصيل. الحد الأقصى عند بوسطة ٣٠٬٠٠٠ ج.م.',
@@ -39,6 +42,9 @@
       BOSTA_REJECTED: 'Bosta rejected the shipment without identifying the field.',
       BOSTA_PACKAGE_REJECTED: 'Bosta rejected the parcel details. Check the selected size.',
       BOSTA_COD_REJECTED: 'Bosta rejected the collection amount. Check the payment status and amount.',
+      quote: 'Get Bosta estimate',
+      quotedFee: 'Estimated Bosta fee including VAT',
+      BOSTA_QUOTE_UNAVAILABLE: 'Could not get a shipping estimate from Bosta.',
       rejectionCode: 'Bosta code',
       INVALID_ORDER: 'Check the customer name, Egyptian mobile number, address and order items.',
       INVALID_COD: 'Check the collection amount. Bosta’s maximum is EGP 30,000.',
@@ -150,7 +156,9 @@
           <label>${t.payment}<select name="payment" required>${placeholder}<option value="cod">${t.cod}</option><option value="prepaid">${t.prepaid}</option></select></label>
           <label data-bosta-fee hidden>${t.shipping}<input name="shipping" type="number" min="0" max="30000" step="0.01" disabled></label>
           <output></output>
+          <button class="button button-outline" type="button" data-bosta-quote>${t.quote}</button>
           <button class="button button-primary" type="submit">${t.send}</button>
+          <p role="status" data-bosta-quote-result hidden></p>
         </form>`;
         const form = content.querySelector('form');
         const city = form.elements.cityId;
@@ -158,6 +166,12 @@
         const payment = form.elements.payment;
         const shipping = form.elements.shipping;
         const send = form.querySelector('[type="submit"]');
+        const quote = form.querySelector('[data-bosta-quote]');
+        const quoteResult = form.querySelector('[data-bosta-quote-result]');
+        function showQuote(text) {
+          quoteResult.textContent = text;
+          quoteResult.hidden = !text;
+        }
         const fill = (select, items) => {
           select.innerHTML = placeholder;
           for (const item of items) select.add(new Option(lang === 'en' ? item.name : item.nameAr, item.id));
@@ -206,6 +220,25 @@
         }
         payment.addEventListener('change', updateCollection);
         shipping.addEventListener('input', updateCollection);
+        form.addEventListener('change', () => showQuote(''));
+        shipping.addEventListener('input', () => showQuote(''));
+        quote.addEventListener('click', async () => {
+          if (sending || district.disabled || !form.reportValidity()) return;
+          const fields = Object.fromEntries(new FormData(form));
+          quote.disabled = true;
+          showQuote(t.loading);
+          try {
+            const { fee } = await request({ ...fields, action: 'quote', orderId: order.id });
+            const latest = new FormData(form);
+            if (revision === current && Object.entries(fields).every(([field, value]) => latest.get(field) === value)) {
+              showQuote(`${t.quotedFee} ${numberFormat.format(fee)} ${t.egp}`);
+            }
+          } catch (error) {
+            if (revision === current && !quoteResult.hidden) showQuote(t[error.code] || t.fallback);
+          } finally {
+            quote.disabled = false;
+          }
+        });
         form.addEventListener('submit', async event => {
           event.preventDefault();
           if (sending || district.disabled || !form.reportValidity()) return;

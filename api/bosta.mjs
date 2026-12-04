@@ -135,8 +135,9 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     if (!locations.length || (pickupId && !locations.some(location => location._id === pickupId))) {
       throw new RequestError(422, 'BOSTA_PICKUP_REQUIRED');
     }
-    return pickupId || locations.find(location => location.isDefault === true)?._id
-      || (locations.length === 1 ? locations[0]._id : '');
+    return locations.find(location => location._id === pickupId)
+      || locations.find(location => location.isDefault === true)
+      || (locations.length === 1 ? locations[0] : null);
   }
 
   function output(res, status, data, cacheControl = 'private, no-store') {
@@ -198,7 +199,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
         return output(res, 200, { cities: await cities() });
       }
       if (input.action === 'districts') return output(res, 200, { districts: await districts(input.cityId) });
-      if (input.action !== 'create') throw new RequestError(400, 'INVALID_REQUEST');
+      if (!['quote', 'create'].includes(input.action)) throw new RequestError(400, 'INVALID_REQUEST');
 
       const orderId = id(input.orderId);
       const cityId = id(input.cityId);
@@ -216,7 +217,24 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       const city = cityList.find(candidate => candidate.id === cityId);
       const district = districtList.find(candidate => candidate.id === districtId);
       if (!city || !district) throw new RequestError(422, 'INVALID_DESTINATION');
-      deliveryPayload(order, input, { city, district }, pickupLocation);
+      const payload = deliveryPayload(order, input, { city, district }, pickupLocation?._id);
+      if (input.action === 'quote') {
+        const pickupCity = text(pickupLocation?.address?.city?.name);
+        if (!pickupCity) throw new RequestError(422, 'BOSTA_PICKUP_REQUIRED');
+        const query = new URLSearchParams({
+          pickupCity, dropOffCity: city.name, size: 'Normal', type: 'SEND', cod: String(payload.cod),
+        });
+        const result = await request(BOSTA_API + '/pricing/shipment/calculator?' + query, {
+          headers: { Authorization: key },
+        });
+        const amount = (result.data?.data ?? result.data)?.priceAfterVat;
+        if (!result.ok || result.data?.success === false || !/^\d+(?:\.\d+)?$/.test(String(amount))) {
+          throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
+        }
+        const fee = Math.round(Number(amount) * 100) / 100;
+        if (!Number.isFinite(fee)) throw new RequestError(502, 'BOSTA_QUOTE_UNAVAILABLE');
+        return output(res, 200, { fee });
+      }
 
       const reserved = await db(`${orderPath}&status=eq.confirmed&bosta_state=is.null`, {
         method: 'PATCH', body: { bosta_state: 'creating' },
@@ -227,7 +245,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       const record = body => db(`${orderPath}&bosta_state=eq.creating`, { method: 'PATCH', body });
       let created;
       try {
-        const payload = deliveryPayload(reserved.data[0], input, { city, district }, pickupLocation);
+        const payload = deliveryPayload(reserved.data[0], input, { city, district }, pickupLocation?._id);
         created = await request(BOSTA_API + '/deliveries?apiVersion=1', {
           method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: payload,
         });
