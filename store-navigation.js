@@ -12,7 +12,7 @@
     ['unisex', 'للجنسين', 'Unisex', shop + '&category=unisex#collection'],
     ['newest', 'أحدث الإصدارات', 'Latest Release', shop + '&sort=newest#collection'],
     ['bestsellers', 'الأكثر مبيعًا', 'Best Sellers', shop + '&sort=bestsellers#collection'],
-    ['brands', 'البراندات', 'Brands', shop + '#brands'],
+    ['brands', 'البراندات', 'Brands', 'index.html?page=brands'],
     ['products', 'كل المنتجات', 'All Products', shop + '#collection'],
     ['about', 'من نحن', 'About us', 'index.html?page=about'],
   ];

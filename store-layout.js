@@ -13,6 +13,7 @@
       label: ['الرئيسية', 'Home'], templates: [['عرض مميز', 'Showcase'], ['عرض هادئ', 'Compact']],
       sections: [
         section('home', ['واجهة العطر المميز', 'Featured fragrance']),
+        section('brand-strip', ['شريط البراندات', 'Brand strip'], [copy('title', 'البراندات', 'Brands')]),
         section('customPerfumeSection', ['طلب توفير عطر', 'Fragrance sourcing'], [
           field('title', '[data-i18n-html="cp_title"]'),
           field('text', '[data-i18n="cp_desc"]', text, true),
@@ -43,6 +44,15 @@
         ]),
         section('collection', ['مجموعة العطور والفلاتر', 'Fragrance catalog and filters'], [
           field('title', '[data-i18n-html="coll_title"]')
+        ], true)
+      ]
+    },
+    brands: {
+      label: ['البراندات', 'Brands'], templates: [['شبكة البراندات', 'Brand grid'], ['كروت واسعة', 'Large cards']],
+      sections: [
+        section('brands-directory', ['البراندات', 'Brand directory'], [
+          copy('title', 'كل البراندات', 'All Brands'),
+          copy('text', 'اختار البراند عشان تشوف العطور المتاحة منه.', 'Choose a brand to see its available fragrances.')
         ], true)
       ]
     },
@@ -140,6 +150,9 @@
       const ids = available.map(item => item.id);
       const order = Array.isArray(source.order) ? source.order.filter(key => ids.includes(key)) : [];
       if (id === 'home' && !raw?.pages?.home && legacyHome && !order.includes('home')) order.unshift('home');
+      if (id === 'home' && order.includes('home') && !order.includes('brand-strip')) {
+        order.splice(order.indexOf('home') + 1, 0, 'brand-strip');
+      }
       const sections = {};
       for (const def of available) {
         const item = source.sections?.[def.id];
@@ -171,7 +184,7 @@
   function currentPage() {
     if (location.pathname.endsWith('/product.html')) return 'product';
     const page = new URLSearchParams(location.search).get('page');
-    return ['shop', 'about', 'policies', 'checkout'].includes(page) ? page : 'home';
+    return ['shop', 'brands', 'about', 'policies', 'checkout'].includes(page) ? page : 'home';
   }
 
   function href(page, productId) {

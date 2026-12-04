@@ -180,8 +180,15 @@
     <section class="hero hero-fullwidth" id="home" data-store-section="home">
       <div class="hero-art" id="heroProduct" aria-live="polite"></div>
     </section>
-
-
+    <section class="store-brand-strip" id="brandStrip" data-store-section="brand-strip" aria-labelledby="brandStripTitle" hidden>
+      <div class="store-brand-strip-heading">
+        <h2 id="brandStripTitle" data-store-copy="title">البراندات</h2>
+        <a class="store-brand-link" href="index.html?page=brands">
+          <span data-i18n="brands_view_all">عرض الكل</span><span class="store-brand-arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+      <ul class="store-brand-list store-brand-rail" id="brandStripList" role="list"></ul>
+    </section>
 
     <!-- On-Demand Scent Request Card (لو في عطر مش موجود ومحتاجه نقدر نوفرهولك) -->
     <section class="custom-perfume-section" id="customPerfumeSection" data-store-section="customPerfumeSection">
@@ -312,8 +319,22 @@
       </form>
     </section>
     <section class="store-page-intro store-shop-intro" data-store-section="shop-intro" hidden>
-      <h1 data-store-copy="title">تسوّق العطور</h1>
-      <p data-store-copy="text"></p>
+      <div id="shopIntroCopy">
+        <h1 data-store-copy="title">تسوّق العطور</h1>
+        <p data-store-copy="text"></p>
+      </div>
+      <div id="shopBrandHeading" hidden>
+        <a class="store-brand-link" href="index.html?page=brands">
+          <span class="store-brand-arrow" aria-hidden="true">←</span><span data-i18n="brands_all">كل البراندات</span>
+        </a>
+        <h1><bdi id="shopBrandName"></bdi></h1>
+      </div>
+    </section>
+    <section class="store-page-intro store-brand-directory" data-store-section="brands-directory" aria-labelledby="brandDirectoryTitle" hidden>
+      <h1 id="brandDirectoryTitle" data-store-copy="title">كل البراندات</h1>
+      <p data-store-copy="text">اختار البراند عشان تشوف العطور المتاحة منه.</p>
+      <p class="store-brand-status" id="brandDirectoryStatus" role="status"></p>
+      <ul class="store-brand-list store-brand-grid" id="brandDirectoryList" role="list"></ul>
     </section>
     <section class="store-page-intro store-about-intro" data-store-section="about-intro" hidden>
       <div>

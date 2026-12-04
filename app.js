@@ -81,6 +81,11 @@
       mood_nature_paused: 'همس الطبيعة',
       coll_title: 'كل <em>العطور</em>',
       coll_all_link: 'تسوّق الآن',
+      brands_view_all: 'عرض الكل',
+      brands_all: 'كل البراندات',
+      brands_loading: 'جارٍ تحميل البراندات…',
+      brands_empty: 'مفيش براندات متاحة حاليًا.',
+      brands_unavailable: 'تعذّر تحميل البراندات. جرّب تحديث الصفحة.',
       filter_all: 'الكل',
       filter_women: 'نسائي',
       filter_men: 'رجالي',
@@ -252,6 +257,11 @@
       mood_nature_paused: 'Nature Sounds',
       coll_title: 'All <em>Fragrances</em>',
       coll_all_link: 'Shop now',
+      brands_view_all: 'View all',
+      brands_all: 'All Brands',
+      brands_loading: 'Loading brands…',
+      brands_empty: 'No brands are available right now.',
+      brands_unavailable: 'Could not load brands. Try refreshing the page.',
       filter_all: 'All',
       filter_women: 'For Her',
       filter_men: 'For Him',
@@ -623,12 +633,14 @@
   const shopParams = new URLSearchParams(location.search);
   const requestedCategory = storePage === 'shop' ? shopParams.get('category') : null;
   let activeFilter = ['men', 'women', 'unisex'].includes(requestedCategory) ? requestedCategory : 'all';
-  let activeBrand  = 'all';
+  let activeBrand = storePage === 'shop' ? (shopParams.get('brand') || '').trim().slice(0, 180) || 'all' : 'all';
   let query = (shopParams.get('q') || '').slice(0, 120);
   let toastTimer;
 
   // ── Brands Registry Setup ──────────────────────────────────────────────────
   let brands = [];
+  let catalogStatus = 'loading';
+  let renderedBrandCards = '';
   try {
     const cachedB = localStorage.getItem('rooh-cached-brands');
     if (cachedB) {
@@ -637,16 +649,15 @@
     }
   } catch (_) {}
 
+  function brandKey(value) {
+    return String(value ?? '').trim().toLowerCase();
+  }
+
   function findBrand(val) {
-    if (!val) return null;
-    const s = String(val).toLowerCase().trim();
-    return brands.find(b =>
-      (b.id && b.id.toLowerCase() === s) ||
-      (b.name_en && b.name_en.toLowerCase().trim() === s) ||
-      (b.name_ar && b.name_ar.toLowerCase().trim() === s) ||
-      (b.name_ar && s.includes(b.name_ar.toLowerCase().trim())) ||
-      (b.name_en && s.includes(b.name_en.toLowerCase().trim()))
-    );
+    const key = brandKey(val);
+    if (!key) return null;
+    return brands.find(brand => [brand.id, brand.name_en, brand.name_ar].some(name => brandKey(name) === key))
+      || brands.find(brand => [brand.name_ar, brand.name_en].some(name => brandKey(name) && key.includes(brandKey(name))));
   }
 
   const themeButton = $('#themeToggle');
@@ -1714,7 +1725,7 @@
       : Promise.resolve(null);
     fetchBrands
       .then(data => {
-        if (Array.isArray(data) && data.length) {
+        if (Array.isArray(data)) {
           brands = data;
           try { localStorage.setItem('rooh-cached-brands', JSON.stringify(data)); } catch (_) {}
           renderProducts();
@@ -3269,49 +3280,106 @@
     });
   }
 
-  function renderProducts() {
-    if (storePage !== 'home' && storePage !== 'shop') return;
-    const t = I18N[currentLang];
-
-    // Update the brand filter
-    const brandSel = $('#collectionBrandFilter');
-
+  function catalogBrands(catalog) {
     const brandMap = new Map();
-    products.forEach(p => {
-      if (p.name.startsWith('__system_') || p.in_stock === false) return;
-      const d = unpackProduct(p);
-      const rawBrand = (d.brand || 'رُوح').trim();
-      const bObj = findBrand(rawBrand);
-      const key = bObj ? (bObj.name_en || bObj.name_ar) : rawBrand;
-      if (!brandMap.has(key.toLowerCase())) {
-        brandMap.set(key.toLowerCase(), {
-          key: key,
-          name_ar: bObj ? bObj.name_ar : rawBrand,
-          name_en: bObj ? bObj.name_en : rawBrand,
-          raw: rawBrand
+    const byProduct = new Map();
+    for (const product of catalog) {
+      const data = window.RoohUtils?.unpackProduct(product) || unpackProduct(product);
+      const raw = String(data.brand || '').trim() || 'رُوح';
+      const brand = findBrand(raw);
+      const key = String(brand?.name_en || brand?.name_ar || raw).trim() || raw;
+      const normalizedKey = brandKey(key);
+      if (!brandMap.has(normalizedKey)) {
+        brandMap.set(normalizedKey, {
+          key,
+          name_ar: String(brand?.name_ar || data.brand_ar || raw).trim() || raw,
+          name_en: String(brand?.name_en || raw).trim() || raw,
+          logo: safeMediaUrl(brand?.logo_url, ''),
+          aliases: new Set([key, brand?.id, brand?.name_ar, brand?.name_en].map(brandKey).filter(Boolean)),
+          count: 0
         });
       }
-    });
+      const group = brandMap.get(normalizedKey);
+      group.aliases.add(brandKey(raw));
+      if (data.brand_ar) group.aliases.add(brandKey(data.brand_ar));
+      group.count += 1;
+      byProduct.set(product, group);
+    }
+    return { brandMap, byProduct };
+  }
 
+  function renderBrandCards(groups) {
+    const directory = storePage === 'brands';
+    const list = $(directory ? '#brandDirectoryList' : '#brandStripList');
+    const ordered = [...groups].sort((a, b) => a[`name_${currentLang}`].localeCompare(b[`name_${currentLang}`], currentLang));
+    const markup = ordered.map(brand => {
+      const name = escapeHtml(brand[`name_${currentLang}`]);
+      const href = `index.html?page=shop&brand=${encodeURIComponent(brand.key)}`;
+      const logo = brand.logo ? `<img src="${escapeHtml(brand.logo)}" alt="" width="144" height="64" decoding="async">` : '';
+      const count = directory ? `<small>${escapeHtml(fragranceCount(brand.count))}</small>` : '';
+      return `<li><a class="store-brand-card" href="${escapeHtml(href)}">
+        <span class="store-brand-logo"${brand.logo ? '' : ' hidden'}>${logo}</span>
+        <bdi>${name}</bdi>${count}
+      </a></li>`;
+    }).join('');
+    if (renderedBrandCards !== markup) {
+      const focusedHref = list.contains(document.activeElement) ? document.activeElement.href : '';
+      list.innerHTML = markup;
+      renderedBrandCards = markup;
+      if (focusedHref) [...list.querySelectorAll('a')].find(link => link.href === focusedHref)?.focus({ preventScroll: true });
+    }
+    if (directory) {
+      const status = $('#brandDirectoryStatus');
+      const message = ordered.length ? '' : I18N[currentLang][`brands_${catalogStatus}`];
+      if (status.textContent !== message) status.textContent = message;
+    }
+  }
+
+  function fragranceCount(count) {
+    return currentLang === 'ar'
+      ? `${arabicDigits(count)} ${count >= 3 && count <= 10 ? 'عطور' : 'عطر'}`
+      : `${count} ${count === 1 ? 'fragrance' : 'fragrances'}`;
+  }
+
+  function setActiveBrand(value) {
+    if (activeBrand === value) return;
+    activeBrand = value;
+    if (storePage !== 'shop') return;
+    const url = new URL(location.href);
+    if (value === 'all') url.searchParams.delete('brand');
+    else url.searchParams.set('brand', value);
+    history.replaceState(history.state, '', url);
+  }
+
+  function renderProducts() {
+    if (!['home', 'shop', 'brands'].includes(storePage)) return;
+    const t = I18N[currentLang];
+    const catalog = products.filter(product => !product.name.startsWith('__system_') && product.in_stock !== false);
+    const { brandMap, byProduct } = catalogBrands(catalog);
     const activeBrandsList = Array.from(brandMap.values());
+    if (storePage !== 'shop') renderBrandCards(activeBrandsList);
+    if (storePage === 'brands') return;
 
-    if (brandSel) {
-      brandSel.setAttribute('aria-label', currentLang === 'ar' ? 'تصفية حسب العلامة التجارية' : 'Filter by brand');
-      const prevBrandVal = brandSel.value || activeBrand || 'all';
-      let optHtml = `<option value="all">${currentLang === 'ar' ? 'كل العلامات التجارية' : 'All brands'}</option>`;
-      activeBrandsList.forEach(b => {
-        const display = currentLang === 'en' ? (b.name_en || b.name_ar) : (b.name_ar || b.name_en);
-        const isSel = b.key.toLowerCase() === prevBrandVal.toLowerCase() || b.raw.toLowerCase() === prevBrandVal.toLowerCase();
-        optHtml += `<option value="${escapeHtml(b.key)}" ${isSel ? 'selected' : ''}>${escapeHtml(display)}</option>`;
-      });
-      brandSel.innerHTML = optHtml;
+    const selection = activeBrand === 'all' ? '' : brandKey(activeBrand);
+    const selectedBrand = selection && (brandMap.get(selection) || activeBrandsList.find(brand => brand.aliases.has(selection)));
+    if (storePage === 'shop') {
+      $('#shopIntroCopy').hidden = Boolean(selectedBrand);
+      $('#shopBrandHeading').hidden = !selectedBrand;
+      $('#shopBrandName').textContent = selectedBrand ? selectedBrand[`name_${currentLang}`] : '';
     }
 
-    let visible = products.filter(product => {
-      if (product.name.startsWith('__system_') || product.in_stock === false) return false;
-      const d = unpackProduct(product);
-      const bObj = findBrand(d.brand || product.brand);
-      const prodBrandKey = bObj ? (bObj.name_en || bObj.name_ar) : (d.brand || 'رُوح');
+    const brandSel = $('#collectionBrandFilter');
+    if (brandSel) {
+      brandSel.setAttribute('aria-label', currentLang === 'ar' ? 'تصفية حسب العلامة التجارية' : 'Filter by brand');
+      let optHtml = `<option value="all">${currentLang === 'ar' ? 'كل العلامات التجارية' : 'All brands'}</option>`;
+      activeBrandsList.forEach(b => {
+        optHtml += `<option value="${escapeHtml(b.key)}">${escapeHtml(b[`name_${currentLang}`])}</option>`;
+      });
+      brandSel.innerHTML = optHtml;
+      brandSel.value = selectedBrand ? selectedBrand.key : 'all';
+    }
+
+    let visible = catalog.filter(product => {
       const pCat = (product.category || 'unisex').toLowerCase();
       const normCat = (pCat === 'gifts' || pCat.includes('هد') || pCat.includes('gift') || pCat.includes('box') || pCat.includes('بوكس')) ? 'gifts'
         : (pCat === 'women' || pCat.includes('نسائ') || pCat.includes('her')) ? 'women'
@@ -3326,14 +3394,7 @@
         if (normCat !== 'unisex') return false;
       }
 
-      // 2. Brand Filter: 'all' or specific brand
-      if (activeBrand !== 'all') {
-        const abLow = activeBrand.toLowerCase();
-        const matchesBrand = prodBrandKey.toLowerCase() === abLow ||
-          (d.brand && d.brand.toLowerCase() === abLow) ||
-          (bObj && (bObj.name_en.toLowerCase() === abLow || bObj.name_ar.toLowerCase() === abLow || bObj.id.toLowerCase() === abLow));
-        if (!matchesBrand) return false;
-      }
+      if (selection && byProduct.get(product) !== selectedBrand) return false;
 
       // 3. Search Query (Normalized multilingual name, latin, brand, notes, accords, etc.)
       if (query) {
@@ -3376,10 +3437,10 @@
           const prodName = localized ? localized.name : (currentLang === 'en' ? (product.latin || product.name) : product.name);
           const prodSub  = localized ? localized.sub : (currentLang === 'en' ? (product.latin ? product.name : '') : (product.latin || ''));
           const prodDesc = (localized && localized.desc) ? localized.desc : (d.notes || '');
-          const bObj = findBrand(d.brand || product.brand);
-          const prodBrandKey = bObj ? (bObj.name_en || bObj.name_ar) : (d.brand || 'رُوح');
-          const prodBrandDisplay = bObj ? (currentLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en)) : prodBrandKey;
-          const safeBadgeLogo = safeMediaUrl(bObj && bObj.logo_url, '');
+          const brand = byProduct.get(product);
+          const prodBrandKey = brand.key;
+          const prodBrandDisplay = brand[`name_${currentLang}`];
+          const safeBadgeLogo = brand.logo;
           const brandLogoBadge = safeBadgeLogo
             ? `<img src="${escapeHtml(safeBadgeLogo)}" class="brand-badge-logo" alt="">`
             : '';
@@ -3446,10 +3507,7 @@
         </div>`
       : `<div class="catalog-empty"><h3>${currentLang === 'ar' ? 'قريباً، عطور رُوح هنا' : 'Rou7 Fragrances Coming Soon'}</h3></div>`;
 
-    const countText = currentLang === 'ar'
-      ? `${arabicDigits(visible.length)} ${visible.length === 1 ? 'عطر' : 'عطور'}`
-      : `${visible.length} ${visible.length === 1 ? 'fragrance' : 'fragrances'}`;
-    $('#resultCount').textContent = countText;
+    $('#resultCount').textContent = fragranceCount(visible.length);
     $('#collectionSort')?.setAttribute('aria-label', currentLang === 'ar' ? 'ترتيب العطور' : 'Sort fragrances');
     $('.collection-tools .filters')?.setAttribute('aria-label', currentLang === 'ar' ? 'تصنيف العطور' : 'Fragrance category');
   }
@@ -3464,7 +3522,7 @@
 
   // Collection Brand Filter listeners
   $('#collectionBrandFilter')?.addEventListener('change', e => {
-    activeBrand = e.target.value;
+    setActiveBrand(e.target.value);
     renderProducts();
   });
 
@@ -3472,8 +3530,7 @@
   $('#productGrid')?.addEventListener('click', e => {
     const brandBadge = e.target.closest('[data-brand-filter]');
     if (brandBadge) {
-      activeBrand = brandBadge.dataset.brandFilter;
-      if ($('#collectionBrandFilter')) $('#collectionBrandFilter').value = activeBrand;
+      setActiveBrand(brandBadge.dataset.brandFilter);
       renderProducts();
       scrollToCollection();
     }
@@ -3577,6 +3634,7 @@
     setProducts(rows) {
       if (!window.RoohPrivacy) return;
       const cleaned = window.RoohPrivacy.sanitizePublicCatalog(rows);
+      catalogStatus = 'empty';
       const firstLoad = !catalogReceived;
       catalogReceived = true;
       const nextSig = JSON.stringify(cleaned);
@@ -3605,14 +3663,18 @@
   function loadProductsFromSupa() {
     const req = window.RoohPrivacy
       ? window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: true })
-      : Promise.resolve([]);
+      : Promise.reject(new Error('Public catalog client unavailable'));
     return req
       .then(rows => {
         if (Array.isArray(rows)) {
           window.roohStore.setProducts(rows);
         }
       })
-      .catch(err => console.error('ROOH: خطأ في تحميل المنتجات:', err));
+      .catch(err => {
+        catalogStatus = 'unavailable';
+        if (storePage === 'brands') renderProducts();
+        console.error('ROOH: خطأ في تحميل المنتجات:', err);
+      });
   }
 
   loadProductsFromSupa();
@@ -4419,7 +4481,7 @@
     const val = event.target.value.trim();
     query = val;
     activeFilter = 'all';
-    activeBrand = 'all';
+    setActiveBrand('all');
     $$('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === 'all'));
     const brandSel = $('#collectionBrandFilter');
     if (brandSel) brandSel.value = 'all';
@@ -4465,7 +4527,7 @@
       if (clearBtn) clearBtn.hidden = true;
       query = '';
       activeFilter = 'all';
-      activeBrand = 'all';
+      setActiveBrand('all');
       $$('.filter').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
       const brandSel = $('#collectionBrandFilter');
       if (brandSel) brandSel.value = 'all';
