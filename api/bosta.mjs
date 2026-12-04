@@ -7,6 +7,15 @@ const ORDER_COLUMNS = 'id,order_number,status,customer_name,phone,address,items,
 const PACKAGE_TYPES = new Set(['SMALL', 'MEDIUM', 'LARGE']);
 const TRACKING_NUMBER = /^[0-9]{4,24}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
+const SHIPMENT_REJECTIONS = new Map([
+  [1073, 'BOSTA_PICKUP_REQUIRED'],
+  [3001, 'INVALID_DESTINATION'],
+  [3002, 'INVALID_DESTINATION'],
+  [3003, 'INVALID_DESTINATION'],
+  [3004, 'INVALID_DESTINATION'],
+  [3007, 'INVALID_COD'],
+  [3009, 'INVALID_DESTINATION'],
+]);
 
 class RequestError extends Error {
   constructor(status, code) {
@@ -105,27 +114,46 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     .filter(district => district.dropOffAvailability === true && ID.test(district.districtId) && text(district.districtName))
     .map(district => ({ id: district.districtId, name: district.districtName, nameAr: text(district.districtOtherName) || district.districtName })));
 
-  async function verifyBostaAccount(key, pickupId) {
+  async function resolvePickupLocation(key, pickupId) {
     const result = await request(BOSTA_API + '/pickup-locations', { headers: { Authorization: key } });
     if (result.status === 401 || result.status === 403) throw new RequestError(503, 'BOSTA_KEY_REJECTED');
     if (!result.ok || result.data?.success !== true) throw new RequestError(502, 'SHIPPING_UNAVAILABLE');
     const data = result.data.data;
-    const locations = Array.isArray(data) ? data : data?.list || data?.pickupLocations || [];
-    if (!locations.some(location => !pickupId || location._id === pickupId)) {
+    const locations = (Array.isArray(data) ? data : data?.list || data?.pickupLocations || [])
+      .filter(location => ID.test(text(location?._id)) && location.isActive !== false);
+    if (!locations.length || (pickupId && !locations.some(location => location._id === pickupId))) {
       throw new RequestError(422, 'BOSTA_PICKUP_REQUIRED');
     }
+    return pickupId || locations.find(location => location.isDefault === true)?._id
+      || (locations.length === 1 ? locations[0]._id : '');
   }
 
-  function output(res, status, data) {
+  function output(res, status, data, cacheControl = 'private, no-store') {
     res.statusCode = status;
-    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Cache-Control', cacheControl);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(data));
   }
 
   return async function handle(req, res) {
+    if (req.method === 'GET') {
+      const params = new URL(req.url || '/', 'https://rou7.invalid').searchParams;
+      const action = params.get('directory');
+      const cache = 'public, max-age=300, s-maxage=600, stale-while-revalidate=600';
+      try {
+        if (action === 'cities') return output(res, 200, { cities: await cities() }, cache);
+        if (action === 'districts') {
+          const cityId = id(params.get('cityId'));
+          if (!(await cities()).some(city => city.id === cityId)) throw new RequestError(422, 'INVALID_DESTINATION');
+          return output(res, 200, { districts: await districts(cityId) }, cache);
+        }
+      } catch (error) {
+        return output(res, error instanceof RequestError ? error.status : 502,
+          { code: error instanceof RequestError ? error.code : 'DIRECTORY_UNAVAILABLE' });
+      }
+    }
     if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST');
+      res.setHeader('Allow', 'GET, POST');
       return output(res, 405, { code: 'METHOD_NOT_ALLOWED' });
     }
     const authorization = req.headers.authorization;
@@ -154,7 +182,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       }
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new RequestError(400, 'INVALID_REQUEST');
       if (input.action === 'connection' || input.action === 'cities') {
-        await verifyBostaAccount(key, pickupId);
+        await resolvePickupLocation(key, pickupId);
         if (input.action === 'connection') return output(res, 200, { connected: true });
         return output(res, 200, { cities: await cities() });
       }
@@ -173,11 +201,11 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       if (order.bosta_state) throw new RequestError(409, 'SHIPMENT_REVIEW');
       if (order.status !== 'confirmed') throw new RequestError(409, 'CONFIRM_ORDER_FIRST');
 
-      const [cityList, districtList] = await Promise.all([cities(), districts(cityId)]);
+      const [cityList, districtList, pickupLocation] = await Promise.all([cities(), districts(cityId), resolvePickupLocation(key, pickupId)]);
       const city = cityList.find(candidate => candidate.id === cityId);
       const district = districtList.find(candidate => candidate.id === districtId);
       if (!city || !district) throw new RequestError(422, 'INVALID_DESTINATION');
-      deliveryPayload(order, input, { city, district }, pickupId);
+      deliveryPayload(order, input, { city, district }, pickupLocation);
 
       const reserved = await db(`${orderPath}&status=eq.confirmed&bosta_state=is.null`, {
         method: 'PATCH', body: { bosta_state: 'creating' },
@@ -188,7 +216,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       const record = body => db(`${orderPath}&bosta_state=eq.creating`, { method: 'PATCH', body });
       let created;
       try {
-        const payload = deliveryPayload(reserved.data[0], input, { city, district }, pickupId);
+        const payload = deliveryPayload(reserved.data[0], input, { city, district }, pickupLocation);
         created = await request(BOSTA_API + '/deliveries?apiVersion=1', {
           method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: payload,
         });
@@ -201,13 +229,18 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       const deliveryId = String(delivery?._id || '');
       const trackingNumber = String(delivery?.trackingNumber || '');
       if (!created.ok || created.data?.success === false || !ID.test(deliveryId) || !TRACKING_NUMBER.test(trackingNumber)) {
+        const rawCode = String(created.data?.errorCode ?? '');
+        const providerCode = /^\d{3,6}$/.test(rawCode) ? Number(rawCode) : null;
+        const rejectionCode = SHIPMENT_REJECTIONS.get(providerCode);
         const rejected = [400, 401, 403, 422].includes(created.status)
-          || (created.ok && created.data?.success === false
-            && [1073, 3001, 3002, 3003, 3004, 3007, 3009].includes(Number(created.data?.errorCode)));
+          || (created.ok && created.data?.success === false && rejectionCode);
         const updated = await record({ bosta_state: rejected ? null : 'needs_review' }).catch(() => null);
         if (!updated?.ok || !updated.data?.[0] || !rejected) throw new RequestError(409, 'SHIPMENT_REVIEW');
         const denied = created.status === 401 || created.status === 403;
-        throw new RequestError(denied ? 503 : 422, denied ? 'BOSTA_KEY_REJECTED' : 'BOSTA_REJECTED');
+        return output(res, denied ? 503 : 422, {
+          code: denied ? 'BOSTA_KEY_REJECTED' : rejectionCode || 'BOSTA_REJECTED',
+          ...(providerCode ? { providerCode } : {}),
+        });
       }
 
       const saved = await record({ bosta_state: 'created', bosta_delivery_id: deliveryId, bosta_tracking_number: trackingNumber }).catch(() => null);

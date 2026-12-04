@@ -126,8 +126,15 @@
       checkout_name_label: 'الاسم بالكامل',
       checkout_name_ph: 'اسمك',
       checkout_phone_label: 'رقم الهاتف',
+      checkout_governorate_label: 'المحافظة',
+      checkout_governorate_placeholder: 'اختار المحافظة',
+      checkout_district_label: 'المنطقة',
+      checkout_district_placeholder: 'اختار المنطقة',
+      checkout_location_loading: 'جاري تحميل مناطق التوصيل…',
+      checkout_location_error: 'تعذّر تحميل قائمة التوصيل من بوسطة.',
+      checkout_location_retry: 'إعادة التحميل',
       checkout_address_label: 'العنوان بالتفصيل',
-      checkout_address_ph: 'المحافظة، المنطقة، الشارع، رقم المنزل',
+      checkout_address_ph: 'اسم الشارع، رقم العمارة، الدور والشقة',
       checkout_submit: 'تأكيد الطلب',
       checkout_submitting: 'جاري الإرسال…',
       success_title: 'شكراً لاختيارك <em>رُوح</em>',
@@ -146,9 +153,12 @@
       checkout_invalid_qty: 'كمية غير صالحة في السلة. يرجى اختيار كمية صحيحة.',
       checkout_invalid_name: 'اكتب اسمك الكامل.',
       checkout_invalid_phone: 'راجع رقم التليفون واكتبه كاملًا.',
+      checkout_invalid_governorate: 'اختار المحافظة من القائمة.',
+      checkout_invalid_district: 'اختار المنطقة من القائمة.',
       checkout_invalid_address: 'اكتب عنوان التوصيل بالتفصيل.',
-      checkout_stock_error: 'الكمية المطلوبة غير متوفرة حالياً في المخزون.',
-      checkout_rpc_error: 'تعذر تسجيل الطلب على الخادم. يرجى مراجعة البيانات والمحاولة مرة أخرى.',
+      checkout_stock_error: 'بعض المنتجات أو الكميات غير متوفرة. راجع السلة قبل تأكيد الطلب.',
+      checkout_stock_adjusted: 'اتحدّثت السلة حسب المخزون المتاح. راجع المنتجات والكميات قبل تأكيد الطلب.',
+      checkout_rpc_error: 'تعذّر تسجيل الطلب. حاول مرة تانية.',
       wa_tooltip: 'تواصل معنا عبر واتساب 💬',
       wa_inquiry_msg: 'مرحباً رُوح | Rou7-perfume، أود الاستفسار عن عطوركم 🌸',
       toast_added: 'اتضاف عطرك للسلة',
@@ -279,8 +289,15 @@
       checkout_name_label: 'Full Name',
       checkout_name_ph: 'Your Name',
       checkout_phone_label: 'Phone Number',
+      checkout_governorate_label: 'Governorate',
+      checkout_governorate_placeholder: 'Select governorate',
+      checkout_district_label: 'District',
+      checkout_district_placeholder: 'Select district',
+      checkout_location_loading: 'Loading delivery areas…',
+      checkout_location_error: 'Could not load delivery areas from Bosta.',
+      checkout_location_retry: 'Retry',
       checkout_address_label: 'Detailed Address',
-      checkout_address_ph: 'City, Area, Street, Building / Apt',
+      checkout_address_ph: 'Street, building, floor and apartment',
       checkout_submit: 'Confirm Order',
       checkout_submitting: 'Submitting…',
       success_title: 'Thank you for choosing <em>Rou7</em>',
@@ -299,9 +316,12 @@
       checkout_invalid_qty: 'Invalid quantity in your bag. Please choose a valid integer quantity.',
       checkout_invalid_name: 'Enter your full name.',
       checkout_invalid_phone: 'Check that your phone number is complete.',
+      checkout_invalid_governorate: 'Select a governorate from the list.',
+      checkout_invalid_district: 'Select a district from the list.',
       checkout_invalid_address: 'Enter your full delivery address.',
-      checkout_stock_error: 'Requested quantity is currently unavailable in stock.',
-      checkout_rpc_error: 'Could not register order on server. Please verify your details and try again.',
+      checkout_stock_error: 'Some items or quantities are unavailable. Review your bag before confirming.',
+      checkout_stock_adjusted: 'Your bag was updated to match available stock. Review the items and quantities before confirming.',
+      checkout_rpc_error: 'Could not place the order. Please try again.',
       wa_tooltip: 'Chat with us on WhatsApp 💬',
       wa_inquiry_msg: 'Hello Rou7-perfume, I would like to inquire about your fragrances 🌸',
       toast_added: 'Added to your shopping bag',
@@ -352,6 +372,7 @@
   const storePage = storeLayout?.currentPage() || 'home';
   const storeLayoutPreview = storeLayout?.preview();
   let checkoutSubmitting = false;
+  let checkoutStockMessage = '';
   let currentLang = 'ar';
   try { currentLang = storeLayoutPreview?.lang || localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
 
@@ -664,6 +685,10 @@
     $$('[data-i18n-ph]').forEach(el => {
       const key = el.dataset.i18nPh;
       if (t[key]) el.placeholder = t[key];
+    });
+
+    $$('#checkoutForm option[data-location-name]').forEach(option => {
+      option.textContent = currentLang === 'ar' ? option.dataset.locationNameAr : option.dataset.locationName;
     });
 
     // Update switcher buttons
@@ -3553,7 +3578,7 @@
     const req = window.RoohPrivacy
       ? window.RoohPrivacy.fetchPublicCatalog(SUPABASE_URL, SUPABASE_ANON, { inStockOnly: true })
       : Promise.resolve([]);
-    req
+    return req
       .then(rows => {
         if (Array.isArray(rows)) {
           window.roohStore.setProducts(rows);
@@ -3662,7 +3687,8 @@
     $('#checkoutPageEmpty').hidden = !empty;
     $('#checkoutFormView').hidden = empty || complete;
     $('#checkoutModal').hidden = empty;
-    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pendingProducts;
+    syncCheckoutSubmit();
+    $('#checkoutStockNotice').textContent = !complete && checkoutStockMessage ? I18N[currentLang][checkoutStockMessage] : '';
     const showReview = !empty && !complete;
     summary.closest('[data-store-section]').hidden = !showReview;
     $('#checkoutActions').hidden = !showReview;
@@ -3685,15 +3711,32 @@
     summary.replaceChildren(...rows);
   }
 
+  function syncCheckoutSubmit() {
+    const pending = cart.some(row => !row.is_custom_box && !products.some(product => String(product.id) === String(row.id)));
+    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || $('#checkoutForm').elements.district.disabled;
+  }
+
   function updateCart() {
     if (window.RoohOrderSecurity) {
       cart = window.RoohOrderSecurity.sanitizeCartArray(cart);
     }
     cart = cart.filter(row => {
       const qty = Number(row.qty);
-      if (!Number.isInteger(qty) || qty < 1 || qty > 50) return false;
-      return row.is_custom_box || !catalogReceived || products.some(product => String(product.id) === String(row.id));
+      return Number.isInteger(qty) && qty >= 1 && qty <= 50;
     });
+    if (catalogReceived && cart.length && window.RoohOrderSecurity) {
+      const ids = new Set(cart.map(row => String(row.id)));
+      const stock = products.filter(product => ids.has(String(product.id))).map(product => ({
+        id: product.id,
+        in_stock: product.in_stock,
+        stock_quantity: unpackProduct(product).stock_quantity,
+      }));
+      const availableCart = window.RoohOrderSecurity.reconcileCartStock(cart, stock);
+      if (availableCart.length !== cart.length || availableCart.some((row, index) => row !== cart[index])) {
+        checkoutStockMessage = 'checkout_stock_adjusted';
+        cart = availableCart;
+      }
+    }
     const count = cart.reduce((sum, row) => sum + row.qty, 0);
     $('#cartCount').textContent = formatDigits(count);
     $('#drawerCount').textContent = `(${formatDigits(count)})`;
@@ -4429,6 +4472,68 @@
     if (event.target.id === 'checkoutModal') $('#checkoutModal')?.classList.remove('open');
   });
 
+  if (storePage === 'checkout') {
+    const form = $('#checkoutForm');
+    const { governorate, district } = form.elements;
+    const status = $('#checkoutLocationStatus');
+    const statusText = status.querySelector('[role="status"]');
+    const retry = status.querySelector('button');
+    let locationRequest = 0;
+
+    function showLocationStatus(key, retryable = false) {
+      status.hidden = !key;
+      statusText.dataset.i18n = key;
+      statusText.textContent = I18N[currentLang][key] || '';
+      retry.hidden = !retryable;
+    }
+
+    async function loadLocations() {
+      const cityId = governorate.value;
+      const select = cityId ? district : governorate;
+      const kind = cityId ? 'districts' : 'cities';
+      const request = ++locationRequest;
+      select.disabled = true;
+      syncCheckoutSubmit();
+      showLocationStatus('checkout_location_loading');
+      try {
+        const query = new URLSearchParams({ directory: kind });
+        if (cityId) query.set('cityId', cityId);
+        const response = await fetch('/api/bosta?' + query, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error('Delivery directory unavailable');
+        const items = (await response.json())[kind];
+        if (request !== locationRequest) return;
+        if (!Array.isArray(items) || !items.length) throw new Error('No delivery areas returned');
+        select.length = 1;
+        for (const item of items) {
+          const option = new Option(currentLang === 'ar' ? item.nameAr : item.name, item.id);
+          option.dataset.locationName = item.name;
+          option.dataset.locationNameAr = item.nameAr;
+          select.add(option);
+        }
+        select.disabled = false;
+        showLocationStatus('');
+      } catch {
+        if (request === locationRequest) showLocationStatus('checkout_location_error', true);
+      } finally {
+        if (request === locationRequest) syncCheckoutSubmit();
+      }
+    }
+
+    governorate.addEventListener('change', () => {
+      district.length = 1;
+      district.disabled = true;
+      if (governorate.value) {
+        loadLocations();
+      } else {
+        locationRequest++;
+        showLocationStatus('');
+        syncCheckoutSubmit();
+      }
+    });
+    retry.addEventListener('click', loadLocations);
+    loadLocations();
+  }
+
   $('#checkoutForm')?.addEventListener('input', event => {
     if (event.target.getAttribute('aria-invalid') !== 'true') return;
     event.target.removeAttribute('aria-invalid');
@@ -4441,9 +4546,7 @@
     if (checkoutSubmitting || storeLayoutPreview || !cart.length || cart.some(row => !row.is_custom_box && !products.some(p => String(p.id) === String(row.id)))) return;
 
     const form    = event.currentTarget;
-    const name    = form.name.value.trim();
-    const phone   = form.phone.value.trim();
-    const address = form.address.value.trim();
+    const { name, phone, governorate, district, address } = form.elements;
     const feedback = $('#checkoutFormFeedback');
     feedback.textContent = '';
     form.querySelectorAll('[aria-invalid="true"]').forEach(field => {
@@ -4454,13 +4557,23 @@
     let validated;
     try {
       validated = window.RoohOrderSecurity
-        ? window.RoohOrderSecurity.validateCheckoutInput({ name, phone, address, cart, giftTiers: GIFT_TIERS })
+        ? window.RoohOrderSecurity.validateCheckoutInput({
+          name: name.value,
+          phone: phone.value,
+          governorate: governorate.selectedOptions[0]?.dataset.locationNameAr || '',
+          district: district.selectedOptions[0]?.dataset.locationNameAr || '',
+          address: address.value,
+          cart,
+          giftTiers: GIFT_TIERS,
+        })
         : null;
       if (!validated) throw new Error('Order security module missing');
     } catch (valErr) {
       const fieldErrors = {
         INVALID_NAME: ['name', 'checkout_invalid_name'],
         INVALID_PHONE: ['phone', 'checkout_invalid_phone'],
+        INVALID_GOVERNORATE: ['governorate', 'checkout_invalid_governorate'],
+        INVALID_DISTRICT: ['district', 'checkout_invalid_district'],
         INVALID_ADDRESS: ['address', 'checkout_invalid_address'],
       };
       const issue = fieldErrors[valErr?.code];
@@ -4498,17 +4611,19 @@
       );
       if (!serverOrder?.order_number) throw new Error('Missing server order confirmation');
     } catch (err) {
-      if (err?.code === 'INSUFFICIENT_STOCK') {
-        showToast(I18N[currentLang].checkout_stock_error);
+      if (err?.code === 'INSUFFICIENT_STOCK' || err?.code === 'INVALID_PRODUCT') {
+        checkoutStockMessage = 'checkout_stock_error';
+        $('#checkoutStockNotice').textContent = I18N[currentLang][checkoutStockMessage];
+        await loadProductsFromSupa();
       } else if (err?.code === 'INVALID_QUANTITY') {
-        showToast(I18N[currentLang].checkout_invalid_qty);
+        feedback.textContent = I18N[currentLang].checkout_invalid_qty;
       } else {
-        showToast(I18N[currentLang].checkout_rpc_error);
+        feedback.textContent = I18N[currentLang].checkout_rpc_error;
       }
       return;
     } finally {
       checkoutSubmitting = false;
-      submitBtn.disabled = false;
+      syncCheckoutSubmit();
       submitLabel.textContent = I18N[currentLang].checkout_submit;
     }
 
@@ -4520,6 +4635,7 @@
     window.RoohAnalytics?.trackOrderPlaced(Number(serverOrder.total || 0), orderItems);
 
     form.reset();
+    checkoutStockMessage = '';
     $('#orderNumber').textContent = orderNumber;
     $('#checkoutFormView').hidden = true;
     $('#orderSuccess').hidden = false;

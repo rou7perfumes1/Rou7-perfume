@@ -8,7 +8,7 @@ const form = {
   packageType: 'SMALL', payment: 'cod', shipping: '130',
 };
 
-function fixture({ admin = true, key = 'fake-bosta-key', failure = false } = {}) {
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection } = {}) {
   const calls = [];
   const order = {
     id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
@@ -36,19 +36,20 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false } = {})
     });
     if (url.pathname === '/api/v2/deliveries') {
       if (failure) throw new Error('request timed out');
+      if (rejection) return Response.json({ success: false, errorCode: rejection, message: 'private upstream details' }, { status: 400 });
       return Response.json({ success: true, data: { _id: 'delivery-1', trackingNumber: 70123456 } });
     }
     throw new Error('Unexpected request');
   };
   const handler = createBostaHandler({ fetchImpl, env: { BOSTA_API_KEY: key } });
-  async function run(body, auth = authorization) {
+  async function run(body, auth = authorization, query = '') {
     const result = {};
     const response = {
       statusCode: 0,
       setHeader() {},
       end(value) { result.body = JSON.parse(value); },
     };
-    await handler({ method: 'POST', headers: { authorization: auth }, body }, response);
+    await handler({ method: query ? 'GET' : 'POST', url: '/api/bosta' + query, headers: { authorization: auth }, body }, response);
     return { status: response.statusCode, ...result };
   }
   return { run, order, calls, deliveries: () => calls.filter(call => call.url.pathname === '/api/v2/deliveries') };
@@ -66,6 +67,19 @@ test('an unset server-side Bosta key leaves shipping inactive', async () => {
   const service = fixture({ key: '' });
   assert.deepEqual(await service.run(form), { status: 503, body: { code: 'BOSTA_NOT_CONFIGURED' } });
   assert.equal(service.deliveries().length, 0);
+});
+
+test('checkout can read only public Bosta location data without an admin session or key', async () => {
+  const service = fixture({ key: '', admin: false });
+  assert.deepEqual(await service.run(null, '', '?directory=cities'), {
+    status: 200, body: { cities: [{ id: 'city-1', name: 'Cairo', nameAr: 'Cairo' }] },
+  });
+  assert.deepEqual(await service.run(null, '', '?directory=districts&cityId=city-1'), {
+    status: 200, body: { districts: [{ id: 'district-1', name: 'Example', nameAr: 'Example' }] },
+  });
+  assert.equal((await service.run(null, '', '?directory=create')).status, 405);
+  assert.equal(service.calls.length, 3);
+  assert.ok(service.calls.every(call => call.method === 'GET' && !call.headers.Authorization));
 });
 
 test('connection check reads pickup locations without booking a shipment', async () => {
@@ -89,6 +103,7 @@ test('concurrent requests send one shipment with server-side order details and t
   assert.equal(request.body.type, 10);
   assert.equal(request.body.allowToOpenPackage, false);
   assert.equal(request.body.businessReference, 'RO-00001');
+  assert.equal(request.body.businessLocationId, 'pickup-1');
   assert.deepEqual(request.body.receiver, { firstName: 'Test', lastName: 'Customer', phone: '01000000000' });
   assert.equal(request.body.specs.packageDetails.itemsCount, 2);
   assert.equal((await service.run(form)).body.shipment.trackingNumber, '70123456');
@@ -116,4 +131,12 @@ test('a fully prepaid order creates a shipment with no collection', async () => 
   const service = fixture();
   assert.equal((await service.run({ ...form, payment: 'prepaid' })).status, 201);
   assert.equal(service.deliveries()[0].body.cod, 0);
+});
+
+test('documented Bosta rejections tell the admin what to correct and release the order', async () => {
+  for (const [rejection, code] of [[1073, 'BOSTA_PICKUP_REQUIRED'], [3003, 'INVALID_DESTINATION'], [3007, 'INVALID_COD']]) {
+    const service = fixture({ rejection });
+    assert.deepEqual(await service.run(form), { status: 422, body: { code, providerCode: rejection } });
+    assert.equal(service.order.bosta_state, null);
+  }
 });

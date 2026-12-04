@@ -392,8 +392,9 @@ html[dir="rtl"] .hstage-arrow-btn svg {
   color: var(--rooh-ink-deep);
 }
 
-#checkoutDelivery #checkoutForm :is(input, textarea) {
+#checkoutDelivery #checkoutForm :is(input, select, textarea) {
   min-block-size: 3rem;
+  inline-size: 100%;
   margin: 0;
   padding: .625rem .875rem;
   border-radius: .625rem;
@@ -401,6 +402,28 @@ html[dir="rtl"] .hstage-arrow-btn svg {
   text-align: start;
   font-size: 1rem;
   line-height: var(--arabic-line-control, 1.5);
+}
+
+#checkoutDelivery #checkoutForm select {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+}
+
+#checkoutDelivery #checkoutForm select:disabled {
+  opacity: .65;
+}
+
+.checkout-location-fields {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 760px) {
+  .checkout-location-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 #checkoutDelivery #checkoutForm input[type="tel"] {
@@ -588,12 +611,16 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
   }
 }
 
-#checkoutFormFeedback {
+#checkoutFormFeedback,
+#checkoutStockNotice {
   margin: 0;
   color: #9e3023;
 }
 
-#checkoutFormFeedback:empty { display: none; }
+#checkoutStockNotice:not(:empty) { margin-block-end: 1rem; }
+#checkoutFormFeedback:empty,
+#checkoutStockNotice:empty { display: none; }
+#checkoutLocationStatus [hidden] { display: none; }
 
 #checkoutForm [aria-invalid="true"] {
   border-color: #9e3023;

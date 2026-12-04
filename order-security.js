@@ -152,8 +152,25 @@
     return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => String(localizedDigits.indexOf(digit) % 10));
   }
 
+  function reconcileCartStock(cart, catalog) {
+    const availability = new Map(catalog.map(product => {
+      const stock = String(product.stock_quantity ?? '').trim();
+      const quantity = /^-?\d+$/.test(stock) ? Math.max(0, Number(stock)) : Infinity;
+      return [String(product.id), product.in_stock === false ? 0 : quantity];
+    }));
+    return cart.flatMap(row => {
+      if (row.is_custom_box) return [row];
+      const id = String(row.id);
+      const available = availability.get(id) ?? 0;
+      const quantity = Math.min(row.qty, available);
+      if (quantity <= 0) return [];
+      availability.set(id, available - quantity);
+      return [quantity === row.qty ? row : { ...row, qty: quantity }];
+    });
+  }
+
   /** Normalizes phone digits and validates delivery details before calling the server. */
-  function validateCheckoutInput({ name, phone, address, cart, giftTiers = DEFAULT_GIFT_TIERS }) {
+  function validateCheckoutInput({ name, phone, governorate, district, address, cart, giftTiers = DEFAULT_GIFT_TIERS }) {
     const cleanName = String(name || '').trim();
     const cleanPhone = normalizeDigits(phone).trim();
     const cleanAddress = String(address || '').trim();
@@ -168,12 +185,23 @@
     if (cleanAddress.length < 4 || cleanAddress.length > 400) {
       throw createValidationError('INVALID_ADDRESS', 'Please enter a valid delivery address');
     }
+    let deliveryAddress = cleanAddress;
+    if (governorate !== undefined || district !== undefined) {
+      const cityName = String(governorate || '').trim();
+      const districtName = String(district || '').trim();
+      if (!cityName) throw createValidationError('INVALID_GOVERNORATE');
+      if (!districtName) throw createValidationError('INVALID_DISTRICT');
+      deliveryAddress = [cityName, districtName, cleanAddress].join('، ');
+      if (cleanAddress.length < 6 || deliveryAddress.length > 400) {
+        throw createValidationError('INVALID_ADDRESS');
+      }
+    }
 
     const items = buildServerOrderItems(cart, giftTiers);
     return {
       customer_name: cleanName,
       phone: cleanPhone,
-      address: cleanAddress,
+      address: deliveryAddress,
       items,
     };
   }
@@ -229,9 +257,9 @@
       if (!res.ok) {
         const msg = (data && (data.message || data.hint || data.details)) || rawText || `RPC error (${res.status})`;
         let code = 'RPC_ERROR';
-        if (/INSUFFICIENT_STOCK/i.test(msg)) code = 'INSUFFICIENT_STOCK';
+        if (/INSUFFICIENT_STOCK|NOT_IN_STOCK/i.test(msg)) code = 'INSUFFICIENT_STOCK';
         else if (/INVALID_QUANTITY/i.test(msg)) code = 'INVALID_QUANTITY';
-        else if (/INVALID_PRODUCT|NOT_IN_STOCK/i.test(msg)) code = 'INVALID_PRODUCT';
+        else if (/\bINVALID_PRODUCT\b/i.test(msg)) code = 'INVALID_PRODUCT';
         else if (/INVALID_SIZE/i.test(msg)) code = 'INVALID_SIZE';
         else if (/INVALID_GIFT/i.test(msg)) code = 'INVALID_GIFT';
         else if (res.status === 429) code = 'RATE_LIMITED';
@@ -256,6 +284,7 @@
     resolveGiftTierId,
     buildServerOrderItems,
     normalizeDigits,
+    reconcileCartStock,
     validateCheckoutInput,
     validateTrackingInput,
     buildWhatsAppConfirmation,

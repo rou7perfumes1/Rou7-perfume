@@ -14,6 +14,7 @@
       BOSTA_KEY_REJECTED: 'بوسطة رفضت المفتاح. راجع إن المفتاح شغال وصلاحيته قراءة وكتابة.',
       BOSTA_PICKUP_REQUIRED: 'راجع إعدادات موقع استلام الشحنات في حساب بوسطة.',
       BOSTA_REJECTED: 'بوسطة رفضت بيانات الشحنة. راجع العنوان وموقع الاستلام في حسابك.',
+      rejectionCode: 'كود بوسطة',
       INVALID_ORDER: 'راجع الاسم ورقم الموبايل المصري والعنوان ومحتويات الطلب.',
       INVALID_COD: 'راجع مبلغ التحصيل. الحد الأقصى عند بوسطة ٣٠٬٠٠٠ ج.م.',
       INVALID_DESTINATION: 'المنطقة غير متاحة للتوصيل. اختار منطقة من القائمة.',
@@ -34,6 +35,7 @@
       BOSTA_KEY_REJECTED: 'Bosta rejected the key. Check that it is active and has read/write access.',
       BOSTA_PICKUP_REQUIRED: 'Check the pickup location in your Bosta account.',
       BOSTA_REJECTED: 'Bosta rejected the shipment details. Check the address and your pickup location.',
+      rejectionCode: 'Bosta code',
       INVALID_ORDER: 'Check the customer name, Egyptian mobile number, address and order items.',
       INVALID_COD: 'Check the collection amount. Bosta’s maximum is EGP 30,000.',
       INVALID_DESTINATION: 'Bosta cannot deliver to this district. Choose a supported district.',
@@ -58,6 +60,7 @@
       if (!response.ok) {
         const error = new Error(result.code);
         error.code = result.code;
+        error.providerCode = result.providerCode;
         error.shipment = result.shipment;
         throw error;
       }
@@ -127,8 +130,8 @@
         try {
           const { cities } = await request({ action: 'cities' });
           if (current !== revision) return;
-          renderForm(cities);
           message('');
+          renderForm(cities);
         } catch (error) {
           if (current === revision) message(t[error.code] || t.fallback);
           open.disabled = false;
@@ -158,22 +161,36 @@
         fill(city, cities);
         let districtRequest = 0;
         let sending = false;
-        city.addEventListener('change', async () => {
+        const [savedCity, savedDistrict] = String(order.address || '').split('، ', 2);
+        const findLocation = (locations, name) => {
+          const matches = locations.filter(location => location.nameAr === name || location.name === name);
+          return matches.length === 1 ? matches[0].id : '';
+        };
+        async function loadDistricts(selectedDistrict = '') {
           const requestVersion = ++districtRequest;
           district.disabled = true;
           district.innerHTML = placeholder;
-          if (!city.value) return;
+          if (!city.value) {
+            message('');
+            return;
+          }
           message(t.loading);
           try {
             const { districts } = await request({ action: 'districts', cityId: city.value });
             if (revision !== current || requestVersion !== districtRequest) return;
             fill(district, districts);
             district.disabled = false;
+            district.value = findLocation(districts, selectedDistrict);
             message('');
           } catch (error) {
             if (revision === current && requestVersion === districtRequest) message(t[error.code] || t.fallback);
           }
-        });
+        }
+        city.addEventListener('change', () => loadDistricts());
+        if (savedDistrict) {
+          city.value = findLocation(cities, savedCity);
+          if (city.value) loadDistricts(savedDistrict);
+        }
 
         function updateCollection() {
           const cash = payment.value === 'cod';
@@ -202,7 +219,10 @@
               onUpdate();
               return;
             }
-            if (revision === current) message(t[error.code] || t.fallback);
+            if (revision === current) {
+              const detail = t[error.code] || t.fallback;
+              message(error.providerCode ? `${detail} (${t.rejectionCode} ${numberFormat.format(error.providerCode)})` : detail);
+            }
             send.disabled = false;
             sending = false;
           }

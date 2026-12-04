@@ -354,6 +354,7 @@
       <p data-store-copy="text"></p>
     </section>
     <section class="checkout-page-section" id="checkoutDelivery" data-store-section="checkout-delivery" hidden>
+      <p id="checkoutStockNotice" role="status"></p>
       <div id="checkoutPageEmpty" hidden>
         <h2 data-i18n="cart_empty_title">سلتك فارغة حالياً</h2>
         <a class="button button-outline" href="index.html?page=shop" data-i18n="nav_collection">تسوّق العطور</a>
@@ -449,7 +450,19 @@
         <form id="checkoutForm">
           <label><span data-i18n="checkout_name_label">الاسم بالكامل</span><input name="name" required autocomplete="name" placeholder="اسمك" data-i18n-ph="checkout_name_ph"></label>
           <label><span data-i18n="checkout_phone_label">رقم الهاتف</span><input name="phone" type="tel" required autocomplete="tel" placeholder="01xxxxxxxxx"></label>
-          <label><span data-i18n="checkout_address_label">العنوان بالتفصيل</span><textarea name="address" required rows="3" placeholder="المحافظة، المنطقة، الشارع، رقم المنزل" data-i18n-ph="checkout_address_ph"></textarea></label>
+          <div class="checkout-location-fields">
+            <label><span data-i18n="checkout_governorate_label">المحافظة</span><select name="governorate" autocomplete="address-level1" required disabled>
+              <option value="" data-i18n="checkout_governorate_placeholder">اختار المحافظة</option>
+            </select></label>
+            <label><span data-i18n="checkout_district_label">المنطقة</span><select name="district" autocomplete="address-level2" required disabled>
+              <option value="" data-i18n="checkout_district_placeholder">اختار المنطقة</option>
+            </select></label>
+          </div>
+          <div id="checkoutLocationStatus" hidden>
+            <span role="status"></span>
+            <button class="button button-outline" type="button" data-i18n="checkout_location_retry" hidden>إعادة التحميل</button>
+          </div>
+          <label><span data-i18n="checkout_address_label">العنوان بالتفصيل</span><textarea name="address" required minlength="6" maxlength="260" autocomplete="street-address" rows="3" placeholder="اسم الشارع، رقم العمارة، الدور والشقة" data-i18n-ph="checkout_address_ph"></textarea></label>
           <p id="checkoutFormFeedback" role="status"></p>
           <button class="button button-primary" type="submit" id="checkoutSubmit" form="checkoutForm"><span data-i18n="checkout_submit">تأكيد الطلب</span> <span class="arrow-icon" data-i18n="checkout_forward_arrow" aria-hidden="true">←</span></button>
         </form>
