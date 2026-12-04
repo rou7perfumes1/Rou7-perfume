@@ -814,50 +814,6 @@
       return this.ctx;
     }
 
-    playSpraySound(sillageRating = 3) {
-      try {
-        const ctx = this.ensureContext();
-        if (!ctx) return;
-
-        const duration = 0.28 + (Number(sillageRating || 3) * 0.04);
-        const bufferSize = Math.floor(ctx.sampleRate * duration);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-
-        let b0 = 0, b1 = 0, b2 = 0;
-        for (let i = 0; i < bufferSize; i++) {
-          const white = Math.random() * 2 - 1;
-          b0 = 0.99 * b0 + white * 0.05;
-          b1 = 0.95 * b1 + white * 0.08;
-          b2 = 0.85 * b2 + white * 0.12;
-          data[i] = (b0 + b1 + b2 + white * 0.15) * 0.45;
-        }
-
-        const noise = ctx.createBufferSource();
-        noise.buffer = buffer;
-
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(2600, ctx.currentTime);
-        filter.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + duration);
-        filter.Q.setValueAtTime(2.2, ctx.currentTime);
-
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.01, ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.38, ctx.currentTime + 0.04);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-
-        noise.start();
-        noise.stop(ctx.currentTime + duration);
-      } catch (err) {
-        console.warn('Audio spray failed:', err);
-      }
-    }
-
     stopAmbient() {
       if (this.ambientTimers) {
         this.ambientTimers.forEach(t => clearInterval(t));
@@ -1482,7 +1438,7 @@
     }
 
     storyArt.addEventListener('click', e => {
-      if (e.target.closest('#storyQuickAddBtn') || e.target.closest('#storyDetailsBtn') || e.target.closest('#btnStorySpray')) return;
+      if (e.target.closest('#storyQuickAddBtn, #storyDetailsBtn')) return;
       const targetId = (currentSpotlightPerfume && currentSpotlightPerfume.id) || (products && products[0] && products[0].id);
       if (targetId) {
         openProductDetails(targetId);
@@ -1502,84 +1458,6 @@
         particlesContainer.appendChild(p);
       }
     }
-  }
-
-  function initStorySpray() {
-    const sprayBtn = $('#btnStorySpray');
-    const canvas = $('#storyAtomizerCanvas');
-    const bottleWrap = $('#storyBottleWrapper');
-    if (!sprayBtn || !canvas) return;
-
-    sprayBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      e.preventDefault();
-      homeAudio.playSpraySound(4);
-      runStoryMist(canvas);
-      if (bottleWrap) {
-        bottleWrap.classList.add('spraying');
-        setTimeout(() => bottleWrap.classList.remove('spraying'), 420);
-      }
-      const prevHtml = sprayBtn.innerHTML;
-      sprayBtn.innerHTML = `<span>✨</span> <span>${currentLang === 'ar' ? 'فوحان رائع!' : 'Magnificent!'}</span>`;
-      setTimeout(() => {
-        sprayBtn.innerHTML = prevHtml;
-      }, 1600);
-    });
-  }
-
-  function runStoryMist(canvas) {
-    const ctx = canvas.getContext('2d');
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
-
-    const originX = rect.width * 0.5;
-    const originY = rect.height * 0.28;
-
-    const particles = [];
-    const count = 75;
-    for (let i = 0; i < count; i++) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
-      const speed = 2.0 + Math.random() * 4.5;
-      particles.push({
-        x: originX,
-        y: originY,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        size: 1.5 + Math.random() * 3.5,
-        alpha: 0.85,
-        decay: 0.015 + Math.random() * 0.02,
-        drag: 0.95,
-        color: Math.random() > 0.4 ? '#f5a5ad' : '#ffffff'
-      });
-    }
-
-    function step() {
-      ctx.clearRect(0, 0, rect.width, rect.height);
-      let alive = false;
-      for (let p of particles) {
-        if (p.alpha <= 0.01) continue;
-        alive = true;
-        p.vx *= p.drag;
-        p.vy *= p.drag;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= p.decay;
-
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      if (alive) requestAnimationFrame(step);
-      else ctx.clearRect(0, 0, rect.width, rect.height);
-    }
-    step();
   }
 
   function formatHomeText(value) {
@@ -1737,7 +1615,6 @@
   loadAnnouncements();
   loadBrands();
   initStoryParallax();
-  initStorySpray();
   initMoodPortal();
   window.addEventListener('storage', event => {
     if (event.key && (event.key.includes('promo') || event.key.includes('announcement') || event.key.includes('campaign'))) {

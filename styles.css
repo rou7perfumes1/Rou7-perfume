@@ -1915,6 +1915,7 @@ body.light .cp-ambient-aura {
 .cp-info {
   flex: 1.6;
   min-width: min(100%, 320px);
+  overflow-wrap: anywhere;
 }
 .cp-eyebrow {
   display: inline-flex;
@@ -2001,8 +2002,9 @@ body.light .cp-main-title em {
   margin-bottom: 6px;
 }
 .cp-action-col {
-  flex: 0 0 auto;
-  min-width: min(100%, 250px);
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2034,7 +2036,11 @@ body.light .cp-action-col {
   box-shadow: 0 8px 22px rgba(212, 175, 55, 0.35);
   transition: all .25s ease;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.btn-custom-order [data-i18n="cp_cta"] {
+  min-inline-size: 0;
 }
 .btn-custom-order:hover {
   transform: translateY(-2px);
@@ -2044,9 +2050,12 @@ body.light .cp-action-col {
 .cp-wa-icon {
   display: inline-flex;
   align-items: center;
-  color: #0b111a;
+  flex-shrink: 0;
+  color: inherit;
 }
 .cp-consult-note {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   font-size: 11px;
   color: var(--muted);
   line-height: 1.4;
@@ -3934,48 +3943,6 @@ body.light .card-mood-match-pill {
   border-color: rgba(129, 45, 53, 0.2);
 }
 
-/* ── Story Section Mini-Spray (Atomizer on Homepage) ─────── */
-.btn-story-spray {
-  position: absolute;
-  bottom: 24px;
-  left: 50% !important;
-  right: auto !important;
-  transform: translateX(-50%) !important;
-  z-index: 12;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 18px;
-  font-size: 12px;
-  font-weight: 700;
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(255, 143, 58, 0.25), rgba(129, 45, 53, 0.45));
-  border: 1px solid rgba(255, 143, 58, 0.4);
-  color: #ffffff;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 14px rgba(255, 143, 58, 0.25);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: all 0.25s ease;
-  white-space: nowrap;
-}
-
-.btn-story-spray:hover {
-  transform: translateX(-50%) scale(1.06) !important;
-  border-color: var(--color-accent);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 143, 58, 0.4);
-}
-
-.story-atomizer-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 10;
-}
-
 /* ── Responsive Refinements for Scent Mood Portal ─────────── */
 @media (max-width: 768px) {
   .mood-portal-section {
@@ -4052,12 +4019,6 @@ body.light .card-mood-match-pill {
 
   .mab-text span {
     font-size: 10px;
-  }
-
-  .btn-story-spray {
-    bottom: 12px;
-    padding: 6px 14px;
-    font-size: 11px;
   }
 
   .card-mood-match-pill {
