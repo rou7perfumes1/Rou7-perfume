@@ -1606,11 +1606,13 @@
   // ── Product Modal Controls ────────────────────────────────────────────────
   const prodModal   = $('#productModal');
   const prodForm    = $('#productForm');
+  const productEditorScroll = prodModal.querySelector('.product-editor-scroll');
+  const productImporter = prodModal.querySelector('.product-import-disclosure');
   const compactAdmin = window.matchMedia('(max-width: 850px)');
   let productEditorTrigger = null;
 
   function fitProductEditor() {
-    const open = compactAdmin.matches && prodModal.classList.contains('open');
+    const open = Boolean(productEditorScroll && compactAdmin.matches && prodModal.classList.contains('open'));
     $('.admin-main').inert = open;
     const viewport = window.visualViewport;
     if (open && viewport) {
@@ -2179,11 +2181,11 @@
     }
 
     prodModal.classList.add('open');
-    document.body.classList.add('admin-product-editor-open');
+    document.body.classList.toggle('admin-product-editor-open', Boolean(productEditorScroll));
     fitProductEditor();
-    prodModal.querySelector('.product-import-disclosure').open = !compactAdmin.matches;
+    if (productImporter) productImporter.open = !compactAdmin.matches;
     prodModal.querySelector('.modal-card').scrollTop = 0;
-    prodModal.querySelector('.product-editor-scroll').scrollTop = 0;
+    if (productEditorScroll) productEditorScroll.scrollTop = 0;
     if (compactAdmin.matches) $('#productModalClose').focus({ preventScroll: true });
   }
 
@@ -2274,8 +2276,8 @@
     const button = event.target.closest('[data-product-jump]');
     if (!button) return;
     const field = document.getElementById(button.dataset.productJump);
-    const scrollArea = $('.product-editor-scroll');
-    scrollArea.scrollTop += field.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 12;
+    if (!field || !productEditorScroll) return;
+    productEditorScroll.scrollTop += field.getBoundingClientRect().top - productEditorScroll.getBoundingClientRect().top - 12;
     field.focus({ preventScroll: true });
   });
   document.addEventListener('keydown', event => {
@@ -2284,7 +2286,7 @@
     }
   });
   compactAdmin.addEventListener('change', () => {
-    if (!compactAdmin.matches) prodModal.querySelector('.product-import-disclosure').open = true;
+    if (!compactAdmin.matches && productImporter) productImporter.open = true;
     fitProductEditor();
   });
   window.visualViewport?.addEventListener('resize', fitProductEditor);
@@ -4722,35 +4724,40 @@
     }
   });
 
-  const adminMenuDialog = $('#adminMenuDialog');
-  const adminMenuToggle = $('#adminMenuToggle');
-  const adminSidebar = $('.admin-sidebar');
-  const adminSecurityLink = $('#adminSecuritySetup');
-  function positionAdminMenu() {
-    if (compactAdmin.matches) {
-      adminMenuDialog.append(adminSidebar);
-      adminSidebar.append(adminSecurityLink);
-    } else {
-      adminMenuDialog.close();
-      adminMenuDialog.before(adminSidebar);
-      $('#adminTopLogoutBtn').before(adminSecurityLink);
+  function initAdminMenu() {
+    const dialog = $('#adminMenuDialog');
+    const toggle = $('#adminMenuToggle');
+    const sidebar = $('.admin-sidebar');
+    const securityLink = $('#adminSecuritySetup');
+    if (!dialog || !toggle) return;
+
+    function positionAdminMenu() {
+      if (compactAdmin.matches) {
+        dialog.append(sidebar);
+        sidebar.append(securityLink);
+      } else {
+        dialog.close();
+        dialog.before(sidebar);
+        $('#adminTopLogoutBtn').before(securityLink);
+      }
     }
+    positionAdminMenu();
+    compactAdmin.addEventListener('change', positionAdminMenu);
+    toggle.addEventListener('click', () => {
+      if (!compactAdmin.matches || !document.body.classList.contains('admin-authenticated') || dialog.open) return;
+      dialog.showModal();
+      toggle.setAttribute('aria-expanded', 'true');
+      document.documentElement.classList.add('admin-menu-open');
+    });
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog || event.target.closest('a, .js-admin-logout')) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      toggle.setAttribute('aria-expanded', 'false');
+      document.documentElement.classList.remove('admin-menu-open');
+    });
   }
-  positionAdminMenu();
-  compactAdmin.addEventListener('change', positionAdminMenu);
-  adminMenuToggle.addEventListener('click', () => {
-    if (!compactAdmin.matches || !document.body.classList.contains('admin-authenticated') || adminMenuDialog.open) return;
-    adminMenuDialog.showModal();
-    adminMenuToggle.setAttribute('aria-expanded', 'true');
-    document.documentElement.classList.add('admin-menu-open');
-  });
-  adminMenuDialog.addEventListener('click', event => {
-    if (event.target === adminMenuDialog || event.target.closest('a, .js-admin-logout')) adminMenuDialog.close();
-  });
-  adminMenuDialog.addEventListener('close', () => {
-    adminMenuToggle.setAttribute('aria-expanded', 'false');
-    document.documentElement.classList.remove('admin-menu-open');
-  });
+  initAdminMenu();
 
   // ── Auth Gate Event Wiring & Session Verification ──────────────────────────
   $('#adminMfaStart')?.addEventListener('click', async event => {
