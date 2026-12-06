@@ -4216,3 +4216,322 @@ td {
   #prodFormStatus { grid-column: 1 / -1; font-size: .8125rem; overflow-wrap: anywhere; }
   #prodFormStatus:empty { display: none; }
 }
+
+/* ==========================================================
+   Customer Messages Panel & Registered Order Account Badges
+   ========================================================== */
+.order-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  margin-inline-end: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  background: rgba(var(--color-secondary-rgb), 0.12);
+  color: var(--color-secondary);
+  border: 1px solid rgba(var(--color-secondary-rgb), 0.25);
+}
+
+.btn-order-message {
+  border-color: rgba(var(--color-secondary-rgb), 0.35);
+  color: var(--color-secondary);
+  white-space: nowrap;
+}
+
+.btn-order-message:hover {
+  background: rgba(var(--color-secondary-rgb), 0.12);
+}
+
+.customer-messages-panel {
+  margin-top: 28px;
+}
+
+.customer-messages-panel [hidden] {
+  display: none !important;
+}
+
+.customer-messages-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.customer-messages-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 22px;
+}
+
+.customer-composer-card,
+.customer-log-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  min-inline-size: 0;
+}
+
+.customer-composer-form {
+  display: grid;
+  gap: 14px;
+}
+
+.customer-msg-broadcast-toggle,
+.customer-msg-push-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.customer-msg-broadcast-toggle input,
+.customer-msg-push-check input {
+  accent-color: var(--color-secondary);
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.customer-recipient-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 12px;
+  align-items: end;
+  transition: opacity 0.2s ease;
+}
+
+.customer-recipient-group.is-disabled {
+  opacity: 0.6;
+}
+
+.customer-recipient-meta {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.customer-composer-pair {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.45fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.customer-msg-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  min-inline-size: 0;
+}
+
+.customer-msg-field :is(input, select, textarea) {
+  width: 100%;
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.customer-msg-field textarea {
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.customer-msg-field :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(var(--color-accent-rgb), 0.16);
+}
+
+.customer-order-ref-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--color-accent-rgb), 0.4);
+  background: rgba(var(--color-accent-rgb), 0.14);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.customer-order-ref-clear {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--color-secondary-rgb), 0.15);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.customer-order-ref-clear:hover {
+  background: rgba(var(--color-secondary-rgb), 0.25);
+}
+
+.customer-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.customer-composer-actions .button {
+  min-block-size: 42px;
+}
+
+.customer-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.customer-log-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cust-msg-recipient-cell strong,
+.cust-msg-recipient-cell small {
+  display: block;
+}
+
+.cust-msg-recipient-cell small,
+.cust-msg-muted {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.cust-msg-title-text {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+
+.cust-msg-body-preview {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  max-inline-size: 38ch;
+  overflow-wrap: anywhere;
+}
+
+.cust-msg-cat-pill,
+.cust-msg-read-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cust-msg-cat-pill.is-order {
+  background: rgba(var(--color-secondary-rgb), 0.12);
+  color: var(--color-secondary);
+}
+
+.cust-msg-cat-pill.is-support {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+.cust-msg-cat-pill.is-promo {
+  background: rgba(var(--color-accent-rgb), 0.16);
+  color: var(--color-accent-dark);
+}
+
+.cust-msg-cat-pill.is-announcement {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.cust-msg-read-pill.is-read {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.cust-msg-read-pill.is-unread {
+  background: rgba(var(--color-accent-rgb), 0.16);
+  color: var(--color-accent-dark);
+}
+
+@media screen and (max-width: 850px) {
+  .admin-main > #customer-messages-panel {
+    margin-block-start: 16px !important;
+  }
+
+  .customer-messages-layout {
+    padding: 12px;
+    gap: 14px;
+  }
+
+  .customer-composer-card,
+  .customer-log-card {
+    padding: 12px;
+  }
+
+  .customer-recipient-group,
+  .customer-composer-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .customer-msg-field :is(input, select, textarea) {
+    min-block-size: 44px;
+    font-size: 16px;
+  }
+
+  .customer-composer-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .customer-composer-actions .button {
+    inline-size: 100%;
+    min-block-size: 46px;
+  }
+
+  .admin-orders-table .action-btns.has-order-message {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px;
+  }
+
+  .admin-customer-messages-table tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "recipient state"
+      "category order"
+      "content content"
+      "date date";
+  }
+
+  .admin-customer-messages-table .cust-msg-recipient-cell { grid-area: recipient; }
+  .admin-customer-messages-table .cust-msg-state-cell { grid-area: state; justify-self: end; }
+  .admin-customer-messages-table .cust-msg-cat-cell { grid-area: category; }
+  .admin-customer-messages-table .cust-msg-order-cell { grid-area: order; justify-self: end; }
+  .admin-customer-messages-table .cust-msg-content-cell { grid-area: content; }
+  .admin-customer-messages-table .cust-msg-date-cell { grid-area: date; }
+}

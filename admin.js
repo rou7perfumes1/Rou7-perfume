@@ -420,6 +420,12 @@
   const pendingOrderUpdates = new Set();
   let salesTimeRange = 'all';
 
+  let currentCustomers = [];
+  let currentCustomerMessages = [];
+  let selectedMessageOrderRef = null;
+  let customerMsgRequestVersion = 0;
+  let customerMsgSending = false;
+
   function loadDeletedOrderIds() {
     try {
       const savedDel = JSON.parse(localStorage.getItem('rooh-deleted-orders') || '[]');
@@ -557,6 +563,7 @@
       '#products-panel':  ['إدارة العطور', 'Fragrances'],
       '#brands-panel':    ['إدارة البراندات', 'Brands'],
       '#orders':          ['الطلبات', 'Orders'],
+      '#customer-messages-panel': ['رسائل العملاء', 'Customer Messages'],
       '#inventory-panel': ['إدارة المخزون', 'Inventory'],
       '#campaign':        ['عطر اليوم والخصومات', 'Spotlight & Offers'],
       '#homepage-panel':  ['محرّر المتجر', 'Store editor'],
@@ -615,6 +622,9 @@
     if (typeof renderBrandsTable === 'function') {
       renderBrandsTable();
       populateBrandSelects();
+    }
+    if (typeof renderCustomerMessagesPanelCopy === 'function') {
+      renderCustomerMessagesPanelCopy();
     }
     updateAuthGateLanguage();
   }
@@ -1034,11 +1044,19 @@
       const optionsHtml = statusOptions.map(opt =>
         `<option value="${opt.val}" ${opt.val === currentStatus ? 'selected' : ''}>${opt.label}</option>`
       ).join('');
+      const hasCustomerAccount = Boolean(o.user_id);
+      const accountPillHtml = hasCustomerAccount
+        ? `<span class="order-account-pill">${adminLang === 'ar' ? 'حساب مسجّل' : 'Registered'}</span>`
+        : '';
+      const messageBtnHtml = hasCustomerAccount
+        ? `<button type="button" class="btn-action btn-order-message" data-message-order="${escapeHtml(o.id)}" title="${adminLang === 'ar' ? 'مراسلة العميل بخصوص هذا الطلب' : 'Message customer about this order'}">${adminLang === 'ar' ? '✉️ رسالة' : '✉️ Message'}</button>`
+        : '';
 
       return `<tr role="row">
         <td class="order-card-number" role="cell"><span class="order-num-pill">${escapeHtml(o.order_number || '—')}</span></td>
         <td class="client-cell" role="cell">
           <strong>${escapeHtml(o.customer_name || (adminLang === 'ar' ? 'عميل رُوح' : 'Rou7 Customer'))}</strong>
+          ${accountPillHtml}
           <small dir="ltr">${escapeHtml(o.phone || '—')}</small>
           ${safeMediaUrl(waLink, '') ? `<a href="${escapeHtml(safeMediaUrl(waLink, ''))}" target="_blank" rel="noopener noreferrer" class="btn-wa-client" title="WhatsApp">💬 WhatsApp</a>` : ''}
         </td>
@@ -1051,8 +1069,9 @@
         </td>
         <td class="order-card-date" role="cell"><span style="font-size:10px;color:var(--muted);">${escapeHtml(dateText)}</span></td>
         <td class="admin-card-actions" role="cell">
-          <div class="action-btns">
+          <div class="action-btns${hasCustomerAccount ? ' has-order-message' : ''}">
             <button class="btn-action" data-view-order="${escapeHtml(o.id)}" title="${adminLang === 'ar' ? 'عرض وطباعة الفاتورة' : 'View and Print Invoice'}">${adminLang === 'ar' ? '📄 الفاتورة' : '📄 Invoice'}</button>
+            ${messageBtnHtml}
             <button class="btn-action btn-delete" data-del-order="${escapeHtml(o.id)}" aria-label="${adminLang === 'ar' ? 'حذف الطلب' : 'Delete Order'}">🗑</button>
           </div>
         </td>
@@ -3480,6 +3499,21 @@
       const index = currentOrders.findIndex(row => String(row.id) === id);
       if (index !== -1) currentOrders[index] = { ...currentOrders[index], ...saved };
       feedback.textContent = adminLang === 'ar' ? 'تم حفظ حالة الطلب.' : 'Order status saved.';
+
+      const updatedOrder = { ...order, ...saved, user_id: saved.user_id || order.user_id };
+      if (updatedOrder.user_id && window.RoohAdminMessaging?.sendCustomerOrderStatusPush) {
+        try {
+          await window.RoohAdminMessaging.sendCustomerOrderStatusPush(updatedOrder, newStatus, {
+            lang: adminLang,
+            getAdminHeaders,
+          });
+        } catch (pushErr) {
+          console.warn('Customer order status push notice:', pushErr);
+        }
+      }
+      if (updatedOrder.user_id) {
+        void loadCustomerMessagingData();
+      }
     } catch (err) {
       console.warn('Status change notice:', err);
       feedback.classList.add('error');
@@ -3490,15 +3524,22 @@
     }
   });
 
-  // Handle Order View Details & Delete
+  // Handle Order View Details, Customer Message Jump & Delete
   $('#ordersTable')?.addEventListener('click', async event => {
     const viewBtn = event.target.closest('[data-view-order]');
+    const msgBtn  = event.target.closest('[data-message-order]');
     const delBtn  = event.target.closest('[data-del-order]');
 
     if (viewBtn) {
       const id = viewBtn.dataset.viewOrder;
       const order = currentOrders.find(o => String(o.id) === String(id));
       if (order) openOrderInvoice(order);
+    }
+
+    if (msgBtn) {
+      const id = msgBtn.dataset.messageOrder;
+      const order = currentOrders.find(o => String(o.id) === String(id));
+      if (order && order.user_id) jumpToCustomerMessageComposer(order);
     }
 
     if (delBtn) {
@@ -4205,7 +4246,7 @@
   });
 
   // ── Admin Views & Tab Routing Engine (صفحات الداشبورد المستقلة) ────────────
-  const ADMIN_PANEL_IDS = ['products-panel', 'brands-panel', 'campaign', 'homepage-panel', 'orders', 'inventory-panel', 'sales-panel', 'traffic-panel'];
+  const ADMIN_PANEL_IDS = ['products-panel', 'brands-panel', 'campaign', 'homepage-panel', 'orders', 'customer-messages-panel', 'inventory-panel', 'sales-panel', 'traffic-panel'];
 
   function switchAdminView(targetHash) {
     const rawHash = (targetHash !== undefined ? targetHash : (window.location.hash || '#overview')).trim();
@@ -4231,6 +4272,7 @@
       'campaign': adminLang === 'ar' ? 'عطر اليوم والخصومات' : 'Daily Spotlight & Discounts',
       'homepage-panel': adminLang === 'ar' ? 'محرّر المتجر' : 'Store editor',
       'orders': adminLang === 'ar' ? 'إدارة الطلبات' : 'Orders',
+      'customer-messages-panel': adminLang === 'ar' ? 'رسائل العملاء' : 'Customer Messages',
       'inventory-panel': adminLang === 'ar' ? 'إدارة المخزون' : 'Inventory',
       'sales-panel': adminLang === 'ar' ? 'تقارير المبيعات والأرباح' : 'Sales Analytics',
       'traffic-panel': adminLang === 'ar' ? 'تحليلات الزيارات' : 'Traffic Analytics'
@@ -4358,6 +4400,11 @@
     adminDashboardInitialized = false;
     currentProducts = [];
     currentOrders = [];
+    currentCustomers = [];
+    currentCustomerMessages = [];
+    selectedMessageOrderRef = null;
+    customerMsgSending = false;
+    ++customerMsgRequestVersion;
     ++orderPushVersion;
     orderPushRegistration = null;
     orderPushSubscription = null;
@@ -4382,13 +4429,14 @@
     }
 
     for (const selector of [
-      '#productsTable', '#inventoryTable', '#ordersTable', '#recentVisitorsBody',
+      '#productsTable', '#inventoryTable', '#ordersTable', '#customerMessagesTable', '#recentVisitorsBody',
       '#modalOrderItemsTable', '#modalOrderNumber', '#modalOrderDate', '#modalOrderName',
       '#modalOrderPhone', '#modalOrderAddress', '#modalOrderTotal', '#modalOrderWhatsAppState',
     ]) {
       const element = $(selector);
       if (element) element.textContent = '';
     }
+    if (typeof resetCustomerMessagesUi === 'function') resetCustomerMessagesUi();
     $('#modalOrderWaBtn')?.removeAttribute('href');
     $('#productForm')?.reset();
     if ($('#adminUserEmail')) $('#adminUserEmail').textContent = adminLang === 'ar' ? 'مساحة الإدارة' : 'Admin';
@@ -4437,6 +4485,7 @@
     loadOrders();
     loadProducts();
     loadBrandsFromSupa();
+    loadCustomerMessagingData();
     startAdminRealtimeWhenReady();
   }
 
@@ -4466,6 +4515,9 @@
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
           loadOrders();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_messages' }, () => {
+          void loadCustomerMessagingData();
         })
         .subscribe();
     } catch (err) {
@@ -5598,6 +5650,489 @@
       }
       rememberInventoryQuantity(input);
       await applyInventoryChanges([saveBtn.dataset.saveStock], { stock_quantity: quantity, in_stock: quantity > 0 });
+    }
+  });
+
+  // ── 💬 Customer Messages & Push Controller ───────────────────────────────
+  function replaceDomChildren(container, items) {
+    if (!container) return;
+    if (typeof container.replaceChildren === 'function') {
+      container.replaceChildren(...items);
+      return;
+    }
+    container.textContent = '';
+    items.forEach(item => container.appendChild?.(item));
+  }
+
+  function createDomEl(tag, className, textContent) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (textContent !== undefined) el.textContent = String(textContent ?? '');
+    return el;
+  }
+
+  function findCustomerById(userId) {
+    if (!userId) return null;
+    return currentCustomers.find(c => String(c.id) === String(userId)) || null;
+  }
+
+  function setCustomerMsgStatus(text, isError = false) {
+    const statusEl = $('#customerMsgStatus');
+    if (!statusEl) return;
+    statusEl.classList.toggle('error', Boolean(isError));
+    statusEl.textContent = text ? String(text) : '';
+  }
+
+  function renderCustomerOrderRefBadge() {
+    const badgeEl = $('#customerOrderRefBadge');
+    const textEl = $('#customerOrderRefText');
+    const isBroadcast = Boolean($('#customerMsgBroadcast')?.checked);
+    if (!badgeEl || !textEl) return;
+
+    if (!isBroadcast && selectedMessageOrderRef?.id) {
+      const refLabel = selectedMessageOrderRef.order_number || selectedMessageOrderRef.id;
+      textEl.textContent = adminLang === 'ar'
+        ? `مرتبط بالطلب: #${refLabel}`
+        : `Linked to order: #${refLabel}`;
+      badgeEl.hidden = false;
+    } else {
+      textEl.textContent = '';
+      badgeEl.hidden = true;
+    }
+  }
+
+  function renderCustomerRecipientMeta() {
+    const metaEl = $('#customerRecipientMeta');
+    if (!metaEl) return;
+    const isBroadcast = Boolean($('#customerMsgBroadcast')?.checked);
+    if (isBroadcast) {
+      metaEl.textContent = adminLang === 'ar'
+        ? `سيتم الإرسال إلى ${arabicNum(currentCustomers.length)} عميل مسجّل.`
+        : `This message will be sent to ${currentCustomers.length} registered customer(s).`;
+      metaEl.hidden = false;
+      return;
+    }
+    const selectedId = $('#customerRecipientSelect')?.value || '';
+    const customer = findCustomerById(selectedId);
+    if (!customer) {
+      metaEl.textContent = '';
+      metaEl.hidden = true;
+      return;
+    }
+    const ordersCount = arabicNum(customer.order_count || 0);
+    const unreadCount = arabicNum(customer.unread_count || 0);
+    metaEl.textContent = adminLang === 'ar'
+      ? `${customer.email || customer.id} · ${ordersCount} طلبات · ${unreadCount} غير مقروءة`
+      : `${customer.email || customer.id} · ${ordersCount} orders · ${unreadCount} unread`;
+    metaEl.hidden = false;
+  }
+
+  function renderCustomerRecipientSelect(preferredUserId = '') {
+    const selectEl = $('#customerRecipientSelect');
+    if (!selectEl) return;
+    const currentSelection = preferredUserId || selectEl.value || selectedMessageOrderRef?.user_id || '';
+    const query = $('#customerSearchInput')?.value || '';
+    const filtered = window.RoohAdminMessaging?.filterCustomers
+      ? window.RoohAdminMessaging.filterCustomers(currentCustomers, query)
+      : currentCustomers;
+
+    const placeholderOpt = createDomEl(
+      'option',
+      '',
+      adminLang === 'ar' ? '— اختر عميلاً مسجلاً —' : '— Select a registered customer —'
+    );
+    placeholderOpt.value = '';
+
+    const options = [placeholderOpt];
+    let hasCurrentInOptions = false;
+    for (const customer of filtered) {
+      if (!customer?.id) continue;
+      if (String(customer.id) === String(currentSelection)) hasCurrentInOptions = true;
+      const opt = document.createElement('option');
+      opt.value = String(customer.id);
+      const displayName = customer.full_name ? `${customer.full_name} (${customer.email || customer.id})` : (customer.email || customer.id);
+      const orderLabel = adminLang === 'ar'
+        ? `${arabicNum(customer.order_count || 0)} طلبات`
+        : `${customer.order_count || 0} orders`;
+      opt.textContent = `${displayName} · ${orderLabel}`;
+      options.push(opt);
+    }
+
+    if (currentSelection && !hasCurrentInOptions) {
+      const known = findCustomerById(currentSelection);
+      const opt = document.createElement('option');
+      opt.value = String(currentSelection);
+      const fallbackLabel = known
+        ? (known.full_name ? `${known.full_name} (${known.email || known.id})` : (known.email || known.id))
+        : (selectedMessageOrderRef?.customer_name
+          ? `${selectedMessageOrderRef.customer_name} (${currentSelection})`
+          : String(currentSelection));
+      opt.textContent = fallbackLabel;
+      options.push(opt);
+    }
+
+    replaceDomChildren(selectEl, options);
+    selectEl.value = currentSelection;
+    renderCustomerRecipientMeta();
+  }
+
+  function syncCustomerComposerMode() {
+    const isBroadcast = Boolean($('#customerMsgBroadcast')?.checked);
+    const searchEl = $('#customerSearchInput');
+    const selectEl = $('#customerRecipientSelect');
+    const groupEl = $('#customerRecipientGroup');
+    if (searchEl) searchEl.disabled = isBroadcast;
+    if (selectEl) selectEl.disabled = isBroadcast;
+    groupEl?.classList?.toggle('is-disabled', isBroadcast);
+    renderCustomerOrderRefBadge();
+    renderCustomerRecipientMeta();
+  }
+
+  function renderCustomerMessagesLog() {
+    const tbody = $('#customerMessagesTable');
+    const msgBadge = $('#customerMsgBadge');
+    const countBadge = $('#customersCountBadge');
+
+    if (msgBadge) msgBadge.textContent = arabicNum(currentCustomerMessages.length);
+    if (countBadge) {
+      countBadge.textContent = adminLang === 'ar'
+        ? `${arabicNum(currentCustomers.length)} عملاء`
+        : `${currentCustomers.length} customers`;
+    }
+    if (!tbody) return;
+
+    if (!currentCustomerMessages.length) {
+      const emptyRow = document.createElement('tr');
+      const emptyCell = createDomEl(
+        'td',
+        'empty-table',
+        adminLang === 'ar' ? 'لا توجد رسائل مرسلة للعملاء بعد.' : 'No customer messages sent yet.'
+      );
+      emptyCell.colSpan = 6;
+      emptyCell.setAttribute('colspan', '6');
+      emptyRow.appendChild(emptyCell);
+      replaceDomChildren(tbody, [emptyRow]);
+      return;
+    }
+
+    const rows = currentCustomerMessages.map(msg => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('role', 'row');
+
+      // 1. Customer cell
+      const customerTd = createDomEl('td', 'cust-msg-recipient-cell');
+      customerTd.setAttribute('role', 'cell');
+      const customer = findCustomerById(msg.user_id);
+      const primaryCustomerName = customer?.full_name || customer?.email || String(msg.user_id || '—');
+      customerTd.appendChild(createDomEl('strong', '', primaryCustomerName));
+      if (customer?.email && customer?.full_name) {
+        const emailSmall = createDomEl('small', '', customer.email);
+        emailSmall.setAttribute('dir', 'ltr');
+        customerTd.appendChild(emailSmall);
+      }
+      tr.appendChild(customerTd);
+
+      // 2. Order ref cell
+      const orderTd = createDomEl('td', 'cust-msg-order-cell');
+      orderTd.setAttribute('role', 'cell');
+      if (msg.order_number) {
+        orderTd.appendChild(createDomEl('span', 'order-num-pill', `#${msg.order_number}`));
+      } else {
+        orderTd.appendChild(createDomEl('span', 'cust-msg-muted', '—'));
+      }
+      tr.appendChild(orderTd);
+
+      // 3. Category cell
+      const catTd = createDomEl('td', 'cust-msg-cat-cell');
+      catTd.setAttribute('role', 'cell');
+      const catMeta = window.RoohAdminMessaging?.getCategoryMeta
+        ? window.RoohAdminMessaging.getCategoryMeta(msg.category, adminLang)
+        : { label: String(msg.category || ''), tone: 'support' };
+      catTd.appendChild(createDomEl('span', `cust-msg-cat-pill is-${catMeta.tone}`, catMeta.label));
+      tr.appendChild(catTd);
+
+      // 4. Title & Body cell (strict textContent, zero innerHTML)
+      const contentTd = createDomEl('td', 'cust-msg-content-cell');
+      contentTd.setAttribute('role', 'cell');
+      contentTd.appendChild(createDomEl('strong', 'cust-msg-title-text', msg.title || '—'));
+      contentTd.appendChild(createDomEl('p', 'cust-msg-body-preview', msg.body || ''));
+      tr.appendChild(contentTd);
+
+      // 5. Read state cell
+      const stateTd = createDomEl('td', 'cust-msg-state-cell');
+      stateTd.setAttribute('role', 'cell');
+      const isRead = Boolean(msg.is_read);
+      stateTd.appendChild(createDomEl(
+        'span',
+        `cust-msg-read-pill ${isRead ? 'is-read' : 'is-unread'}`,
+        isRead
+          ? (adminLang === 'ar' ? 'مقروءة' : 'Read')
+          : (adminLang === 'ar' ? 'غير مقروءة' : 'Unread')
+      ));
+      tr.appendChild(stateTd);
+
+      // 6. Date cell
+      const dateTd = createDomEl('td', 'cust-msg-date-cell');
+      dateTd.setAttribute('role', 'cell');
+      dateTd.appendChild(createDomEl('small', 'cust-msg-muted', formatArabicDateTime(msg.created_at)));
+      tr.appendChild(dateTd);
+
+      return tr;
+    });
+
+    replaceDomChildren(tbody, rows);
+  }
+
+  function renderCustomerMessagesPanelCopy() {
+    const isAr = adminLang === 'ar';
+    const searchEl = $('#customerSearchInput');
+    if (searchEl) {
+      searchEl.placeholder = isAr
+        ? '🔍 ابحث بالاسم أو البريد الإلكتروني...'
+        : '🔍 Search by name or email...';
+    }
+    const titleEl = $('#customerMsgTitle');
+    if (titleEl) {
+      titleEl.placeholder = isAr
+        ? 'مثال: تحديث بخصوص طلبك أو عرض خاص'
+        : 'e.g. Order update or special offer';
+    }
+    const bodyEl = $('#customerMsgBody');
+    if (bodyEl) {
+      bodyEl.placeholder = isAr
+        ? 'اكتب رسالتك للعميل هنا...'
+        : 'Write your message to the customer here...';
+    }
+    const catSelect = $('#customerMsgCategory');
+    if (catSelect) {
+      const savedCat = catSelect.value || 'order_update';
+      const catValues = ['order_update', 'support', 'promo', 'announcement'];
+      const catOptions = catValues.map(val => {
+        const meta = window.RoohAdminMessaging?.getCategoryMeta
+          ? window.RoohAdminMessaging.getCategoryMeta(val, adminLang)
+          : { label: val };
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = meta.label;
+        return opt;
+      });
+      replaceDomChildren(catSelect, catOptions);
+      catSelect.value = catValues.includes(savedCat) ? savedCat : 'order_update';
+    }
+    renderCustomerRecipientSelect();
+    syncCustomerComposerMode();
+    renderCustomerMessagesLog();
+  }
+
+  function resetCustomerMessagesUi() {
+    $('#customerMessageForm')?.reset();
+    if ($('#customerMsgBroadcast')) $('#customerMsgBroadcast').checked = false;
+    if ($('#customerMsgSendPush')) $('#customerMsgSendPush').checked = false;
+    if ($('#customerMsgCategory')) $('#customerMsgCategory').value = 'order_update';
+    if ($('#customerMsgBadge')) $('#customerMsgBadge').textContent = arabicNum(0);
+    if ($('#customersCountBadge')) {
+      $('#customersCountBadge').textContent = adminLang === 'ar' ? `${arabicNum(0)} عملاء` : '0 customers';
+    }
+    setCustomerMsgStatus('');
+    renderCustomerRecipientSelect('');
+    syncCustomerComposerMode();
+  }
+
+  async function loadCustomerMessagingData(isManual = false) {
+    if (!document.body.classList.contains('admin-authenticated')) return;
+    const version = ++customerMsgRequestVersion;
+    const refreshBtn = $('#refreshCustomerMessagesBtn');
+    if (refreshBtn && isManual) refreshBtn.classList.add('spinning');
+
+    try {
+      const fetchCustomers = async () => {
+        const headers = await getAdminHeaders({ 'Content-Type': 'application/json' });
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/rooh_admin_list_customers`, {
+          method: 'POST',
+          cache: 'no-store',
+          headers,
+          body: '{}',
+        });
+        if (res.status === 401 || res.status === 403) {
+          adminAuth?.handleAuthHttpStatus(res.status, headers.Authorization);
+        }
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        return Array.isArray(data) ? data : [];
+      };
+
+      const fetchMessages = async () => {
+        const rows = await supaFetch('customer_messages', {
+          select: 'id,user_id,order_id,order_number,category,title,body,is_read,created_at',
+          filters: '&order=created_at.desc&limit=50',
+          reportPermissionError: true,
+        });
+        return Array.isArray(rows) ? rows : [];
+      };
+
+      const [custResult, msgResult] = await Promise.allSettled([fetchCustomers(), fetchMessages()]);
+      if (version !== customerMsgRequestVersion || !document.body.classList.contains('admin-authenticated')) return;
+
+      if (custResult.status === 'fulfilled') {
+        currentCustomers = custResult.value;
+      } else {
+        console.warn('Customer directory fetch notice:', custResult.reason);
+      }
+
+      if (msgResult.status === 'fulfilled') {
+        currentCustomerMessages = msgResult.value;
+      } else {
+        console.warn('Customer messages fetch notice:', msgResult.reason);
+      }
+
+      renderCustomerRecipientSelect();
+      renderCustomerMessagesLog();
+
+      if (custResult.status === 'rejected' && msgResult.status === 'rejected' && isManual) {
+        setCustomerMsgStatus(
+          adminLang === 'ar'
+            ? 'تعذر تحميل بيانات رسائل العملاء. تحقق من الاتصال.'
+            : 'Could not load customer messaging data. Check your connection.',
+          true
+        );
+      }
+    } finally {
+      if (refreshBtn) refreshBtn.classList.remove('spinning');
+    }
+  }
+
+  function jumpToCustomerMessageComposer(order) {
+    if (!order || !order.user_id) return;
+    const broadcastBox = $('#customerMsgBroadcast');
+    if (broadcastBox) broadcastBox.checked = false;
+    const searchEl = $('#customerSearchInput');
+    if (searchEl) searchEl.value = '';
+
+    selectedMessageOrderRef = {
+      id: String(order.id),
+      order_number: String(order.order_number || ''),
+      user_id: String(order.user_id),
+      customer_name: String(order.customer_name || ''),
+    };
+
+    const catEl = $('#customerMsgCategory');
+    if (catEl) catEl.value = 'order_update';
+
+    renderCustomerRecipientSelect(String(order.user_id));
+    syncCustomerComposerMode();
+    setCustomerMsgStatus('');
+
+    const panel = $('#customer-messages-panel');
+    if (panel && panel.style?.display === 'none') {
+      switchAdminView('#customer-messages-panel');
+      try { window.location.hash = '#customer-messages-panel'; } catch (_) {}
+    }
+    panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    $('#customerMsgTitle')?.focus?.();
+  }
+
+  $('#refreshCustomerMessagesBtn')?.addEventListener('click', () => {
+    void loadCustomerMessagingData(true);
+  });
+
+  $('#customerSearchInput')?.addEventListener('input', () => {
+    renderCustomerRecipientSelect();
+  });
+
+  $('#customerRecipientSelect')?.addEventListener('change', event => {
+    const chosenId = event.currentTarget?.value || '';
+    if (selectedMessageOrderRef && String(selectedMessageOrderRef.user_id) !== String(chosenId)) {
+      selectedMessageOrderRef = null;
+      renderCustomerOrderRefBadge();
+    }
+    renderCustomerRecipientMeta();
+  });
+
+  $('#customerMsgBroadcast')?.addEventListener('change', () => {
+    syncCustomerComposerMode();
+  });
+
+  $('#clearCustomerOrderRef')?.addEventListener('click', () => {
+    selectedMessageOrderRef = null;
+    renderCustomerOrderRefBadge();
+  });
+
+  $('#customerMessageForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (customerMsgSending || !document.body.classList.contains('admin-authenticated')) return;
+    const messaging = window.RoohAdminMessaging;
+    if (!messaging) return;
+
+    const broadcast = Boolean($('#customerMsgBroadcast')?.checked);
+    const userId = $('#customerRecipientSelect')?.value || '';
+    const category = $('#customerMsgCategory')?.value || '';
+    const title = $('#customerMsgTitle')?.value || '';
+    const body = $('#customerMsgBody')?.value || '';
+    const sendPush = Boolean($('#customerMsgSendPush')?.checked);
+    const orderId = (!broadcast && selectedMessageOrderRef && String(selectedMessageOrderRef.user_id) === String(userId))
+      ? selectedMessageOrderRef.id
+      : null;
+
+    const input = { userId, broadcast, orderId, category, title, body };
+    const check = messaging.validateAdminMessageInput(input);
+    if (!check.ok) {
+      const errorMessages = {
+        INVALID_RECIPIENT: ['اختار عميل مسجّل أولاً أو فعّل الإرسال الجماعي.', 'Select a registered customer or enable Broadcast.'],
+        INVALID_CATEGORY: ['اختار تصنيف الرسالة.', 'Choose a message category.'],
+        INVALID_TITLE: ['اكتب عنواناً للرسالة (بحد أقصى ١٦٠ حرف).', 'Enter a message title (up to 160 characters).'],
+        INVALID_BODY: ['اكتب نص الرسالة (بحد أقصى ٢٠٠٠ حرف).', 'Enter a message body (up to 2000 characters).'],
+        INVALID_ORDER: ['مرجع الطلب المرتبط غير صالح.', 'Linked order reference is invalid.'],
+      };
+      const pair = errorMessages[check.code] || ['راجع بيانات الرسالة.', 'Check message details.'];
+      setCustomerMsgStatus(adminLang === 'ar' ? pair[0] : pair[1], true);
+      return;
+    }
+
+    const submitBtn = $('#customerMsgSubmitBtn');
+    customerMsgSending = true;
+    if (submitBtn) submitBtn.disabled = true;
+    setCustomerMsgStatus(adminLang === 'ar' ? 'جاري إرسال الرسالة…' : 'Sending message…');
+
+    try {
+      const result = await messaging.sendAdminCustomerMessage({
+        supabaseUrl: SUPABASE_URL,
+        getAdminHeaders,
+        onAuthError: (status, authHeader) => adminAuth?.handleAuthHttpStatus(status, authHeader),
+        input,
+        sendPush,
+        lang: adminLang,
+      });
+
+      if ($('#customerMsgTitle')) $('#customerMsgTitle').value = '';
+      if ($('#customerMsgBody')) $('#customerMsgBody').value = '';
+      selectedMessageOrderRef = null;
+      renderCustomerOrderRefBadge();
+
+      let statusText = adminLang === 'ar'
+        ? `تم حفظ وإرسال الرسالة إلى ${arabicNum(result.sent)} عميل ✓`
+        : `Message sent to ${result.sent} customer(s) ✓`;
+      if (sendPush) {
+        if (result.pushResult?.ok) {
+          statusText += adminLang === 'ar'
+            ? ` · تم إرسال ${arabicNum(result.pushResult.sent)} إشعار متصفح.`
+            : ` · Push sent to ${result.pushResult.sent} device(s).`;
+        } else {
+          statusText += adminLang === 'ar'
+            ? ' · تم حفظ الرسالة، لكن تعذر إرسال إشعار المتصفح حالياً.'
+            : ' · Inbox message saved, though browser push could not be sent.';
+        }
+      }
+      setCustomerMsgStatus(statusText, false);
+      await loadCustomerMessagingData();
+    } catch (err) {
+      console.warn('Customer message send notice:', err);
+      const errMsg = adminLang === 'ar'
+        ? 'تعذر إرسال الرسالة. راجع الصلاحيات والبيانات وحاول تاني.'
+        : 'Could not send the message. Check permissions and try again.';
+      setCustomerMsgStatus(errMsg, true);
+    } finally {
+      customerMsgSending = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 

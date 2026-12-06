@@ -1334,3 +1334,697 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
   await failingPushSignout.ready();
   assert.ok(failingPushSignout.actionOrder.includes('signOut:local'), 'signOut must succeed even when customer-unsubscribe fails');
 });
+
+function loadAdminMessagingUtils() {
+  const filePath = path.join(ROOT_DIR, 'admin-messaging-utils.js');
+  const source = fs.readFileSync(filePath, 'utf8');
+  const moduleObj = { exports: {} };
+  const windowObj = {};
+  const context = {
+    URL,
+    AbortSignal,
+    setTimeout,
+    clearTimeout,
+    window: windowObj,
+    module: moduleObj,
+    exports: moduleObj.exports,
+  };
+  context.globalThis = context;
+  vm.runInNewContext(source, context);
+  return { api: windowObj.RoohAdminMessaging, exports: moduleObj.exports };
+}
+
+test('admin status change dispatches customer-notify Web Push only when order.user_id exists', async () => {
+  const { api, exports } = loadAdminMessagingUtils();
+  assert.equal(typeof api?.buildCustomerStatusPushPayload, 'function');
+  assert.equal(typeof api?.dispatchCustomerNotify, 'function');
+  assert.equal(typeof api?.sendCustomerOrderStatusPush, 'function');
+  assert.equal(exports, api);
+
+  const registeredOrder = {
+    id: '00000000-0000-4000-8000-000000000101',
+    order_number: 'RO-5511',
+    user_id: '11111111-1111-4111-8111-111111111111',
+    status: 'pending',
+    bosta_tracking_number: 'BST-909',
+  };
+
+  // Arabic & English localized payloads include order number, tracking number, safe URL, and lang
+  const shippedAr = api.buildCustomerStatusPushPayload({ order: registeredOrder, status: 'shipped', lang: 'ar' });
+  assert.equal(shippedAr.action, 'customer-notify');
+  assert.equal(shippedAr.userId, registeredOrder.user_id);
+  assert.equal(shippedAr.url, '/account.html#orders');
+  assert.equal(shippedAr.lang, 'ar');
+  assert.match(shippedAr.title, /RO-5511/);
+  assert.match(shippedAr.body, /BST-909/);
+
+  const deliveredEn = api.buildCustomerStatusPushPayload({ order: registeredOrder, status: 'delivered', lang: 'en' });
+  assert.equal(deliveredEn.lang, 'en');
+  assert.equal(deliveredEn.url, '/account.html#orders');
+  assert.match(deliveredEn.title, /RO-5511/);
+  assert.match(deliveredEn.body, /delivered/i);
+
+  // Pending status and guest orders produce null payload
+  assert.equal(api.buildCustomerStatusPushPayload({ order: registeredOrder, status: 'pending', lang: 'ar' }), null);
+  assert.equal(api.buildCustomerStatusPushPayload({ order: { ...registeredOrder, user_id: null }, status: 'confirmed', lang: 'ar' }), null);
+
+  // Order with user_id triggers POST /api/order-notifications with admin Bearer headers
+  const calls = [];
+  let headerCalls = 0;
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, method: init.method, headers: init.headers, body: JSON.parse(init.body || '{}') });
+    return Response.json({ ok: true, sent: 1, failed: 0, purged: 0 });
+  };
+  const getAdminHeaders = async (extra = {}) => {
+    headerCalls += 1;
+    return { ...extra, apikey: constants.SUPABASE_ANON, Authorization: 'Bearer admin-aal2-jwt' };
+  };
+
+  const sentRes = await api.sendCustomerOrderStatusPush(registeredOrder, 'confirmed', {
+    lang: 'en',
+    getAdminHeaders,
+    fetchImpl,
+  });
+  assert.equal(sentRes.ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/order-notifications');
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].headers.Authorization, 'Bearer admin-aal2-jwt');
+  assert.equal(calls[0].body.action, 'customer-notify');
+  assert.equal(calls[0].body.userId, registeredOrder.user_id);
+  assert.equal(calls[0].body.url, '/account.html#orders');
+  assert.equal(calls[0].body.lang, 'en');
+
+  // Guest order (user_id: null) skips customer-notify and getAdminHeaders completely
+  const guestRes = await api.sendCustomerOrderStatusPush(
+    { id: 'ord-guest', order_number: 'RO-GUEST', user_id: null, status: 'pending' },
+    'shipped',
+    { lang: 'ar', getAdminHeaders, fetchImpl }
+  );
+  assert.equal(guestRes.skipped, true);
+  assert.equal(calls.length, 1);
+  assert.equal(headerCalls, 1);
+
+  // Push errors are swallowed gently so status save feedback remains successful
+  const failRes = await api.sendCustomerOrderStatusPush(registeredOrder, 'cancelled', {
+    lang: 'ar',
+    getAdminHeaders,
+    fetchImpl: async () => new Response(JSON.stringify({ code: 'PUSH_NOT_CONFIGURED' }), { status: 503 }),
+  });
+  assert.equal(failRes.ok, false);
+  assert.equal(failRes.status, 503);
+});
+
+test('admin customer message dispatch sends RPC payload first and triggers broadcast/targeted Web Push only when opted', async () => {
+  const { api } = loadAdminMessagingUtils();
+  assert.equal(typeof api?.sendAdminCustomerMessage, 'function');
+  assert.equal(typeof api?.filterCustomers, 'function');
+
+  const customerA = '11111111-1111-4111-8111-111111111111';
+  const orderA = '22222222-2222-4222-8222-222222222222';
+  const trace = [];
+
+  const getAdminHeaders = async (extra = {}) => ({
+    ...extra,
+    apikey: constants.SUPABASE_ANON,
+    Authorization: 'Bearer admin-aal2-jwt',
+  });
+
+  const makeFetch = ({ rpcStatus = 200, rpcBody = { sent: 1, userIds: [customerA] } } = {}) => async (url, init = {}) => {
+    const body = JSON.parse(init.body || '{}');
+    trace.push({ url, method: init.method, headers: init.headers, body });
+    if (String(url).endsWith('/rest/v1/rpc/rooh_admin_send_customer_message')) {
+      return new Response(JSON.stringify(rpcBody), { status: rpcStatus, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url === '/api/order-notifications') {
+      return Response.json({ ok: true, sent: rpcBody.sent || 1, failed: 0, purged: 0 });
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  };
+
+  // 1) Targeted without push -> RPC only, never calls /api/order-notifications
+  trace.length = 0;
+  const noPushRes = await api.sendAdminCustomerMessage({
+    supabaseUrl: 'https://db.example.test',
+    getAdminHeaders,
+    fetchImpl: makeFetch(),
+    lang: 'ar',
+    sendPush: false,
+    input: {
+      userId: customerA,
+      broadcast: false,
+      orderId: orderA,
+      category: 'support',
+      title: 'متابعة طلبك',
+      body: 'شكراً لتواصلك مع رُوح.',
+    },
+  });
+  assert.equal(noPushRes.sent, 1);
+  assert.equal(noPushRes.pushResult, null);
+  assert.equal(trace.length, 1);
+  assert.equal(trace[0].url, 'https://db.example.test/rest/v1/rpc/rooh_admin_send_customer_message');
+  assert.deepEqual(trace[0].body, {
+    p_user_id: customerA,
+    p_broadcast: false,
+    p_order_id: orderA,
+    p_category: 'support',
+    p_title: 'متابعة طلبك',
+    p_body: 'شكراً لتواصلك مع رُوح.',
+  });
+
+  // 2) Targeted with push opted -> RPC first, then customer-notify targeted push with url '/account.html#messages' and lang
+  trace.length = 0;
+  const targetedPushRes = await api.sendAdminCustomerMessage({
+    supabaseUrl: 'https://db.example.test',
+    getAdminHeaders,
+    fetchImpl: makeFetch(),
+    lang: 'en',
+    sendPush: true,
+    input: {
+      userId: customerA,
+      broadcast: false,
+      orderId: null,
+      category: 'order_update',
+      title: 'Order ready',
+      body: 'Your fragrance package is ready for pickup.',
+    },
+  });
+  assert.equal(targetedPushRes.sent, 1);
+  assert.equal(targetedPushRes.pushResult.ok, true);
+  assert.equal(trace.length, 2);
+  assert.equal(trace[0].url, 'https://db.example.test/rest/v1/rpc/rooh_admin_send_customer_message');
+  assert.equal(trace[1].url, '/api/order-notifications');
+  assert.deepEqual(trace[1].body, {
+    action: 'customer-notify',
+    userId: customerA,
+    title: 'Order ready',
+    body: 'Your fragrance package is ready for pickup.',
+    url: '/account.html#messages',
+    lang: 'en',
+    tag: 'rou7-customer-message',
+  });
+
+  // 3) Broadcast with push opted -> p_broadcast=true, p_user_id=null, p_order_id=null, then broadcast customer-notify
+  trace.length = 0;
+  const broadcastRes = await api.sendAdminCustomerMessage({
+    supabaseUrl: 'https://db.example.test',
+    getAdminHeaders,
+    fetchImpl: makeFetch({ rpcBody: { sent: 3, userIds: [customerA] } }),
+    lang: 'ar',
+    sendPush: true,
+    input: {
+      userId: customerA,
+      broadcast: true,
+      orderId: orderA,
+      category: 'promo',
+      title: 'عرض الشتاء',
+      body: 'خصم خاص ٢٠٪ على المجموعة.',
+    },
+  });
+  assert.equal(broadcastRes.sent, 3);
+  assert.equal(trace.length, 2);
+  assert.deepEqual(trace[0].body, {
+    p_user_id: null,
+    p_broadcast: true,
+    p_order_id: null,
+    p_category: 'promo',
+    p_title: 'عرض الشتاء',
+    p_body: 'خصم خاص ٢٠٪ على المجموعة.',
+  });
+  assert.equal(trace[1].body.action, 'customer-notify');
+  assert.equal(trace[1].body.broadcast, true);
+  assert.equal(Object.hasOwn(trace[1].body, 'userId'), false);
+  assert.equal(trace[1].body.url, '/account.html#messages');
+  assert.equal(trace[1].body.lang, 'ar');
+
+  // 4) RPC error stops before calling /api/order-notifications
+  trace.length = 0;
+  await assert.rejects(
+    api.sendAdminCustomerMessage({
+      supabaseUrl: 'https://db.example.test',
+      getAdminHeaders,
+      fetchImpl: makeFetch({ rpcStatus: 403, rpcBody: { message: 'ADMIN_REQUIRED' } }),
+      lang: 'ar',
+      sendPush: true,
+      input: { userId: customerA, broadcast: false, category: 'support', title: 'Test', body: 'Body' },
+    }),
+    /ADMIN_REQUIRED/
+  );
+  assert.equal(trace.length, 1);
+
+  // 5) Customer filter matches email or full_name cleanly
+  const filtered = api.filterCustomers([
+    { id: 'u1', email: 'nour@example.test', full_name: 'Nour Hassan' },
+    { id: 'u2', email: 'omar@example.test', full_name: 'Omar Ali' },
+  ], 'nour');
+  assert.deepEqual(filtered.map(c => c.id), ['u1']);
+});
+
+test('admin.html preserves strict CSP and mounts #customer-messages-panel and admin-messaging-utils.js', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'admin.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'admin.css'), 'utf8');
+
+  assert.match(html, /script-src 'self' https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.120\.0\/dist\/umd\/supabase\.js;/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, 'admin.html must not contain inline scripts');
+  assert.doesNotMatch(html, /\son[a-z]+\s*=/i, 'admin.html must not contain inline event handlers');
+  assert.match(html, /<script src="admin-messaging-utils\.js"><\/script>\s*<script src="admin\.js/);
+  assert.match(html, /<a class="side-link" href="#customer-messages-panel">[\s\S]*id="customerMsgBadge"/);
+  assert.match(html, /<section[^>]*id="customer-messages-panel"[\s\S]*<footer class="admin-footer">/);
+
+  for (const id of [
+    'customerSearchInput',
+    'customerRecipientSelect',
+    'customerMsgBroadcast',
+    'customerOrderRefBadge',
+    'customerMsgCategory',
+    'customerMsgTitle',
+    'customerMsgBody',
+    'customerMsgSendPush',
+    'customerMsgStatus',
+    'customerMessagesTable',
+  ]) {
+    assert.match(html, new RegExp(`id="${id}"`), `admin.html must include #${id}`);
+  }
+
+  assert.match(css, /\.customer-messages-panel\b/);
+  assert.match(css, /\.order-account-pill\b/);
+  assert.match(css, /\.btn-order-message\b/);
+});
+
+test('admin.js integrates customer messaging composer, order row jump, automatic status push, and XSS-safe rendering', async () => {
+  const adminAuthSrc = fs.readFileSync(path.join(ROOT_DIR, 'admin-auth.js'), 'utf8');
+  const messagingUtilsSrc = fs.readFileSync(path.join(ROOT_DIR, 'admin-messaging-utils.js'), 'utf8');
+  const adminJsSrc = fs.readFileSync(path.join(ROOT_DIR, 'admin.js'), 'utf8');
+
+  const customerId = '11111111-1111-4111-8111-111111111111';
+  const registeredOrderId = '22222222-2222-4222-8222-222222222222';
+  const guestOrderId = '33333333-3333-4333-8333-333333333333';
+  const xssName = '<img src=x onerror=alert(1)> VIP';
+  const xssBody = '<script>alert("xss")</script> Message body';
+
+  const nodes = new Map();
+  let tableInnerHtmlWrites = 0;
+  let selectInnerHtmlWrites = 0;
+
+  function makeNode(selector, tagName = 'div') {
+    const listeners = new Map();
+    const children = [];
+    const attrs = new Map();
+    const classSet = new Set();
+    let text = '';
+    let html = '';
+    const node = {
+      selector,
+      tagName: tagName.toUpperCase(),
+      value: '',
+      type: 'text',
+      hidden: false,
+      disabled: false,
+      checked: false,
+      open: false,
+      style: { setProperty() {} },
+      dataset: {},
+      children,
+      options: children,
+      classList: {
+        add: (...names) => names.forEach(n => classSet.add(n)),
+        remove: (...names) => names.forEach(n => classSet.delete(n)),
+        toggle: (name, force) => {
+          if (force === undefined) {
+            if (classSet.has(name)) { classSet.delete(name); return false; }
+            classSet.add(name); return true;
+          }
+          if (force) classSet.add(name);
+          else classSet.delete(name);
+          return Boolean(force);
+        },
+        contains: name => classSet.has(name),
+      },
+      get className() { return [...classSet].join(' '); },
+      set className(val) {
+        classSet.clear();
+        String(val || '').split(/\s+/).filter(Boolean).forEach(n => classSet.add(n));
+      },
+      get textContent() { return text; },
+      set textContent(val) { text = String(val ?? ''); },
+      get innerHTML() { return html; },
+      set innerHTML(val) {
+        if (selector === '#customerMessagesTable') tableInnerHtmlWrites += 1;
+        if (selector === '#customerRecipientSelect') selectInnerHtmlWrites += 1;
+        html = String(val ?? '');
+      },
+      get childNodes() { return children; },
+      addEventListener: (ev, fn) => {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch: async (ev, payload = {}) => {
+        for (const fn of listeners.get(ev) || []) {
+          await fn({ preventDefault() {}, currentTarget: node, target: node, ...payload });
+        }
+      },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
+      removeAttribute: k => attrs.delete(k),
+      appendChild: child => {
+        if (child && typeof child === 'object') {
+          child.parentNode = node;
+          children.push(child);
+        }
+        return child;
+      },
+      append: (...items) => {
+        for (const item of items) {
+          if (item && typeof item === 'object') {
+            item.parentNode = node;
+            children.push(item);
+          }
+        }
+      },
+      before() {},
+      replaceChildren: (...items) => {
+        children.length = 0;
+        for (const item of items) {
+          if (item && typeof item === 'object') {
+            item.parentNode = node;
+            children.push(item);
+          }
+        }
+      },
+      insertAdjacentText() {},
+      focus() {},
+      select() {},
+      scrollIntoView() {},
+      close() { node.open = false; },
+      showModal() { node.open = true; },
+      reset() {},
+      closest: () => null,
+      querySelector: sel => getNode(`${selector}:${sel}`),
+      querySelectorAll: () => [],
+    };
+    return node;
+  }
+
+  function getNode(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, makeNode(selector));
+    return nodes.get(selector);
+  }
+
+  const aal2Jwt = 'hdr.' + Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url') + '.sig';
+  const sessionStore = makeStorage({
+    'rooh-admin-session': JSON.stringify({
+      access_token: aal2Jwt,
+      refresh_token: 'admin-refresh',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } },
+    }),
+  });
+  const localStore = makeStorage({ 'rooh-lang': 'ar' });
+
+  const ordersDb = [
+    {
+      id: registeredOrderId,
+      order_number: 'RO-REG1',
+      user_id: customerId,
+      customer_name: 'Registered Buyer',
+      phone: '01011111111',
+      total: 1600,
+      status: 'pending',
+      items: [{ name: 'Nude Coral', qty: 1 }],
+      bosta_tracking_number: 'BST-444',
+      created_at: '2026-12-05T10:00:00Z',
+    },
+    {
+      id: guestOrderId,
+      order_number: 'RO-GUEST1',
+      user_id: null,
+      customer_name: 'Guest Buyer',
+      phone: '01022222222',
+      total: 800,
+      status: 'pending',
+      items: [{ name: 'Ibraq', qty: 1 }],
+      created_at: '2026-12-05T09:00:00Z',
+    },
+  ];
+  const messagesDb = [
+    {
+      id: 'msg-init-1',
+      user_id: customerId,
+      order_id: registeredOrderId,
+      order_number: 'RO-REG1',
+      category: 'order_update',
+      title: xssName,
+      body: xssBody,
+      is_read: false,
+      created_at: '2026-12-05T10:05:00Z',
+    },
+  ];
+  const customersDb = [
+    {
+      id: customerId,
+      email: 'vip@example.test',
+      full_name: xssName,
+      created_at: '2026-12-01T00:00:00Z',
+      last_sign_in_at: '2026-12-05T10:00:00Z',
+      order_count: 1,
+      unread_count: 1,
+    },
+  ];
+
+  const apiCalls = [];
+  let failOrderPush = false;
+  const fetchImpl = async (url, init = {}) => {
+    const href = String(url);
+    const method = init.method || 'GET';
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    apiCalls.push({ url: href, method, headers: init.headers || {}, body });
+
+    if (href.endsWith('/auth/v1/user')) {
+      return Response.json({ id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } });
+    }
+    if (href.includes('/rest/v1/orders')) {
+      if (method === 'PATCH') {
+        const idMatch = href.match(/id=eq\.([^&]+)/);
+        const order = ordersDb.find(o => o.id === decodeURIComponent(idMatch?.[1] || ''));
+        if (order && body?.status) order.status = body.status;
+        return Response.json(order ? [{ ...order }] : []);
+      }
+      return Response.json(ordersDb);
+    }
+    if (href.includes('/rest/v1/products')) {
+      return Response.json([]);
+    }
+    if (href.includes('/rest/v1/customer_messages')) {
+      return Response.json(messagesDb);
+    }
+    if (href.endsWith('/rest/v1/rpc/rooh_admin_list_customers')) {
+      return Response.json(customersDb);
+    }
+    if (href.endsWith('/rest/v1/rpc/rooh_admin_send_customer_message')) {
+      const nextMsg = {
+        id: `msg-${messagesDb.length + 1}`,
+        user_id: body.p_user_id || customerId,
+        order_id: body.p_order_id || null,
+        order_number: body.p_order_id === registeredOrderId ? 'RO-REG1' : null,
+        category: body.p_category,
+        title: body.p_title,
+        body: body.p_body,
+        is_read: false,
+        created_at: '2026-12-06T12:00:00Z',
+      };
+      messagesDb.unshift(nextMsg);
+      return Response.json({ sent: 1, userIds: [customerId] });
+    }
+    if (href === '/api/order-notifications') {
+      if (failOrderPush) return new Response(JSON.stringify({ code: 'PUSH_NOT_CONFIGURED' }), { status: 503 });
+      return Response.json({ ok: true, sent: 1, failed: 0, purged: 0 });
+    }
+    return Response.json({});
+  };
+
+  // Pre-seed essential form controls so ID lookups align
+  getNode('#customerRecipientSelect').tagName = 'SELECT';
+  getNode('#customerMsgCategory').value = 'order_update';
+  getNode('#adminMenuDialog');
+
+  const bodyEl = getNode('body');
+  const docEl = { lang: 'ar', dir: 'rtl', classList: makeNode('html').classList };
+  const doc = {
+    readyState: 'complete',
+    documentElement: docEl,
+    body: bodyEl,
+    getElementById: id => getNode(`#${id}`),
+    querySelector: sel => getNode(sel),
+    querySelectorAll: sel => {
+      if (sel === '#adminMenuDialog' || sel === '.admin-sidebar') return [];
+      return [];
+    },
+    createElement: tag => makeNode(`created:${tag}`, tag),
+    addEventListener() {},
+  };
+
+  const ctx = {
+    URL, URLSearchParams, AbortController, AbortSignal, Response, Headers, Intl,
+    Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
+    setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+    atob, btoa,
+    localStorage: localStore,
+    sessionStorage: sessionStore,
+    fetch: fetchImpl,
+    navigator: { userAgent: 'Mozilla/5.0', platform: 'Win32', maxTouchPoints: 0 },
+    location: new URL('https://shop.example.test/admin.html'),
+    history: { replaceState() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame: fn => fn?.(),
+    document: doc,
+    window: null,
+    console: { warn() {}, error() {}, log() {} },
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  for (const file of ['constants.js', 'utils.js', 'privacy-utils.js', 'perfume-i18n.js', 'admin-auth.js', 'admin-messaging-utils.js', 'admin.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), ctx);
+  }
+
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  // Verify initial unlock loaded customers and customer_messages
+  assert.ok(apiCalls.some(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_list_customers')));
+  assert.ok(apiCalls.some(c => c.url.includes('/rest/v1/customer_messages?select=')));
+  assert.equal(tableInnerHtmlWrites, 0, 'customerMessagesTable must render via DOM APIs, never innerHTML');
+  assert.equal(selectInnerHtmlWrites, 0, 'customerRecipientSelect must render via DOM APIs, never innerHTML');
+
+  // Verify ordersTable renders account pill + message jump ONLY for registered order
+  const ordersHtml = getNode('#ordersTable').innerHTML;
+  assert.match(ordersHtml, new RegExp(`data-message-order="${registeredOrderId}"`));
+  assert.doesNotMatch(ordersHtml, new RegExp(`data-message-order="${guestOrderId}"`));
+  assert.match(ordersHtml, /order-account-pill/);
+
+  // Verify XSS payload rendered safely as textContent inside #customerMessagesTable
+  function collectSubtreeText(node) {
+    return [node.textContent, ...(node.children || []).map(collectSubtreeText)].join(' ');
+  }
+  function collectSubtreeTags(node) {
+    return [node.tagName, ...(node.children || []).flatMap(collectSubtreeTags)];
+  }
+  const logText = collectSubtreeText(getNode('#customerMessagesTable'));
+  assert.ok(logText.includes(xssName));
+  assert.ok(logText.includes(xssBody));
+  assert.ok(!collectSubtreeTags(getNode('#customerMessagesTable')).includes('IMG'));
+  assert.ok(!collectSubtreeTags(getNode('#customerMessagesTable')).includes('SCRIPT'));
+
+  // Status change on registered order dispatches customer-notify push, and push failure keeps save feedback successful
+  failOrderPush = true;
+  const regSelect = makeNode('status-select-reg', 'select');
+  regSelect.dataset.statusId = registeredOrderId;
+  regSelect.value = 'shipped';
+  await getNode('#ordersTable').dispatch('change', {
+    target: { closest: sel => (sel === '.status-select' ? regSelect : null) },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const regPushCalls = apiCalls.filter(c => c.url === '/api/order-notifications' && c.body?.action === 'customer-notify');
+  assert.equal(regPushCalls.length, 1);
+  assert.equal(regPushCalls[0].body.userId, customerId);
+  assert.equal(regPushCalls[0].body.url, '/account.html#orders');
+  assert.equal(regPushCalls[0].body.lang, 'ar');
+  assert.equal(getNode('#orderStatusFeedback').classList.contains('error'), false);
+  assert.match(getNode('#orderStatusFeedback').textContent, /تم حفظ حالة الطلب/);
+
+  // Status change on guest order does NOT call customer-notify
+  failOrderPush = false;
+  const guestSelect = makeNode('status-select-guest', 'select');
+  guestSelect.dataset.statusId = guestOrderId;
+  guestSelect.value = 'confirmed';
+  await getNode('#ordersTable').dispatch('change', {
+    target: { closest: sel => (sel === '.status-select' ? guestSelect : null) },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const afterGuestPushCalls = apiCalls.filter(c => c.url === '/api/order-notifications' && c.body?.action === 'customer-notify');
+  assert.equal(afterGuestPushCalls.length, 1);
+
+  // Clicking [data-message-order] selects customer & order reference
+  const msgBtn = makeNode('msg-btn', 'button');
+  msgBtn.dataset.messageOrder = registeredOrderId;
+  await getNode('#ordersTable').dispatch('click', {
+    target: { closest: sel => (sel === '[data-message-order]' ? msgBtn : null) },
+  });
+  assert.equal(getNode('#customerRecipientSelect').value, customerId);
+  assert.equal(getNode('#customerMsgBroadcast').checked, false);
+  assert.equal(getNode('#customerOrderRefBadge').hidden, false);
+  assert.match(getNode('#customerOrderRefText').textContent, /RO-REG1/);
+
+  // Switch language to English and submit composer form with Push opted
+  await getNode('#adminLangToggle').dispatch('click');
+  assert.equal(docEl.lang, 'en');
+  assert.match(getNode('#customerOrderRefText').textContent, /Linked to order: #RO-REG1/);
+  getNode('#customerMsgCategory').value = 'order_update';
+  getNode('#customerMsgTitle').value = 'Order update note';
+  getNode('#customerMsgBody').value = 'Your package arrives tomorrow.';
+  getNode('#customerMsgSendPush').checked = true;
+  await getNode('#customerMessageForm').dispatch('submit');
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  const sendRpc = apiCalls.find(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_send_customer_message'));
+  assert.ok(sendRpc, 'Composer submit must invoke rooh_admin_send_customer_message');
+  assert.equal(sendRpc.body.p_user_id, customerId);
+  assert.equal(sendRpc.body.p_order_id, registeredOrderId);
+  assert.equal(getNode('#customerOrderRefBadge').hidden, true);
+  assert.equal(getNode('#customerMsgStatus').classList.contains('error'), false);
+
+  const composerPush = apiCalls.filter(c => c.url === '/api/order-notifications' && c.body?.url === '/account.html#messages');
+  assert.equal(composerPush.length, 1);
+  assert.equal(composerPush[0].body.lang, 'en');
+  assert.equal(composerPush[0].body.userId, customerId);
+
+  // Broadcast toggle disables recipient select, clears linked order, and submits broadcast message + push
+  await getNode('#ordersTable').dispatch('click', {
+    target: { closest: sel => (sel === '[data-message-order]' ? msgBtn : null) },
+  });
+  assert.equal(getNode('#customerOrderRefBadge').hidden, false);
+  getNode('#customerMsgBroadcast').checked = true;
+  await getNode('#customerMsgBroadcast').dispatch('change');
+  assert.equal(getNode('#customerRecipientSelect').disabled, true);
+  assert.equal(getNode('#customerSearchInput').disabled, true);
+  assert.equal(getNode('#customerOrderRefBadge').hidden, true);
+
+  getNode('#customerMsgCategory').value = 'promo';
+  getNode('#customerMsgTitle').value = 'Weekend VIP Offer';
+  getNode('#customerMsgBody').value = 'Enjoy 15% off today.';
+  getNode('#customerMsgSendPush').checked = true;
+  await getNode('#customerMessageForm').dispatch('submit');
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  const rpcCalls = apiCalls.filter(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_send_customer_message'));
+  assert.equal(rpcCalls.length, 2);
+  assert.deepEqual(rpcCalls[1].body, {
+    p_user_id: null,
+    p_broadcast: true,
+    p_order_id: null,
+    p_category: 'promo',
+    p_title: 'Weekend VIP Offer',
+    p_body: 'Enjoy 15% off today.',
+  });
+  const broadcastPushes = apiCalls.filter(c => c.url === '/api/order-notifications' && c.body?.broadcast === true);
+  assert.equal(broadcastPushes.length, 1);
+  assert.equal(broadcastPushes[0].body.url, '/account.html#messages');
+  assert.equal(broadcastPushes[0].body.lang, 'en');
+
+  // Clear order ref button detaches linked order when in direct mode
+  getNode('#customerMsgBroadcast').checked = false;
+  await getNode('#customerMsgBroadcast').dispatch('change');
+  await getNode('#ordersTable').dispatch('click', {
+    target: { closest: sel => (sel === '[data-message-order]' ? msgBtn : null) },
+  });
+  assert.equal(getNode('#customerOrderRefBadge').hidden, false);
+  await getNode('#clearCustomerOrderRef').dispatch('click');
+  assert.equal(getNode('#customerOrderRefBadge').hidden, true);
+  assert.equal(tableInnerHtmlWrites, 0);
+  assert.equal(selectInnerHtmlWrites, 0);
+});
