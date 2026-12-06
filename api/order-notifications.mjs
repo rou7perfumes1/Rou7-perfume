@@ -28,7 +28,7 @@ function deviceEndpoint(value) {
   try {
     const url = new URL(value);
     const host = url.hostname;
-    const allowed = (host === 'fcm.googleapis.com' && url.pathname.startsWith('/fcm/send/')) ||
+    const allowed = (host === 'fcm.googleapis.com' && (url.pathname.startsWith('/fcm/send/') || url.pathname.startsWith('/wp/'))) ||
       (host === 'updates.push.services.mozilla.com' && url.pathname.startsWith('/wpush/')) ||
       host.endsWith('.push.apple.com') || host.endsWith('.notify.windows.com');
     return allowed && url.protocol === 'https:' && !url.port && !url.username && !url.password && !url.hash

@@ -263,6 +263,19 @@
       && typeof Notification !== 'undefined';
   }
 
+  function vapidKeyToUint8Array(base64Url) {
+    if (typeof base64Url !== 'string' || typeof atob !== 'function' || typeof Uint8Array !== 'function') return base64Url;
+    try {
+      const padded = `${base64Url}${'='.repeat((4 - (base64Url.length % 4)) % 4)}`;
+      const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      return bytes;
+    } catch {
+      return base64Url;
+    }
+  }
+
   function filteredMessages() {
     if (activeMessageFilter === 'order_update') {
       return messages.filter(msg => msg.category === 'order_update');
@@ -1055,7 +1068,7 @@
       } else {
         const device = await pushRegistration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: pushPublicKey,
+          applicationServerKey: vapidKeyToUint8Array(pushPublicKey),
         });
         try {
           if (version !== pushVersion || mode !== 'profile') throw new Error('Customer session ended');

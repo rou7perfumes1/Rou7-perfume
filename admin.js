@@ -72,6 +72,11 @@
     disabled: ['تم إيقاف إشعارات الطلبات على الجهاز ده.', 'Order alerts are off on this device.'],
     denied: ['اسمح بإشعارات الموقع من إعدادات المتصفح أو الجهاز وحاول تاني.', 'Allow notifications for this site in your browser or device settings and try again.'],
     unverified: ['اتحفظ الاشتراك، لكن خدمة الإشعارات ما قبلتش رسالة الاختبار. جرّب إيقاف الإشعارات وتفعيلها تاني.', 'The subscription was saved, but the push service did not accept the test alert. Turn alerts off and back on to retry.'],
+    serviceBlocked: [
+      'متصفحك منع خدمة الإشعارات (في Brave فعّل Google services for push messaging من الإعدادات، أو افصل VPN وجرّب تاني من Chrome).',
+      'Your browser blocked the push service (in Brave enable Google services for push messaging, or disable VPN/ad-blocker and try again in Chrome).',
+    ],
+    unsupportedDevice: ['المتصفح ده غير مدعوم لإشعارات الويب حالياً. جرّب Chrome أو متصفح حديث تاني.', 'This browser push service is not supported yet. Try Chrome or another modern browser.'],
     error: ['تعذر ضبط الإشعارات. جرّب تاني.', 'Could not update alerts. Try again.'],
     testing: ['جاري إرسال إشعار الاختبار…', 'Sending test alert…'],
     testError: ['تعذر إرسال إشعار الاختبار. جرّب تاني.', 'Could not send the test alert. Try again.'],
@@ -133,7 +138,11 @@
       return formatTestAlertFeedback(orderAlertsTestResult, en);
     }
     const statusText = orderPushMessages[orderPushStatus]?.[langIndex] || '';
-    const isStatusError = orderPushStatus === 'error' || orderPushStatus === 'denied' || orderPushStatus === 'unverified';
+    const isStatusError = orderPushStatus === 'error'
+      || orderPushStatus === 'denied'
+      || orderPushStatus === 'unverified'
+      || orderPushStatus === 'serviceBlocked'
+      || orderPushStatus === 'unsupportedDevice';
     if (!orderPushSettingsLoaded) {
       return { text: statusText, isError: isStatusError };
     }
@@ -171,6 +180,19 @@
     }
   }
 
+  function vapidKeyToUint8Array(base64Url) {
+    if (typeof base64Url !== 'string' || typeof atob !== 'function' || typeof Uint8Array !== 'function') return base64Url;
+    try {
+      const padded = `${base64Url}${'='.repeat((4 - (base64Url.length % 4)) % 4)}`;
+      const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      return bytes;
+    } catch {
+      return base64Url;
+    }
+  }
+
   async function requestOrderPush(action, data = {}) {
     const response = await fetch('/api/order-notifications', {
       method: 'POST',
@@ -178,7 +200,12 @@
       body: JSON.stringify({ action, ...data }),
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) throw new Error('Could not update order alerts');
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const err = new Error('Could not update order alerts');
+      if (payload?.code) err.code = String(payload.code);
+      throw err;
+    }
     return response.json();
   }
 
@@ -263,7 +290,7 @@
         orderPushStatus = 'disabled';
       } else {
         const device = await orderPushRegistration.pushManager.subscribe({
-          userVisibleOnly: true, applicationServerKey: orderPushPublicKey,
+          userVisibleOnly: true, applicationServerKey: vapidKeyToUint8Array(orderPushPublicKey),
         });
         try {
           if (version !== orderPushVersion) throw new Error('Administrator session ended');
@@ -276,9 +303,18 @@
           throw error;
         }
       }
-    } catch {
+    } catch (error) {
       if (version !== orderPushVersion) return;
-      orderPushStatus = typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'denied' : 'error';
+      const errMessage = String(error?.message || '');
+      if ((typeof Notification !== 'undefined' && Notification.permission === 'denied') || error?.name === 'NotAllowedError') {
+        orderPushStatus = 'denied';
+      } else if (error?.code === 'UNSUPPORTED_DEVICE') {
+        orderPushStatus = 'unsupportedDevice';
+      } else if (error?.name === 'AbortError' || /push service/i.test(errMessage)) {
+        orderPushStatus = 'serviceBlocked';
+      } else {
+        orderPushStatus = 'error';
+      }
     } finally {
       if (version === orderPushVersion) {
         button.disabled = false;

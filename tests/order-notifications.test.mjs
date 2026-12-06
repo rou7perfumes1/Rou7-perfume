@@ -1022,7 +1022,11 @@ function loadAdminDashboardForPushTests({
   platform = 'Win32',
   maxTouchPoints = 0,
   pushSupported = false,
+  notificationPermission = 'granted',
   existingSubscription = null,
+  onSubscribe = null,
+  subscribeResponse = { ok: true, testAccepted: true },
+  subscribeStatus = 200,
   settingsResponse = { publicKey: pushPublicKey, telegramConfigured: false },
   testAlertHandler = async () => Response.json({ ok: true, push: { sent: 1, failed: 0 }, telegram: 'sent' }),
 } = {}) {
@@ -1168,6 +1172,7 @@ function loadAdminDashboardForPushTests({
     }
     if (href === '/api/order-notifications') {
       if (body?.action === 'settings') return Response.json(settingsResponse);
+      if (body?.action === 'subscribe') return Response.json(subscribeResponse, { status: subscribeStatus });
       if (body?.action === 'test-alert') return testAlertHandler(body, init.headers || {});
     }
     return Response.json({});
@@ -1200,14 +1205,14 @@ function loadAdminDashboardForPushTests({
       ready: Promise.resolve({
         pushManager: {
           getSubscription: async () => existingSubscription,
-          subscribe: async () => existingSubscription,
+          subscribe: async opts => (onSubscribe ? onSubscribe(opts) : existingSubscription),
         },
       }),
     };
   }
 
   const ctx = {
-    URL, URLSearchParams, AbortController, AbortSignal, Response, Headers, Intl,
+    URL, URLSearchParams, AbortController, AbortSignal, Response, Headers, Intl, Uint8Array,
     Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
     atob, btoa,
@@ -1227,7 +1232,7 @@ function loadAdminDashboardForPushTests({
   };
   if (pushSupported) {
     ctx.PushManager = function PushManager() {};
-    ctx.Notification = { permission: 'granted' };
+    ctx.Notification = { permission: notificationPermission };
   }
   ctx.window = ctx;
   ctx.globalThis = ctx;
@@ -1478,4 +1483,92 @@ test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin.html#orders a
   });
   await pending;
   assert.equal(shown.at(-1).opts.data?.url, '/admin.html#orders');
+});
+
+test('subscribe and customer-subscribe accept modern Chrome /wp/ FCM endpoints while rejecting unknown FCM paths', async () => {
+  const modernChromeSub = {
+    endpoint: 'https://fcm.googleapis.com/wp/dG9rZW4tdjE',
+    keys: subscription.keys,
+  };
+  const unknownFcmSub = {
+    endpoint: 'https://fcm.googleapis.com/other/not-push',
+    keys: subscription.keys,
+  };
+
+  const adminService = fixture();
+  assert.equal((await adminService.run({ action: 'subscribe', subscription: unknownFcmSub }, authorized)).statusCode, 422);
+  assert.equal((await adminService.run({ action: 'subscribe', subscription: modernChromeSub }, authorized)).statusCode, 200);
+  assert.equal(
+    adminService.calls.find(c => c.url.endsWith('/rooh_save_order_push'))?.body?.p_endpoint,
+    modernChromeSub.endpoint
+  );
+
+  const custService = customerFixture({ endpointStatuses: { [modernChromeSub.endpoint]: 201 } });
+  const customerJwt = 'Bearer customer-valid-session-jwt-token';
+  assert.equal((await custService.run({ action: 'customer-subscribe', subscription: unknownFcmSub }, customerJwt)).statusCode, 422);
+  assert.equal((await custService.run({ action: 'customer-subscribe', subscription: modernChromeSub }, customerJwt)).statusCode, 200);
+  assert.equal(
+    custService.calls.find(c => c.url.endsWith('/rooh_save_customer_push'))?.body?.p_endpoint,
+    modernChromeSub.endpoint
+  );
+});
+
+test('admin.js converts VAPID key to 65-byte Uint8Array on subscribe and distinguishes AbortError push service block', async () => {
+  const subscribeCalls = [];
+  let mode = 'abort';
+  const abortHarness = loadAdminDashboardForPushTests({
+    pushSupported: true,
+    notificationPermission: 'default',
+    settingsResponse: { publicKey: pushPublicKey, telegramConfigured: true },
+    onSubscribe: async opts => {
+      subscribeCalls.push(opts);
+      if (mode === 'abort') {
+        const err = new Error('Registration failed - push service error');
+        err.name = 'AbortError';
+        throw err;
+      }
+      return {
+        endpoint: 'https://fcm.googleapis.com/wp/ok',
+        toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/wp/ok', keys: subscription.keys }),
+        unsubscribe: async () => true,
+      };
+    },
+  });
+
+  await abortHarness.settle();
+  const orderPushBtn = abortHarness.getNode('#orderPushBtn');
+  const feedback = abortHarness.getNode('#orderPushFeedback');
+  assert.equal(orderPushBtn.disabled, false);
+
+  await orderPushBtn.dispatch('click');
+  await abortHarness.settle();
+  assert.equal(subscribeCalls.length, 1);
+  assert.ok(subscribeCalls[0].applicationServerKey instanceof Uint8Array, 'applicationServerKey must be decoded to Uint8Array');
+  assert.equal(subscribeCalls[0].applicationServerKey.length, 65);
+  assert.match(feedback.textContent, /Brave|VPN/i);
+  assert.equal(feedback.classList.contains('error'), true);
+
+  mode = 'success';
+  await orderPushBtn.dispatch('click');
+  await abortHarness.settle();
+  assert.equal(subscribeCalls.length, 2);
+  assert.equal(feedback.classList.contains('error'), false);
+  assert.equal(orderPushBtn.textContent, 'إيقاف إشعارات الطلبات');
+
+  const unsupportedHarness = loadAdminDashboardForPushTests({
+    pushSupported: true,
+    settingsResponse: { publicKey: pushPublicKey, telegramConfigured: true },
+    subscribeResponse: { code: 'UNSUPPORTED_DEVICE' },
+    subscribeStatus: 422,
+    onSubscribe: async () => ({
+      endpoint: 'https://unknown.example.test/push',
+      toJSON: () => ({ endpoint: 'https://unknown.example.test/push', keys: subscription.keys }),
+      unsubscribe: async () => true,
+    }),
+  });
+  await unsupportedHarness.settle();
+  await unsupportedHarness.getNode('#orderPushBtn').dispatch('click');
+  await unsupportedHarness.settle();
+  assert.match(unsupportedHarness.getNode('#orderPushFeedback').textContent, /Chrome/);
+  assert.equal(unsupportedHarness.getNode('#orderPushFeedback').classList.contains('error'), true);
 });
