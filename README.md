@@ -19,9 +19,27 @@
 - **Facebook:** [Rou7 Perfume](https://www.facebook.com/share/1ZeZtRoWD5/)
 - **WhatsApp:** [تواصل مباشر](https://wa.me/message/2YHV6BH76ZRGO1)
 
-## تفعيل حسابات العملاء
+## تفعيل حسابات العملاء والرسائل والإشعارات
 
-اضبط مزوّد SMTP في Supabase Auth لإرسال رسائل تأكيد البريد واستعادة كلمة المرور. فعّل تسجيل العملاء وتأكيد البريد، وأضف `https://rou7-perfumes.vercel.app/account.html` و`https://rou7-perfumes.vercel.app/account.html?mode=recovery` إلى قائمة روابط العودة المسموح بها. استخدم رسالة التأكيد ورابط الاستعادة الافتراضيين من Supabase. اختبر المسارين ببريد عميل تجريبي قبل تفعيل `CUSTOMER_ACCOUNTS_ENABLED=true` في بيئة Production على Vercel. استخدم القيمة نفسها في بيئة معاينة خاصة لاختبار النموذج قبل فتحه للعملاء. [إعداد البريد في Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
+يدعم المتجر حسابات العملاء عبر **Google OAuth** المجاني واختياريًا عبر البريد الإلكتروني وكلمة المرور، مع لوحة طلبات، وصندوق رسائل فوري (Realtime)، وإشعارات Web Push مجانية للعملاء عند تغيير حالة الطلب أو إرسال رسائل الإدارة.
+
+1. **ترحيلات قاعدة البيانات (Supabase):** نفّذ الترحيلات بالترتيب التالي على مشروع Supabase:
+   - [تهيئة إتمام الطلب](supabase/bosta-checkout.sql)
+   - [تهيئة إشعارات الطلبات](supabase/order-notifications.sql)
+   - [تهيئة حسابات العملاء وصندوق الرسائل](supabase/customer-accounts-messaging.sql)
+2. **سر الإشعارات المشترك (Vault وVercel):** أنشئ قيمة عشوائية من 32 بايت بترميز hex (`64` محرفًا) واحفظها في **Supabase Vault** باسم `rooh_order_notification_secret` وفي بيئة **Production** على Vercel باسم `ORDER_NOTIFICATION_SECRET`.
+3. **إعداد Google OAuth المجاني:**
+   - في **Google Cloud Console** أنشئ **OAuth 2.0 Client ID** (نوع **Web application**) وأضف رابط الاستدعاء التالي في **Authorized redirect URIs**:
+     `https://qnqawxaktgbxewhwiikr.supabase.co/auth/v1/callback`
+   - فعّل مزوّد **Google** في **Supabase Auth → Providers** وأدخل **Client ID** و**Client Secret**.
+   - في **Supabase Auth → URL Configuration** أضف `https://rou7-perfumes.vercel.app/account.html` و`https://rou7-perfumes.vercel.app/account.html?mode=recovery` إلى **Redirect URLs** المسموح بها.
+4. **إعداد البريد الإلكتروني (اختياري عبر Gmail App Password SMTP):**
+   - في **Supabase Auth → SMTP Settings** فعّل **Custom SMTP** باستخدام خادم Gmail المجاني (`smtp.gmail.com` منفذ `465` مع `SSL/TLS`) وكلمة مرور تطبيق Google (**App Password**).
+   - إذا رغبت في تسجيل الدخول بالبريد وكلمة المرور بجانب Google، أضف `CUSTOMER_EMAIL_AUTH_ENABLED=true` في Vercel؛ وعند تركه غير مضبوط أو `false` يظل تسجيل الدخول عبر Google متاحًا وحده.
+5. **متغيرات البيئة وإشعارات Web Push في Vercel (Production):**
+   - أضف `CUSTOMER_ACCOUNTS_ENABLED=true` و`CUSTOMER_GOOGLE_AUTH_ENABLED=true` (و`CUSTOMER_EMAIL_AUTH_ENABLED=true` عند تفعيل البريد).
+   - أضف مفتاحي VAPID في Vercel باسمي `ORDER_PUSH_PUBLIC_KEY` و`ORDER_PUSH_PRIVATE_KEY` (مع `ORDER_NOTIFICATION_SECRET`) لتفعيل إشعارات الطلبات للإدارة وإشعارات العملاء الفورية معًا. على أجهزة **iOS / iPadOS 16.4+** يجب تثبيت صفحة الحساب على الشاشة الرئيسية (`account.webmanifest`) لتفعيل إشعارات الويب.
+   - اختبر المسار كاملًا (تسجيل Google، وضع طلب أو ربط طلب سابق، تحديث الحالة من لوحة الإدارة، رسالة فردية أو جماعية، وإشعار Push) قبل الإعلان عنه للعملاء. [إعداد البريد في Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
 
 ## تفعيل الشحن مع بوسطة
 
