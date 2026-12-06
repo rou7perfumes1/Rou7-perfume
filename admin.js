@@ -10,6 +10,10 @@
   let orderPushPublicKey = '';
   let orderPushSubscription = null;
   let orderPushStatus = '';
+  let orderPushCapabilities = { push: false, telegram: false };
+  let orderPushSettingsLoaded = false;
+  let orderAlertsTesting = false;
+  let orderAlertsTestResult = null;
 
   // ── Fault-Tolerant Architectural Primitives (fallback if utils.js not loaded) ──────────────────────────────
   const $ = window.RoohUtils?.$ || (selector => { try { return document.querySelector(selector); } catch (_) { return null; } });
@@ -69,18 +73,102 @@
     denied: ['اسمح بإشعارات الموقع من إعدادات المتصفح أو الجهاز وحاول تاني.', 'Allow notifications for this site in your browser or device settings and try again.'],
     unverified: ['اتحفظ الاشتراك، لكن خدمة الإشعارات ما قبلتش رسالة الاختبار. جرّب إيقاف الإشعارات وتفعيلها تاني.', 'The subscription was saved, but the push service did not accept the test alert. Turn alerts off and back on to retry.'],
     error: ['تعذر ضبط الإشعارات. جرّب تاني.', 'Could not update alerts. Try again.'],
+    testing: ['جاري إرسال إشعار الاختبار…', 'Sending test alert…'],
+    testError: ['تعذر إرسال إشعار الاختبار. جرّب تاني.', 'Could not send the test alert. Try again.'],
+    telegramActive: ['تنبيهات تيليجرام مفعّلة.', 'Telegram alerts are active.'],
+    telegramUnconfigured: [
+      'تيليجرام غير مفعّل بعد (أضف TELEGRAM_BOT_TOKEN و TELEGRAM_CHAT_ID في Vercel).',
+      'Telegram is not configured yet (add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Vercel).',
+    ],
   };
+
+  function formatTestAlertFeedback(result, en) {
+    if (!result) return { text: '', isError: false };
+    if (result.status === 'error') {
+      return { text: orderPushMessages.testError[en ? 1 : 0], isError: true };
+    }
+    const sent = Math.max(0, Number(result.push?.sent) || 0);
+    const failed = Math.max(0, Number(result.push?.failed) || 0);
+    let pushText;
+    if (sent > 0 && failed === 0) {
+      pushText = en
+        ? `Web Push: sent (${sent})`
+        : `إشعار المتصفح: تم الإرسال (${arabicNum(sent)})`;
+    } else if (sent > 0 && failed > 0) {
+      pushText = en
+        ? `Web Push: ${sent} sent, ${failed} failed`
+        : `إشعار المتصفح: أُرسل ${arabicNum(sent)} وتعذّر ${arabicNum(failed)}`;
+    } else if (failed > 0) {
+      pushText = en
+        ? `Web Push: failed (${failed})`
+        : `إشعار المتصفح: تعذّر الإرسال (${arabicNum(failed)})`;
+    } else {
+      pushText = en
+        ? 'Web Push: no subscribed devices'
+        : 'إشعار المتصفح: لا توجد أجهزة مفعّلة';
+    }
+
+    let telegramText;
+    if (result.telegram === 'sent') {
+      telegramText = en ? 'Telegram: sent' : 'تيليجرام: تم الإرسال';
+    } else if (result.telegram === 'not_configured') {
+      telegramText = en ? 'Telegram: not configured' : 'تيليجرام: غير مفعّل بعد';
+    } else {
+      telegramText = en ? 'Telegram: failed' : 'تيليجرام: تعذّر الإرسال';
+    }
+
+    const prefix = en ? 'Test result' : 'نتيجة الاختبار';
+    return {
+      text: `${prefix} — ${pushText} · ${telegramText}`,
+      isError: failed > 0 || result.telegram === 'failed',
+    };
+  }
+
+  function formatOrderPushFeedback(en) {
+    const langIndex = en ? 1 : 0;
+    if (orderAlertsTesting) {
+      return { text: orderPushMessages.testing[langIndex], isError: false };
+    }
+    if (orderAlertsTestResult) {
+      return formatTestAlertFeedback(orderAlertsTestResult, en);
+    }
+    const statusText = orderPushMessages[orderPushStatus]?.[langIndex] || '';
+    const isStatusError = orderPushStatus === 'error' || orderPushStatus === 'denied' || orderPushStatus === 'unverified';
+    if (!orderPushSettingsLoaded) {
+      return { text: statusText, isError: isStatusError };
+    }
+    const telegramNote = orderPushCapabilities.telegram
+      ? orderPushMessages.telegramActive[langIndex]
+      : orderPushMessages.telegramUnconfigured[langIndex];
+    const showTelegramNote = orderPushStatus === '' || orderPushStatus === 'enabled' || orderPushStatus === 'unsupported' || orderPushStatus === 'unavailable';
+    const parts = showTelegramNote ? [statusText, telegramNote].filter(Boolean) : [statusText].filter(Boolean);
+    return { text: parts.join(' '), isError: isStatusError };
+  }
 
   function renderOrderPush() {
     const button = $('#orderPushBtn');
+    const testButton = $('#testOrderAlertsBtn');
     const feedback = $('#orderPushFeedback');
-    if (!button || !feedback) return;
+    if (!button && !testButton && !feedback) return;
     const en = adminLang === 'en';
-    button.textContent = orderPushSubscription
-      ? (en ? 'Turn off order alerts' : 'إيقاف إشعارات الطلبات')
-      : (en ? 'Enable order alerts' : 'تفعيل إشعارات الطلبات');
-    feedback.textContent = orderPushMessages[orderPushStatus]?.[en ? 1 : 0] || '';
-    feedback.hidden = !feedback.textContent;
+    if (button) {
+      button.textContent = orderPushSubscription
+        ? (en ? 'Turn off order alerts' : 'إيقاف إشعارات الطلبات')
+        : (en ? 'Enable order alerts' : 'تفعيل إشعارات الطلبات');
+    }
+    if (testButton) {
+      const canTest = Boolean(orderPushCapabilities.push || orderPushCapabilities.telegram);
+      testButton.disabled = !canTest || orderAlertsTesting;
+      testButton.textContent = orderAlertsTesting
+        ? (en ? 'Testing…' : 'جاري الاختبار…')
+        : (en ? 'Test alerts' : 'تجربة الإشعارات');
+    }
+    if (feedback) {
+      const { text, isError } = formatOrderPushFeedback(en);
+      feedback.textContent = text;
+      feedback.hidden = !text;
+      feedback.classList.toggle('error', Boolean(isError && text));
+    }
   }
 
   async function requestOrderPush(action, data = {}) {
@@ -97,23 +185,51 @@
   async function initOrderPush() {
     const version = ++orderPushVersion;
     const button = $('#orderPushBtn');
-    button.disabled = true;
+    const testButton = $('#testOrderAlertsBtn');
+    if (button) button.disabled = true;
+    if (testButton) testButton.disabled = true;
+    orderPushRegistration = null;
+    orderPushPublicKey = '';
+    orderPushSubscription = null;
+    orderPushCapabilities = { push: false, telegram: false };
+    orderPushSettingsLoaded = false;
+    orderAlertsTesting = false;
+    orderAlertsTestResult = null;
     orderPushStatus = '';
     renderOrderPush();
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-      orderPushStatus = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-        ? 'unsupported' : 'unavailable';
+
+    const supportsPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    let settings;
+    try {
+      settings = await requestOrderPush('settings');
+    } catch {
+      if (version !== orderPushVersion) return;
+      orderPushStatus = !supportsPush && isAppleMobile ? 'unsupported' : 'unavailable';
+      renderOrderPush();
+      return;
+    }
+    if (version !== orderPushVersion) return;
+
+    orderPushCapabilities = {
+      push: false,
+      telegram: Boolean(settings?.telegramConfigured),
+    };
+    orderPushSettingsLoaded = true;
+
+    if (!supportsPush) {
+      orderPushStatus = isAppleMobile ? 'unsupported' : 'unavailable';
+      renderOrderPush();
+      return;
+    }
+    if (!settings?.publicKey) {
+      orderPushStatus = 'unavailable';
       renderOrderPush();
       return;
     }
     try {
-      const settings = await requestOrderPush('settings');
-      if (version !== orderPushVersion) return;
-      if (!settings.publicKey) {
-        orderPushStatus = 'unavailable';
-        renderOrderPush();
-        return;
-      }
       await navigator.serviceWorker.register('/order-notification-sw.js');
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
@@ -121,8 +237,9 @@
       orderPushPublicKey = settings.publicKey;
       orderPushRegistration = registration;
       orderPushSubscription = subscription;
+      orderPushCapabilities.push = true;
       orderPushStatus = subscription ? 'enabled' : '';
-      button.disabled = false;
+      if (button) button.disabled = false;
     } catch {
       if (version !== orderPushVersion) return;
       orderPushStatus = 'unavailable';
@@ -135,6 +252,7 @@
     const button = event.currentTarget;
     const version = orderPushVersion;
     button.disabled = true;
+    orderAlertsTestResult = null;
     try {
       if (orderPushSubscription) {
         const device = orderPushSubscription;
@@ -160,10 +278,39 @@
       }
     } catch {
       if (version !== orderPushVersion) return;
-      orderPushStatus = Notification.permission === 'denied' ? 'denied' : 'error';
+      orderPushStatus = typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'denied' : 'error';
     } finally {
       if (version === orderPushVersion) {
         button.disabled = false;
+        renderOrderPush();
+      }
+    }
+  });
+
+  $('#testOrderAlertsBtn')?.addEventListener('click', async () => {
+    if (orderAlertsTesting || !document.body.classList.contains('admin-authenticated')) return;
+    if (!orderPushCapabilities.push && !orderPushCapabilities.telegram) return;
+    const version = orderPushVersion;
+    orderAlertsTesting = true;
+    orderAlertsTestResult = null;
+    renderOrderPush();
+    try {
+      const result = await requestOrderPush('test-alert', { language: adminLang });
+      if (version !== orderPushVersion) return;
+      orderAlertsTestResult = {
+        status: 'done',
+        push: {
+          sent: Math.max(0, Number(result?.push?.sent) || 0),
+          failed: Math.max(0, Number(result?.push?.failed) || 0),
+        },
+        telegram: result?.telegram === 'sent' || result?.telegram === 'not_configured' ? result.telegram : 'failed',
+      };
+    } catch {
+      if (version !== orderPushVersion) return;
+      orderAlertsTestResult = { status: 'error' };
+    } finally {
+      if (version === orderPushVersion) {
+        orderAlertsTesting = false;
         renderOrderPush();
       }
     }
@@ -4408,9 +4555,15 @@
     ++customerMsgRequestVersion;
     ++orderPushVersion;
     orderPushRegistration = null;
+    orderPushPublicKey = '';
     orderPushSubscription = null;
+    orderPushCapabilities = { push: false, telegram: false };
+    orderPushSettingsLoaded = false;
+    orderAlertsTesting = false;
+    orderAlertsTestResult = null;
     orderPushStatus = '';
-    $('#orderPushBtn').disabled = true;
+    if ($('#orderPushBtn')) $('#orderPushBtn').disabled = true;
+    if ($('#testOrderAlertsBtn')) $('#testOrderAlertsBtn').disabled = true;
     renderOrderPush();
     ++productRequestVersion;
     ++orderRequestVersion;

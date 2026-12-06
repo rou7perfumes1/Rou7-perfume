@@ -950,3 +950,466 @@ test('settings reports telegramConfigured boolean and test-alert requires admin 
   assert.deepEqual(timeoutRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'failed' });
   assert.equal(timeoutAnd404.calls.some(c => c.url.endsWith('/rooh_expire_order_push') && c.body.p_endpoint === goneSubscription.endpoint), true);
 });
+
+function loadAdminDashboardForPushTests({
+  userAgent = 'Mozilla/5.0',
+  platform = 'Win32',
+  maxTouchPoints = 0,
+  pushSupported = false,
+  existingSubscription = null,
+  settingsResponse = { publicKey: pushPublicKey, telegramConfigured: false },
+  testAlertHandler = async () => Response.json({ ok: true, push: { sent: 1, failed: 0 }, telegram: 'sent' }),
+} = {}) {
+  const nodes = new Map();
+  const innerHtmlWrites = new Map();
+  const apiCalls = [];
+
+  function makeNode(selector, tagName = 'div') {
+    const listeners = new Map();
+    const children = [];
+    const attrs = new Map();
+    const classSet = new Set();
+    let text = '';
+    let html = '';
+    const node = {
+      selector,
+      tagName: tagName.toUpperCase(),
+      value: '',
+      type: 'text',
+      hidden: false,
+      disabled: false,
+      checked: false,
+      open: false,
+      style: { setProperty() {} },
+      dataset: {},
+      children,
+      options: children,
+      classList: {
+        add: (...names) => names.forEach(n => classSet.add(n)),
+        remove: (...names) => names.forEach(n => classSet.delete(n)),
+        toggle: (name, force) => {
+          if (force === undefined) {
+            if (classSet.has(name)) { classSet.delete(name); return false; }
+            classSet.add(name); return true;
+          }
+          if (force) classSet.add(name);
+          else classSet.delete(name);
+          return Boolean(force);
+        },
+        contains: name => classSet.has(name),
+      },
+      get className() { return [...classSet].join(' '); },
+      set className(val) {
+        classSet.clear();
+        String(val || '').split(/\s+/).filter(Boolean).forEach(n => classSet.add(n));
+      },
+      get textContent() { return text; },
+      set textContent(val) { text = String(val ?? ''); },
+      get innerHTML() { return html; },
+      set innerHTML(val) {
+        innerHtmlWrites.set(selector, (innerHtmlWrites.get(selector) || 0) + 1);
+        html = String(val ?? '');
+      },
+      get childNodes() { return children; },
+      addEventListener: (ev, fn) => {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch: async (ev, payload = {}) => {
+        for (const fn of listeners.get(ev) || []) {
+          await fn({ preventDefault() {}, currentTarget: node, target: node, ...payload });
+        }
+      },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
+      removeAttribute: k => attrs.delete(k),
+      appendChild: child => {
+        if (child && typeof child === 'object') {
+          child.parentNode = node;
+          children.push(child);
+        }
+        return child;
+      },
+      append: (...items) => {
+        for (const item of items) {
+          if (item && typeof item === 'object') {
+            item.parentNode = node;
+            children.push(item);
+          }
+        }
+      },
+      before() {},
+      replaceChildren: (...items) => {
+        children.length = 0;
+        for (const item of items) {
+          if (item && typeof item === 'object') {
+            item.parentNode = node;
+            children.push(item);
+          }
+        }
+      },
+      insertAdjacentText() {},
+      focus() {},
+      select() {},
+      scrollIntoView() {},
+      close() { node.open = false; },
+      showModal() { node.open = true; },
+      reset() {},
+      closest: () => null,
+      querySelector: sel => getNode(`${selector}:${sel}`),
+      querySelectorAll: () => [],
+    };
+    return node;
+  }
+
+  function getNode(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, makeNode(selector));
+    return nodes.get(selector);
+  }
+
+  function makeStorage(initial = {}) {
+    const map = new Map(Object.entries(initial));
+    return {
+      getItem: key => (map.has(key) ? map.get(key) : null),
+      setItem: (key, value) => map.set(key, String(value)),
+      removeItem: key => map.delete(key),
+    };
+  }
+
+  const aal2Jwt = 'hdr.' + Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url') + '.sig';
+  const sessionStore = makeStorage({
+    'rooh-admin-session': JSON.stringify({
+      access_token: aal2Jwt,
+      refresh_token: 'admin-refresh',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } },
+    }),
+  });
+  const localStore = makeStorage({ 'rooh-lang': 'ar' });
+
+  const fetchImpl = async (url, init = {}) => {
+    const href = String(url);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    apiCalls.push({ url: href, method: init.method || 'GET', headers: init.headers || {}, body });
+    if (href.endsWith('/auth/v1/user')) {
+      return Response.json({ id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } });
+    }
+    if (href.includes('/rest/v1/orders') || href.includes('/rest/v1/products') || href.includes('/rest/v1/customer_messages')) {
+      return Response.json([]);
+    }
+    if (href.endsWith('/rest/v1/rpc/rooh_admin_list_customers')) {
+      return Response.json([]);
+    }
+    if (href === '/api/order-notifications') {
+      if (body?.action === 'settings') return Response.json(settingsResponse);
+      if (body?.action === 'test-alert') return testAlertHandler(body, init.headers || {});
+    }
+    return Response.json({});
+  };
+
+  getNode('#customerRecipientSelect').tagName = 'SELECT';
+  getNode('#customerMsgCategory').value = 'order_update';
+  getNode('#adminMenuDialog');
+  getNode('#orderPushBtn').disabled = true;
+  getNode('#testOrderAlertsBtn').disabled = true;
+  getNode('#orderPushFeedback').hidden = true;
+
+  const bodyEl = getNode('body');
+  const docEl = { lang: 'ar', dir: 'rtl', classList: makeNode('html').classList };
+  const doc = {
+    readyState: 'complete',
+    documentElement: docEl,
+    body: bodyEl,
+    getElementById: id => getNode(`#${id}`),
+    querySelector: sel => getNode(sel),
+    querySelectorAll: sel => (sel === '.js-admin-logout' ? [getNode('#adminLogoutBtn')] : []),
+    createElement: tag => makeNode(`created:${tag}`, tag),
+    addEventListener() {},
+  };
+
+  const navigatorObj = { userAgent, platform, maxTouchPoints };
+  if (pushSupported) {
+    navigatorObj.serviceWorker = {
+      register: async () => ({}),
+      ready: Promise.resolve({
+        pushManager: {
+          getSubscription: async () => existingSubscription,
+          subscribe: async () => existingSubscription,
+        },
+      }),
+    };
+  }
+
+  const ctx = {
+    URL, URLSearchParams, AbortController, AbortSignal, Response, Headers, Intl,
+    Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
+    setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+    atob, btoa,
+    localStorage: localStore,
+    sessionStorage: sessionStore,
+    fetch: fetchImpl,
+    navigator: navigatorObj,
+    location: new URL('https://shop.example.test/admin.html'),
+    history: { replaceState() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame: fn => fn?.(),
+    document: doc,
+    window: null,
+    console: { warn() {}, error() {}, log() {} },
+  };
+  if (pushSupported) {
+    ctx.PushManager = function PushManager() {};
+    ctx.Notification = { permission: 'granted' };
+  }
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  for (const file of ['constants.js', 'utils.js', 'privacy-utils.js', 'perfume-i18n.js', 'admin-auth.js', 'admin-messaging-utils.js', 'admin.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), ctx);
+  }
+
+  return {
+    getNode,
+    apiCalls,
+    innerHtmlWrites,
+    docEl,
+    bodyEl,
+    aal2Jwt,
+    async settle() {
+      for (let i = 0; i < 6; i += 1) {
+        await new Promise(resolve => setImmediate(resolve));
+      }
+    },
+  };
+}
+
+test('admin.html mounts #testOrderAlertsBtn next to #orderPushBtn with strict CSP and aria-describedby', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'admin.html'), 'utf8');
+  assert.match(html, /script-src 'self' https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.120\.0\/dist\/umd\/supabase\.js;/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, 'admin.html must not contain inline scripts');
+  assert.doesNotMatch(html, /\son[a-z]+\s*=/i, 'admin.html must not contain inline event handlers');
+  assert.match(
+    html,
+    /<button[^>]*id="orderPushBtn"[^>]*>\s*تفعيل إشعارات الطلبات\s*<\/button>\s*<button[^>]*id="testOrderAlertsBtn"[^>]*>/,
+    '#testOrderAlertsBtn must appear right next to #orderPushBtn inside #orders toolbar'
+  );
+  const testBtnTag = html.match(/<button[^>]*id="testOrderAlertsBtn"[^>]*>[^<]*<\/button>/)?.[0] || '';
+  assert.match(testBtnTag, /\btype="button"/);
+  assert.match(testBtnTag, /\baria-describedby="orderPushFeedback"/);
+  assert.match(testBtnTag, /\bdisabled\b/);
+  assert.match(testBtnTag, />تجربة الإشعارات<\/button>/);
+});
+
+test('admin.js enables #testOrderAlertsBtn when telegramConfigured without PushManager, translates on language switch, and resets on lockAdminDashboard', async () => {
+  let resolveDeferredTest;
+  let testCalls = 0;
+  const harness = loadAdminDashboardForPushTests({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15',
+    platform: 'iPhone',
+    maxTouchPoints: 5,
+    pushSupported: false,
+    settingsResponse: { publicKey: pushPublicKey, telegramConfigured: true },
+    testAlertHandler: async () => {
+      testCalls += 1;
+      if (testCalls === 1) {
+        return new Promise(resolve => { resolveDeferredTest = resolve; });
+      }
+      return Response.json({ ok: true, push: { sent: 1, failed: 0 }, telegram: 'sent' });
+    },
+  });
+
+  await harness.settle();
+
+  const orderPushBtn = harness.getNode('#orderPushBtn');
+  const testBtn = harness.getNode('#testOrderAlertsBtn');
+  const feedback = harness.getNode('#orderPushFeedback');
+
+  const settingsCall = harness.apiCalls.find(c => c.url === '/api/order-notifications' && c.body?.action === 'settings');
+  assert.ok(settingsCall, 'initOrderPush must call settings even without PushManager/ServiceWorker');
+  assert.equal(settingsCall.headers.Authorization, `Bearer ${harness.aal2Jwt}`);
+
+  assert.equal(orderPushBtn.disabled, true, '#orderPushBtn stays disabled when PushManager is unsupported');
+  assert.equal(testBtn.disabled, false, '#testOrderAlertsBtn must be enabled when telegramConfigured === true');
+  assert.equal(testBtn.textContent, 'تجربة الإشعارات');
+  assert.equal(feedback.hidden, false);
+  assert.match(feedback.textContent, /الشاشة الرئيسية/);
+  assert.match(feedback.textContent, /تيليجرام/);
+  assert.equal(harness.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
+  assert.equal(harness.innerHtmlWrites.get('#testOrderAlertsBtn') || 0, 0);
+
+  // Trigger test-alert and verify disabled while in-flight, then formatted via .textContent
+  const pendingClick = testBtn.dispatch('click');
+  await harness.settle();
+  assert.equal(testBtn.disabled, true, '#testOrderAlertsBtn must be disabled while test-alert is in flight');
+  resolveDeferredTest(Response.json({ ok: true, push: { sent: 1, failed: 0 }, telegram: 'sent' }));
+  await pendingClick;
+  await harness.settle();
+
+  const arTestCall = harness.apiCalls.find(c => c.url === '/api/order-notifications' && c.body?.action === 'test-alert');
+  assert.ok(arTestCall);
+  assert.equal(arTestCall.headers.Authorization, `Bearer ${harness.aal2Jwt}`);
+  assert.equal(arTestCall.body.language, 'ar');
+  assert.equal(testBtn.disabled, false);
+  assert.equal(testBtn.textContent, 'تجربة الإشعارات');
+  assert.equal(feedback.hidden, false);
+  assert.equal(feedback.classList.contains('error'), false);
+  assert.match(feedback.textContent, /تيليجرام/);
+  assert.equal(harness.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
+
+  // Toggling adminLang translates button & feedback cleanly to English
+  await harness.getNode('#adminLangToggle').dispatch('click');
+  assert.equal(harness.docEl.lang, 'en');
+  assert.equal(orderPushBtn.textContent, 'Enable order alerts');
+  assert.equal(testBtn.textContent, 'Test alerts');
+  assert.match(feedback.textContent, /Web Push/i);
+  assert.match(feedback.textContent, /Telegram/i);
+  assert.equal(harness.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
+
+  // Second click in English passes language: 'en'
+  await testBtn.dispatch('click');
+  await harness.settle();
+  const testCallsSent = harness.apiCalls.filter(c => c.url === '/api/order-notifications' && c.body?.action === 'test-alert');
+  assert.equal(testCallsSent.length, 2);
+  assert.equal(testCallsSent[1].body.language, 'en');
+
+  // lockAdminDashboard resets and disables #testOrderAlertsBtn & #orderPushBtn
+  await harness.getNode('#adminLogoutBtn').dispatch('click');
+  assert.equal(harness.bodyEl.classList.contains('admin-authenticated'), false);
+  assert.equal(orderPushBtn.disabled, true);
+  assert.equal(testBtn.disabled, true);
+  assert.equal(feedback.textContent, '');
+  assert.equal(feedback.hidden, true);
+  assert.equal(harness.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
+});
+
+test('admin.js handles unconfigured Telegram, failure states, and lockAdminDashboard while test-alert is in flight', async () => {
+  // 1) Unsupported browser + telegramConfigured: false keeps both buttons disabled
+  const unconfigured = loadAdminDashboardForPushTests({
+    pushSupported: false,
+    settingsResponse: { publicKey: pushPublicKey, telegramConfigured: false },
+  });
+  await unconfigured.settle();
+  assert.equal(unconfigured.getNode('#orderPushBtn').disabled, true);
+  assert.equal(unconfigured.getNode('#testOrderAlertsBtn').disabled, true);
+  assert.match(unconfigured.getNode('#orderPushFeedback').textContent, /TELEGRAM_BOT_TOKEN/);
+  assert.equal(unconfigured.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
+
+  // 2) Supported browser + Push enabled + partial/failure/stale-in-flight states
+  let mode = 'not_configured';
+  let resolveStale;
+  const pushHarness = loadAdminDashboardForPushTests({
+    pushSupported: true,
+    existingSubscription: { endpoint: subscription.endpoint, unsubscribe: async () => true },
+    settingsResponse: { publicKey: pushPublicKey, telegramConfigured: false },
+    testAlertHandler: async () => {
+      if (mode === 'not_configured') return Response.json({ ok: true, push: { sent: 2, failed: 0 }, telegram: 'not_configured' });
+      if (mode === 'failed') return Response.json({ ok: true, push: { sent: 0, failed: 1 }, telegram: 'failed' });
+      if (mode === 'http_503') return new Response(JSON.stringify({ code: 'NOTIFICATIONS_UNAVAILABLE' }), { status: 503 });
+      return new Promise(resolve => { resolveStale = resolve; });
+    },
+  });
+  await pushHarness.settle();
+
+  const orderPushBtn = pushHarness.getNode('#orderPushBtn');
+  const testBtn = pushHarness.getNode('#testOrderAlertsBtn');
+  const feedback = pushHarness.getNode('#orderPushFeedback');
+
+  assert.equal(orderPushBtn.disabled, false);
+  assert.equal(orderPushBtn.textContent, 'إيقاف إشعارات الطلبات');
+  assert.equal(testBtn.disabled, false);
+
+  await testBtn.dispatch('click');
+  await pushHarness.settle();
+  assert.equal(feedback.classList.contains('error'), false);
+  assert.match(feedback.textContent, /٢/);
+
+  mode = 'failed';
+  await testBtn.dispatch('click');
+  await pushHarness.settle();
+  assert.equal(feedback.classList.contains('error'), true);
+
+  mode = 'http_503';
+  await testBtn.dispatch('click');
+  await pushHarness.settle();
+  assert.equal(feedback.classList.contains('error'), true);
+  assert.equal(testBtn.disabled, false);
+
+  // Lock during in-flight test-alert must prevent late resolution from re-enabling button or writing feedback
+  mode = 'stale';
+  const staleClick = testBtn.dispatch('click');
+  await pushHarness.settle();
+  assert.equal(testBtn.disabled, true);
+  await pushHarness.getNode('#adminLogoutBtn').dispatch('click');
+  resolveStale(Response.json({ ok: true, push: { sent: 1, failed: 0 }, telegram: 'sent' }));
+  await staleClick;
+  await pushHarness.settle();
+  assert.equal(testBtn.disabled, true);
+  assert.equal(feedback.textContent, '');
+  assert.equal(feedback.hidden, true);
+  assert.equal(pushHarness.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
+});
+
+test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin.html#orders and /admin.html#customer-messages-panel', async () => {
+  const swCode = fs.readFileSync(path.join(ROOT_DIR, 'order-notification-sw.js'), 'utf8');
+  const listeners = new Map();
+  const shown = [];
+  const opened = [];
+  const navigated = [];
+  const focused = [];
+  let openTabs = [];
+
+  vm.runInNewContext(swCode, {
+    URL,
+    self: {
+      location: { origin: 'https://rou7.test' },
+      registration: {
+        showNotification: async (title, opts) => shown.push({ title, opts }),
+      },
+      addEventListener: (event, fn) => listeners.set(event, fn),
+    },
+    clients: {
+      matchAll: async () => openTabs,
+      openWindow: async href => opened.push(href),
+    },
+  });
+
+  let pending;
+  for (const safeAdminUrl of ['/admin.html#orders', '/admin.html#customer-messages-panel']) {
+    listeners.get('push')({
+      data: { json: () => ({ title: 'Admin alert', body: 'Details', url: safeAdminUrl }) },
+      waitUntil: p => { pending = p; },
+    });
+    await pending;
+    assert.equal(shown.at(-1).opts.data?.url, safeAdminUrl);
+
+    openTabs = [];
+    listeners.get('notificationclick')({
+      notification: { close() {}, data: { url: safeAdminUrl } },
+      waitUntil: p => { pending = p; },
+    });
+    await pending;
+    assert.equal(opened.at(-1), `https://rou7.test${safeAdminUrl}`);
+  }
+
+  openTabs = [{
+    url: 'https://rou7.test/admin.html',
+    navigate: async href => navigated.push(href),
+    focus: async () => focused.push('admin-focused'),
+  }];
+  listeners.get('notificationclick')({
+    notification: { close() {}, data: { url: '/admin.html#customer-messages-panel' } },
+    waitUntil: p => { pending = p; },
+  });
+  await pending;
+  assert.equal(navigated.at(-1), 'https://rou7.test/admin.html#customer-messages-panel');
+  assert.equal(focused.at(-1), 'admin-focused');
+
+  listeners.get('push')({
+    data: { json: () => ({ title: 'Evil', body: 'Bad', url: '/admin.html?next=https://evil.test' }) },
+    waitUntil: p => { pending = p; },
+  });
+  await pending;
+  assert.equal(shown.at(-1).opts.data?.url, '/admin.html#orders');
+});

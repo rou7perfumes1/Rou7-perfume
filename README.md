@@ -27,6 +27,7 @@
    - [تهيئة إتمام الطلب](supabase/bosta-checkout.sql)
    - [تهيئة إشعارات الطلبات](supabase/order-notifications.sql)
    - [تهيئة حسابات العملاء وصندوق الرسائل](supabase/customer-accounts-messaging.sql)
+   - [تهيئة تنبيهات الإدارة الفورية](supabase/shopify-admin-alerts.sql)
 2. **سر الإشعارات المشترك (Vault وVercel):** أنشئ قيمة عشوائية من 32 بايت بترميز hex (`64` محرفًا) واحفظها في **Supabase Vault** باسم `rooh_order_notification_secret` وفي بيئة **Production** على Vercel باسم `ORDER_NOTIFICATION_SECRET`.
 3. **إعداد Google OAuth المجاني:**
    - في **Google Cloud Console** أنشئ **OAuth 2.0 Client ID** (نوع **Web application**) وأضف رابط الاستدعاء التالي في **Authorized redirect URIs**:
@@ -52,11 +53,19 @@
 
 ## تفعيل إشعارات الطلبات
 
-نفّذ [ترحيل إتمام الطلب](supabase/bosta-checkout.sql) ثم [ترحيل الإشعارات](supabase/order-notifications.sql) على Supabase. أنشئ قيمة عشوائية من 32 بايت بترميز hex واحفظها باسم `rooh_order_notification_secret` في Supabase Vault وباسم `ORDER_NOTIFICATION_SECRET` في بيئة Production في Vercel. يرسل مشغّل قاعدة البيانات رقم الطلب وتوقيعه فقط إلى الموقع بعد حفظ الطلب.
+نفّذ [ترحيل إتمام الطلب](supabase/bosta-checkout.sql) ثم [ترحيل الإشعارات](supabase/order-notifications.sql) ثم [ترحيل تنبيهات الإدارة الفورية](supabase/shopify-admin-alerts.sql) على Supabase. أنشئ قيمة عشوائية من 32 بايت بترميز hex واحفظها باسم `rooh_order_notification_secret` في Supabase Vault وباسم `ORDER_NOTIFICATION_SECRET` في بيئة Production في Vercel. يرسل مشغّل قاعدة البيانات رقم الطلب وأحداث الإدارة الموقّعة فقط إلى الموقع بعد حفظها دون تعطيل تسجيل العملاء أو إتمام الطلبات.
 
-### إشعار جهاز الإدارة
+### إشعار جهاز الإدارة (Web Push)
 
-أنشئ مفتاحي VAPID باستخدام `npx web-push generate-vapid-keys` في طرفية خاصة. أضف المفتاح العام إلى `ORDER_PUSH_PUBLIC_KEY` والخاص إلى `ORDER_PUSH_PRIVATE_KEY` في Vercel ثم أعد النشر. افتح **الطلبات** واضغط **تفعيل إشعارات الطلبات** على كل جهاز. يظهر إشعار اختبار عند اكتمال الاشتراك. على iOS وiPadOS 16.4 فأحدث، أضف لوحة الإدارة إلى الشاشة الرئيسية وافتحها من الأيقونة قبل تفعيل الإشعارات. [دعم إشعارات iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+أنشئ مفتاحي VAPID باستخدام `npx web-push generate-vapid-keys` في طرفية خاصة. أضف المفتاح العام إلى `ORDER_PUSH_PUBLIC_KEY` والخاص إلى `ORDER_PUSH_PRIVATE_KEY` في Vercel ثم أعد النشر. افتح **الطلبات** واضغط **تفعيل إشعارات الطلبات** على كل جهاز، ثم اضغط **تجربة الإشعارات** للتحقق من وصول التنبيه فورًا. على iOS وiPadOS 16.4 فأحدث، أضف لوحة الإدارة إلى الشاشة الرئيسية وافتحها من الأيقونة قبل تفعيل إشعارات المتصفح. [دعم إشعارات iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
+### تنبيهات الإدارة عبر تيليجرام (Telegram Bot)
+
+للحصول على إيصالات الطلبات الفورية وتنبيهات تسجيل العملاء وربط الطلبات ومراجعة شحنات بوسطة مجانًا على الهاتف أو سطح المكتب (بما في ذلك متصفحات iOS العادية دون تثبيت PWA):
+
+1. أنشئ بوتًا خاصًا عبر `@BotFather` على تيليجرام (`/newbot`) واحفظ التوكن في متغير البيئة `TELEGRAM_BOT_TOKEN` من نوع **Sensitive / Secret** في بيئة **Production** على Vercel.
+2. ابدأ محادثة مع البوت (أو أضفه إلى مجموعة الإدارة) واحصل على معرّف المحادثة الرقمي (`chat_id`)، ثم احفظه في متغير `TELEGRAM_CHAT_ID` في Vercel وأعد النشر.
+3. افتح قسم **الطلبات** في `admin.html` واضغط **تجربة الإشعارات** لاختبار وصول التنبيهات عبر Web Push وتيليجرام معًا في ضغطة واحدة.
 
 ### تأكيد العميل عبر واتساب
 
