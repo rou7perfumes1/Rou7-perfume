@@ -133,6 +133,9 @@
     || hashParams.get('error_code')
     || hashParams.get('error')
     || '';
+  const rawErrorDescription = url.searchParams.get('error_description')
+    || hashParams.get('error_description')
+    || '';
   const linkError = Boolean(rawErrorCode)
     || url.searchParams.has('error')
     || url.searchParams.has('error_code')
@@ -1135,7 +1138,11 @@
         }
       });
       if (linkError || (isRecoveryCallback && !authCode)) {
-        status = rawErrorCode === 'access_denied' && !isRecoveryCallback ? 'oauthCancelled' : 'expired';
+        status = rawErrorCode === 'signup_disabled' || /signups?\s+not\s+allowed/i.test(rawErrorDescription)
+          ? 'signupDisabled'
+          : rawErrorCode === 'access_denied' && !isRecoveryCallback
+            ? 'oauthCancelled'
+            : 'expired';
         return;
       }
       if (authCode) {

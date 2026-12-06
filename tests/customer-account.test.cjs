@@ -159,3 +159,18 @@ test('email/password form hides when emailPassword capability is false while Goo
   assert.equal(page.node('#accountGoogle').hidden, false);
   assert.equal(page.node('#accountGoogle').disabled, false);
 });
+
+test('OAuth signup-disabled callback maps to signupDisabled instead of expired link message', async () => {
+  const page = screen({
+    url: 'https://shop.example.test/account.html?error=server_error&error_code=signup_disabled&error_description=Signups+not+allowed+for+this+instance',
+  });
+  await page.ready();
+  assert.equal(page.node('#accountFeedback').textContent, 'Account registration is currently unavailable.');
+  assert.equal(page.node('#customerProfile').hidden, true);
+
+  const cancelledPage = screen({
+    url: 'https://shop.example.test/account.html?error=access_denied',
+  });
+  await cancelledPage.ready();
+  assert.equal(cancelledPage.node('#accountFeedback').textContent, 'Google sign-in could not be completed or was cancelled. Please try again.');
+});
