@@ -532,6 +532,7 @@ function adminAlertFixture({
   endpointStatuses = {},
   telegramStatus = 200,
   telegramOk = true,
+  telegramResponse = null,
   telegramThrows = false,
 } = {}) {
   const calls = [];
@@ -562,6 +563,7 @@ function adminAlertFixture({
     if (url.endsWith('/rooh_expire_order_push')) return Response.json(null);
     if (url.startsWith('https://api.telegram.org/')) {
       if (telegramThrows) throw new Error(`Telegram fetch failed for https://api.telegram.org/bot${telegramToken}/sendMessage`);
+      if (typeof telegramResponse === 'function') return telegramResponse();
       if (telegramStatus >= 300) return new Response(JSON.stringify({ ok: false }), { status: telegramStatus });
       return Response.json({ ok: telegramOk, result: { message_id: 99 } });
     }
@@ -676,6 +678,28 @@ test('enriched order-created sends Shopify-style push payload with /admin.html#o
   assert.equal(legacyEn.title, 'New order from Rou7');
   assert.equal(legacyEn.body, 'Open Orders to view it.');
   assert.equal(legacyEn.url, '/admin.html#orders');
+
+  // Whitespace-only item.name falls back to item.latin and sub-1 qty guards to 1
+  const fallbackNameService = adminAlertFixture({
+    order: {
+      order_number: orderNumber,
+      customer_name: 'Hana',
+      phone: '01012345678',
+      address: 'Giza',
+      total: 400,
+      shipping_fee: 0,
+      is_registered_customer: false,
+      items: [
+        { name: '   ', latin: 'Velvet Oud', selectedSize: '50ml', qty: 0.5, price: 400 },
+      ],
+    },
+    adminSubscriptions: [{ ...subscription, language: 'en' }],
+  });
+  assert.equal((await fallbackNameService.run(signedOrder)).statusCode, 200);
+  const fallbackPush = fallbackNameService.pushedPayloads[0].payload;
+  assert.match(fallbackPush.body, /1 item/);
+  const fallbackTg = fallbackNameService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
+  assert.ok(fallbackTg.body.text.includes('• Velvet Oud (50ml) × 1 — 400 ج.م'));
 });
 
 test('telegram misconfiguration or API outage isolates Web Push and WhatsApp cleanly', async t => {
@@ -872,6 +896,28 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
   assert.equal(reviewOutageService.pushedPayloads.length, 1);
   assert.equal(reviewOutageService.pushedPayloads[0].payload.url, '/admin.html#orders');
   assert.match(reviewOutageService.pushedPayloads[0].payload.title, /needs review/);
+
+  const blankProviderEventId = '77777777-7777-4777-8777-777777777777';
+  const blankProviderService = adminAlertFixture({
+    adminSubscriptions: [{ ...subscription, language: 'en' }],
+    adminEventRow: {
+      event_id: blankProviderEventId,
+      event_type: 'customer-signup',
+      subject_id: userId,
+      payload: { email: 'blank@example.test', provider: '   ' },
+      subscriptions: [{ ...subscription, language: 'en' }],
+    },
+  });
+  assert.equal((await blankProviderService.run({
+    action: 'admin-event',
+    eventId: blankProviderEventId,
+    eventType: 'customer-signup',
+    subjectId: userId,
+    signature: signAdminEvent('customer-signup', blankProviderEventId, userId),
+  })).statusCode, 200);
+  assert.equal(blankProviderService.pushedPayloads[0].payload.body, 'blank@example.test (Email)');
+  const blankProviderTg = blankProviderService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
+  assert.ok(blankProviderTg.body.text.includes('<b>طريقة التسجيل:</b> Email'));
 });
 
 test('settings reports telegramConfigured boolean and test-alert requires admin AAL2 without leaking secrets', async t => {
@@ -949,6 +995,26 @@ test('settings reports telegramConfigured boolean and test-alert requires admin 
   assert.equal(timeoutRes.statusCode, 200);
   assert.deepEqual(timeoutRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'failed' });
   assert.equal(timeoutAnd404.calls.some(c => c.url.endsWith('/rooh_expire_order_push') && c.body.p_endpoint === goneSubscription.endpoint), true);
+});
+
+test('test-alert returns telegram: failed for HTTP 200 non-JSON or empty-object Telegram responses', async () => {
+  const nonJsonService = adminAlertFixture({
+    myPushTargets: [{ ...subscription, language: 'ar' }],
+    endpointStatuses: { [subscription.endpoint]: 201 },
+    telegramResponse: () => new Response('<html>Bad Gateway</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }),
+  });
+  const nonJsonRes = await nonJsonService.run({ action: 'test-alert', language: 'ar' }, authorized);
+  assert.equal(nonJsonRes.statusCode, 200);
+  assert.deepEqual(nonJsonRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'failed' });
+
+  const emptyObjService = adminAlertFixture({
+    myPushTargets: [{ ...subscription, language: 'en' }],
+    endpointStatuses: { [subscription.endpoint]: 201 },
+    telegramResponse: () => Response.json({}),
+  });
+  const emptyObjRes = await emptyObjService.run({ action: 'test-alert', language: 'en' }, authorized);
+  assert.equal(emptyObjRes.statusCode, 200);
+  assert.deepEqual(emptyObjRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'failed' });
 });
 
 function loadAdminDashboardForPushTests({

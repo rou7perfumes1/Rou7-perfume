@@ -8,7 +8,7 @@
 
 **Tech Stack:** Supabase Postgres (PL/pgSQL triggers, `pg_net`, `pgcrypto`, `vault`), Vercel Serverless Node.js ESM (`web-push`, native `fetch`), Vanilla JS/HTML (`admin.html`, `admin.js`, `order-notification-sw.js`), `node --test`.
 
-**Spec:** [2026-12-06-shopify-admin-alerts-design.md](file:///c:/Users/Admin/Documents/Codex/Rou7-perfume/docs/superpowers/specs/2026-12-06-shopify-admin-alerts-design.md)
+**Spec:** [2026-12-06-shopify-admin-alerts-design.md](../specs/2026-12-06-shopify-admin-alerts-design.md)
 
 ## Global Constraints
 

@@ -117,10 +117,17 @@ function safeTag(prefix, value, fallback) {
 }
 
 function providerLabel(value) {
-  const normalized = clampText(value || '', 30).toLowerCase();
+  const label = clampText(value, 30);
+  const normalized = label.toLowerCase();
   if (normalized === 'google') return 'Google';
   if (normalized === 'email') return 'Email';
-  return clampText(value || 'Email', 30);
+  return label || 'Email';
+}
+
+function safeItemQuantity(value) {
+  const qty = Number(value);
+  const safeQty = Number.isFinite(qty) && Math.trunc(qty) >= 1 ? Math.trunc(qty) : 1;
+  return safeQty;
 }
 
 function orderMetrics(order) {
@@ -129,10 +136,7 @@ function orderMetrics(order) {
   const safeSubtotal = Number.isFinite(subtotal) ? subtotal : 0;
   const safeShipping = Number.isFinite(shipping) && shipping > 0 ? shipping : 0;
   const items = Array.isArray(order?.items) ? order.items : [];
-  const itemCount = items.reduce((sum, item) => {
-    const qty = Number(item?.qty);
-    return sum + (Number.isFinite(qty) && qty > 0 ? Math.trunc(qty) : 1);
-  }, 0);
+  const itemCount = items.reduce((sum, item) => sum + safeItemQuantity(item?.qty), 0);
   return { subtotal: safeSubtotal, shipping: safeShipping, grandTotal: safeSubtotal + safeShipping, items, itemCount };
 }
 
@@ -164,15 +168,15 @@ function buildOrderPushPayload(orderNumber, order, en) {
 }
 
 function formatOrderItemLine(item) {
-  const qty = Number.isFinite(Number(item?.qty)) && Number(item.qty) > 0 ? Math.trunc(Number(item.qty)) : 1;
-  const title = clampText(item?.name || item?.latin || 'منتج', 120);
+  const safeQty = safeItemQuantity(item?.qty);
+  const title = clampText(item?.name, 120) || clampText(item?.latin, 120) || 'منتج';
   const size = clampText(item?.selectedSize || item?.selected_size || '', 30);
   const sizePart = size ? ` (${escapeTelegramHtml(size)})` : '';
   const priceNum = Number(item?.price);
   const pricePart = Number.isFinite(priceNum) && priceNum > 0
-    ? ` — ${escapeTelegramHtml(formatAmount(priceNum * qty))} ج.م`
+    ? ` — ${escapeTelegramHtml(formatAmount(priceNum * safeQty))} ج.م`
     : '';
-  let line = `• ${escapeTelegramHtml(title)}${sizePart} × ${qty}${pricePart}`;
+  let line = `• ${escapeTelegramHtml(title)}${sizePart} × ${safeQty}${pricePart}`;
   if (item?.is_custom_box && Array.isArray(item.box_items) && item.box_items.length) {
     const boxNames = item.box_items
       .map(entry => clampText(typeof entry === 'string' ? entry : entry?.name || '', 50))
@@ -432,7 +436,7 @@ export function createOrderNotificationHandler({
         return 'failed';
       }
       const data = await result.json().catch(() => null);
-      if (data?.ok === false) {
+      if (data?.ok !== true) {
         if (warnOnFailure) console.warn('A Telegram notification could not be completed');
         return 'failed';
       }

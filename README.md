@@ -24,6 +24,7 @@
 يدعم المتجر حسابات العملاء عبر **Google OAuth** المجاني واختياريًا عبر البريد الإلكتروني وكلمة المرور، مع لوحة طلبات، وصندوق رسائل فوري (Realtime)، وإشعارات Web Push مجانية للعملاء عند تغيير حالة الطلب أو إرسال رسائل الإدارة.
 
 1. **ترحيلات قاعدة البيانات (Supabase):** نفّذ الترحيلات بالترتيب التالي على مشروع Supabase:
+   - [تهيئة حقول الشحن](supabase/bosta-shipping.sql)
    - [تهيئة إتمام الطلب](supabase/bosta-checkout.sql)
    - [تهيئة إشعارات الطلبات](supabase/order-notifications.sql)
    - [تهيئة حسابات العملاء وصندوق الرسائل](supabase/customer-accounts-messaging.sql)
@@ -53,7 +54,7 @@
 
 ## تفعيل إشعارات الطلبات
 
-نفّذ [ترحيل إتمام الطلب](supabase/bosta-checkout.sql) ثم [ترحيل الإشعارات](supabase/order-notifications.sql) ثم [ترحيل تنبيهات الإدارة الفورية](supabase/shopify-admin-alerts.sql) على Supabase. أنشئ قيمة عشوائية من 32 بايت بترميز hex واحفظها باسم `rooh_order_notification_secret` في Supabase Vault وباسم `ORDER_NOTIFICATION_SECRET` في بيئة Production في Vercel. يرسل مشغّل قاعدة البيانات رقم الطلب وأحداث الإدارة الموقّعة فقط إلى الموقع بعد حفظها دون تعطيل تسجيل العملاء أو إتمام الطلبات.
+نفّذ الترحيلات التالية بالترتيب على مشروع Supabase: [تهيئة حقول الشحن](supabase/bosta-shipping.sql) ثم [ترحيل إتمام الطلب](supabase/bosta-checkout.sql) ثم [ترحيل الإشعارات](supabase/order-notifications.sql) ثم [ترحيل حسابات العملاء وصندوق الرسائل](supabase/customer-accounts-messaging.sql) ثم [ترحيل تنبيهات الإدارة الفورية](supabase/shopify-admin-alerts.sql). أنشئ قيمة عشوائية من 32 بايت بترميز hex واحفظها باسم `rooh_order_notification_secret` في Supabase Vault وباسم `ORDER_NOTIFICATION_SECRET` في بيئة Production في Vercel. يرسل مشغّل قاعدة البيانات رقم الطلب وأحداث الإدارة الموقّعة فقط إلى الموقع بعد حفظها دون تعطيل تسجيل العملاء أو إتمام الطلبات.
 
 ### إشعار جهاز الإدارة (Web Push)
 
