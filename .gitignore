@@ -18,3 +18,7 @@ supabase/.temp/
 node_modules/
 .vercel/
 .netlify/
+
+.worktrees/
+.superpowers/
+

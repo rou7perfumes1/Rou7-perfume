@@ -1,16 +1,23 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import constants from '../constants.js';
-import { notificationSecret, whatsappConfig } from '../server/notification-config.mjs';
+import {
+  BEARER_TOKEN,
+  encodedBytes,
+  isAdminUser,
+  notificationSecret,
+  pushVapidKeys,
+  whatsappConfig,
+} from '../server/notification-config.mjs';
 
 const ORDER_NUMBER = /^RO-[A-Z0-9]{4,32}$/;
 const HEX_SIGNATURE = /^[a-f0-9]{64}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CUSTOMER_PUSH_URL = /^\/(?:account\.html)(?:[?#][A-Za-z0-9_=&%-]*)?$/;
+const PUSH_TAG = /^[A-Za-z0-9._:-]{1,64}$/;
+const CUSTOMER_ACTIONS = new Set(['customer-settings', 'customer-subscribe', 'customer-unsubscribe']);
 const META_API = 'https://graph.facebook.com/v27.0';
 const STORE_URL = 'https://rou7-perfumes.vercel.app';
-
-function encodedBytes(value, size) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) && Buffer.from(value, 'base64url').length === size;
-}
 
 function deviceEndpoint(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
@@ -46,9 +53,8 @@ export function createOrderNotificationHandler({
 } = {}) {
   const secret = notificationSecret(env);
   const whatsapp = whatsappConfig(env);
-  const push = secret && encodedBytes(env.ORDER_PUSH_PUBLIC_KEY, 65) && encodedBytes(env.ORDER_PUSH_PRIVATE_KEY, 32)
-    ? { subject: STORE_URL, publicKey: env.ORDER_PUSH_PUBLIC_KEY, privateKey: env.ORDER_PUSH_PRIVATE_KEY }
-    : null;
+  const vapidKeys = pushVapidKeys(env);
+  const push = vapidKeys ? { subject: STORE_URL, ...vapidKeys } : null;
   const anonAuthorization = `Bearer ${constants.SUPABASE_ANON}`;
 
   async function rpc(name, body, authorization = anonAuthorization) {
@@ -136,6 +142,99 @@ export function createOrderNotificationHandler({
     }
   }
 
+  async function verifyCustomer(authorization) {
+    const result = await fetchImpl(`${constants.SUPABASE_URL}/auth/v1/user`, {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+      headers: { apikey: constants.SUPABASE_ANON, Authorization: authorization },
+    });
+    if (result.status === 401) return { status: 401, code: 'SIGN_IN_REQUIRED' };
+    if (result.status === 403) return { status: 403, code: 'CUSTOMER_REQUIRED' };
+    if (!result.ok) throw new Error('Customer auth unavailable');
+    const user = await result.json().catch(() => null);
+    if (!user?.id) return { status: 401, code: 'SIGN_IN_REQUIRED' };
+    if (!user.email_confirmed_at || user.is_anonymous === true || isAdminUser(user)) {
+      return { status: 403, code: 'CUSTOMER_REQUIRED' };
+    }
+    return { status: 200, user };
+  }
+
+  async function subscribeDevice(res, authorization, input, rpcName, welcomePayload) {
+    if (!push) return response(res, 503, { code: 'PUSH_NOT_CONFIGURED' });
+    const subscription = deviceSubscription(input.subscription);
+    if (!subscription) return response(res, 422, { code: 'UNSUPPORTED_DEVICE' });
+    const language = input.language === 'en' ? 'en' : 'ar';
+    await rpc(rpcName, {
+      p_endpoint: subscription.endpoint, p_keys: subscription.keys, p_language: language,
+    }, authorization);
+    const status = await sendPush(subscription, welcomePayload).catch(() => 0);
+    return response(res, 200, { ok: true, testAccepted: status >= 200 && status < 300 });
+  }
+
+  async function unsubscribeDevice(res, authorization, input, rpcName) {
+    const endpoint = deviceEndpoint(input.endpoint);
+    if (!endpoint) return response(res, 422, { code: 'INVALID_REQUEST' });
+    await rpc(rpcName, { p_endpoint: endpoint }, authorization);
+    return response(res, 200, { ok: true });
+  }
+
+  async function sendCustomerNotifications(res, authorization, input) {
+    if (!secret) return response(res, 503, { code: 'NOTIFICATIONS_UNAVAILABLE' });
+    if (!push) return response(res, 503, { code: 'PUSH_NOT_CONFIGURED' });
+    const broadcast = input.broadcast === true;
+    const userId = typeof input.userId === 'string' ? input.userId.trim() : '';
+    const title = typeof input.title === 'string' ? input.title.trim() : '';
+    const body = typeof input.body === 'string' ? input.body.trim() : '';
+    if ((!broadcast && !UUID.test(userId)) || !title || title.length > 160 || !body || body.length > 2000) {
+      return response(res, 422, { code: 'INVALID_REQUEST' });
+    }
+    const url = typeof input.url === 'string' && CUSTOMER_PUSH_URL.test(input.url)
+      ? input.url
+      : '/account.html#messages';
+    const tag = typeof input.tag === 'string' && PUSH_TAG.test(input.tag) ? input.tag : 'rou7-customer-message';
+    const targets = await rpc('rooh_get_customer_push_targets', {
+      p_secret: secret,
+      p_user_id: broadcast ? null : userId,
+      p_broadcast: broadcast,
+    }, authorization);
+    if (!Array.isArray(targets) || !targets.length) {
+      return response(res, 200, { ok: true, sent: 0, failed: 0, purged: 0 });
+    }
+    const stale = [];
+    let sent = 0;
+    let failed = 0;
+    const results = await Promise.allSettled(targets.map(async target => {
+      const lang = input.lang === 'en' ? 'en' : (input.lang === 'ar' ? 'ar' : (target.language === 'en' ? 'en' : 'ar'));
+      const status = await sendPush(target, { title, body, lang, tag, url });
+      if (status === 404 || status === 410) {
+        stale.push(target.endpoint);
+        return;
+      }
+      if (!status || status >= 300) throw new Error('Customer push rejected');
+      sent += 1;
+    }));
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        failed += 1;
+        console.warn('A customer notification could not be completed');
+      }
+    }
+    let purged = 0;
+    if (stale.length) {
+      try {
+        const purgedCount = await rpc('rooh_purge_stale_customer_push', {
+          p_secret: secret,
+          p_endpoints: stale,
+        }, authorization);
+        purged = Number.isInteger(purgedCount) ? purgedCount : stale.length;
+      } catch {
+        console.warn('Could not purge stale customer push subscriptions');
+      }
+    }
+    return response(res, 200, { ok: true, sent, failed, purged });
+  }
+
   return async function handler(req, res) {
     if (req.method === 'GET') {
       return response(res, 200, { whatsapp: Boolean(whatsapp && env.BOSTA_API_KEY) });
@@ -164,33 +263,45 @@ export function createOrderNotificationHandler({
     }
 
     const authorization = req.headers.authorization;
-    if (typeof authorization !== 'string' || !/^Bearer [A-Za-z0-9._-]{20,4096}$/.test(authorization)) {
+    if (typeof authorization !== 'string' || !BEARER_TOKEN.test(authorization)) {
       return response(res, 401, { code: 'SIGN_IN_REQUIRED' });
     }
     try {
+      if (CUSTOMER_ACTIONS.has(input.action)) {
+        const verified = await verifyCustomer(authorization);
+        if (verified.status !== 200) return response(res, verified.status, { code: verified.code });
+        if (input.action === 'customer-settings') {
+          return response(res, 200, { enabled: Boolean(push), publicKey: push?.publicKey || '' });
+        }
+        if (input.action === 'customer-subscribe') {
+          const en = input.language === 'en';
+          return await subscribeDevice(res, authorization, input, 'rooh_save_customer_push', {
+            title: en ? 'Rou7 account alerts' : 'إشعارات حسابك في رُوح',
+            body: en ? 'This device is ready to receive order updates and messages.' : 'الجهاز ده جاهز لاستقبال تحديثات الطلبات والرسائل.',
+            lang: en ? 'en' : 'ar',
+            tag: 'rou7-customer-alerts-enabled',
+            url: '/account.html#messages',
+          });
+        }
+        return await unsubscribeDevice(res, authorization, input, 'rooh_remove_customer_push');
+      }
+
       if (await rpc('is_rooh_admin', {}, authorization) !== true) return response(res, 403, { code: 'ADMIN_REQUIRED' });
       if (input.action === 'settings') return response(res, 200, { publicKey: push?.publicKey || null });
       if (input.action === 'subscribe') {
-        if (!push) return response(res, 503, { code: 'PUSH_NOT_CONFIGURED' });
-        const subscription = deviceSubscription(input.subscription);
-        if (!subscription) return response(res, 422, { code: 'UNSUPPORTED_DEVICE' });
         const en = input.language === 'en';
-        await rpc('rooh_save_order_push', {
-          p_endpoint: subscription.endpoint, p_keys: subscription.keys, p_language: en ? 'en' : 'ar',
-        }, authorization);
-        const status = await sendPush(subscription, {
+        return await subscribeDevice(res, authorization, input, 'rooh_save_order_push', {
           title: en ? 'Rou7 order alerts' : 'إشعارات طلبات رُوح',
           body: en ? 'This device is ready to receive order alerts.' : 'الجهاز ده جاهز لاستقبال إشعارات الطلبات.',
           lang: en ? 'en' : 'ar',
           tag: 'rou7-order-alerts-enabled',
-        }).catch(() => 0);
-        return response(res, 200, { ok: true, testAccepted: status >= 200 && status < 300 });
+        });
       }
       if (input.action === 'unsubscribe') {
-        const endpoint = deviceEndpoint(input.endpoint);
-        if (!endpoint) return response(res, 422, { code: 'INVALID_REQUEST' });
-        await rpc('rooh_remove_order_push', { p_endpoint: endpoint }, authorization);
-        return response(res, 200, { ok: true });
+        return await unsubscribeDevice(res, authorization, input, 'rooh_remove_order_push');
+      }
+      if (input.action === 'customer-notify') {
+        return await sendCustomerNotifications(res, authorization, input);
       }
       return response(res, 400, { code: 'INVALID_REQUEST' });
     } catch {

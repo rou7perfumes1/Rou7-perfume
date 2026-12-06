@@ -77,7 +77,7 @@
     </div>
   </section>
 
-  <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> محرّر المتجر</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span class="sidebar-user-meta"><strong>فريق رُوح</strong><small id="adminUserEmail" dir="ltr">مساحة الإدارة</small></span><button type="button" class="btn-admin-logout js-admin-logout" id="adminLogoutBtn" title="تسجيل الخروج">خروج</button></div></aside>
+  <aside class="admin-sidebar"><a href="index.html" class="admin-logo"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a><div class="side-label">القائمة الرئيسية</div><a class="side-link selected" href="#overview"><span>◫</span> نظرة عامة</a><a class="side-link" href="#products-panel"><span>🧴</span> إدارة العطور <b id="prodBadge">٠</b></a><a class="side-link" href="#brands-panel"><span>🏷️</span> إدارة البراندات <b id="brandBadge">٠</b></a><a class="side-link" href="#orders"><span>▤</span> الطلبات <b id="orderBadge">٠</b></a><a class="side-link" href="#customer-messages-panel"><span>💬</span> رسائل العملاء <b id="customerMsgBadge">٠</b></a><a class="side-link" href="#inventory-panel"><span>📦</span> إدارة المخزون <b id="inventoryBadge">٠</b></a><a class="side-link" href="#campaign"><span>✨</span> عطر اليوم والخصومات</a><a class="side-link" href="#homepage-panel"><span>🧩</span> محرّر المتجر</a><a class="side-link" href="#sales-panel"><span>📊</span> تقارير المبيعات والأرباح</a><a class="side-link" href="#traffic-panel"><span>📈</span> تحليلات الزيارات <b id="trafficBadge">٠</b></a><a class="side-link" href="index.html#collection"><span>✳</span> متجر رُوح</a><div class="sidebar-bottom"><span class="admin-avatar">ر</span><span class="sidebar-user-meta"><strong>فريق رُوح</strong><small id="adminUserEmail" dir="ltr">مساحة الإدارة</small></span><button type="button" class="btn-admin-logout js-admin-logout" id="adminLogoutBtn" title="تسجيل الخروج">خروج</button></div></aside>
   <dialog class="admin-menu-dialog" id="adminMenuDialog" aria-labelledby="adminMenuTitle">
     <header class="admin-menu-heading">
       <h2 id="adminMenuTitle" data-admin-ar="أقسام الإدارة" data-admin-en="Admin sections">أقسام الإدارة</h2>
@@ -781,6 +781,108 @@
       </div>
     </section>
 
+    <section class="orders-panel customer-messages-panel" id="customer-messages-panel" aria-labelledby="customerMessagesTitle">
+      <div class="panel-heading">
+        <div>
+          <p class="admin-kicker" data-admin-ar="التواصل مع أصحاب الحسابات" data-admin-en="Customer Inbox &amp; Push">التواصل مع أصحاب الحسابات</p>
+          <h2 id="customerMessagesTitle" data-admin-ar="💬 رسائل وإشعارات العملاء" data-admin-en="💬 Customer Messages &amp; Push">💬 رسائل وإشعارات العملاء</h2>
+        </div>
+        <div class="customer-messages-head-actions">
+          <button type="button" class="button button-outline" id="refreshCustomerMessagesBtn"><span aria-hidden="true">🔄</span> <span data-admin-ar="تحديث" data-admin-en="Refresh">تحديث</span></button>
+          <span class="local-label" id="customersCountBadge">٠ عملاء</span>
+        </div>
+      </div>
+
+      <div class="customer-messages-layout">
+        <div class="customer-composer-card">
+          <form id="customerMessageForm" class="customer-composer-form" novalidate>
+            <label class="customer-msg-broadcast-toggle">
+              <input type="checkbox" id="customerMsgBroadcast" name="broadcast">
+              <span data-admin-ar="إرسال جماعي لجميع العملاء المسجلين (Broadcast)" data-admin-en="Broadcast to all registered customers">إرسال جماعي لجميع العملاء المسجلين (Broadcast)</span>
+            </label>
+
+            <div class="customer-recipient-group" id="customerRecipientGroup">
+              <label class="customer-msg-field" for="customerSearchInput">
+                <span data-admin-ar="البحث في دليل العملاء" data-admin-en="Search customer directory">البحث في دليل العملاء</span>
+                <input type="search" id="customerSearchInput" class="admin-search-input" placeholder="🔍 ابحث بالاسم أو البريد الإلكتروني..." autocomplete="off">
+              </label>
+
+              <label class="customer-msg-field" for="customerRecipientSelect">
+                <span data-admin-ar="العميل المستلم" data-admin-en="Recipient customer">العميل المستلم</span>
+                <select id="customerRecipientSelect" name="userId" class="admin-filter-select">
+                  <option value="">— اختر عميلاً مسجلاً —</option>
+                </select>
+              </label>
+
+              <p class="customer-recipient-meta" id="customerRecipientMeta" hidden></p>
+            </div>
+
+            <div class="customer-order-ref-badge" id="customerOrderRefBadge" hidden>
+              <span id="customerOrderRefText"></span>
+              <button type="button" class="customer-order-ref-clear" id="clearCustomerOrderRef" aria-label="إزالة ربط الطلب" data-admin-label-ar="إزالة ربط الطلب" data-admin-label-en="Clear linked order">×</button>
+            </div>
+
+            <div class="customer-composer-pair">
+              <label class="customer-msg-field" for="customerMsgCategory">
+                <span data-admin-ar="التصنيف" data-admin-en="Category">التصنيف</span>
+                <select id="customerMsgCategory" name="category" class="admin-filter-select" required>
+                  <option value="order_update">تحديث طلب</option>
+                  <option value="support">رسالة دعم</option>
+                  <option value="promo">عرض خاص</option>
+                  <option value="announcement">إعلان عام</option>
+                </select>
+              </label>
+
+              <label class="customer-msg-field" for="customerMsgTitle">
+                <span data-admin-ar="عنوان الرسالة" data-admin-en="Message title">عنوان الرسالة</span>
+                <input type="text" id="customerMsgTitle" name="title" maxlength="160" required placeholder="مثال: تحديث بخصوص طلبك أو عرض خاص">
+              </label>
+            </div>
+
+            <label class="customer-msg-field" for="customerMsgBody">
+              <span data-admin-ar="نص الرسالة" data-admin-en="Message body">نص الرسالة</span>
+              <textarea id="customerMsgBody" name="body" rows="4" maxlength="2000" required placeholder="اكتب رسالتك للعميل هنا..."></textarea>
+            </label>
+
+            <label class="customer-msg-push-check">
+              <input type="checkbox" id="customerMsgSendPush" name="sendPush">
+              <span data-admin-ar="إرسال إشعار فوري للمتصفح (Push)" data-admin-en="Send instant browser notification (Push)">إرسال إشعار فوري للمتصفح (Push)</span>
+            </label>
+
+            <div class="customer-composer-actions">
+              <button type="submit" class="button button-primary" id="customerMsgSubmitBtn">
+                <span data-admin-ar="إرسال الرسالة" data-admin-en="Send message">إرسال الرسالة</span>
+              </button>
+              <p id="customerMsgStatus" class="admin-save-status" role="status"></p>
+            </div>
+          </form>
+        </div>
+
+        <div class="customer-log-card">
+          <div class="customer-log-header">
+            <h3 data-admin-ar="آخر الرسائل المرسلة (٥٠)" data-admin-en="Recent sent messages (50)">آخر الرسائل المرسلة (٥٠)</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-card-table admin-customer-messages-table" role="table">
+              <thead>
+                <tr>
+                  <th data-admin-ar="العميل" data-admin-en="Customer">العميل</th>
+                  <th data-admin-ar="الطلب" data-admin-en="Order">الطلب</th>
+                  <th data-admin-ar="التصنيف" data-admin-en="Category">التصنيف</th>
+                  <th data-admin-ar="الرسالة" data-admin-en="Message">الرسالة</th>
+                  <th data-admin-ar="الحالة" data-admin-en="Status">الحالة</th>
+                  <th data-admin-ar="التاريخ" data-admin-en="Date">التاريخ</th>
+                </tr>
+              </thead>
+              <tbody id="customerMessagesTable" role="rowgroup">
+                <tr><td colspan="6" class="empty-table">جاري تحميل رسائل العملاء…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <footer class="admin-footer"><span>رُوح | Rou7 Perfume</span><span>عطر يلامس أعماقك <b>✳</b></span></footer>
   </main>
 
@@ -1313,6 +1415,7 @@
   <script src="store-layout.js"></script>
   <script src="store-editor.js"></script>
   <script src="admin-bosta.js"></script>
+  <script src="admin-messaging-utils.js"></script>
   <script src="admin.js?v=size-pricing-2"></script>
   <script src="luxury-motion.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" referrerpolicy="no-referrer" async></script>

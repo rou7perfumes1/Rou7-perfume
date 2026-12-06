@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
-import { whatsappConfig } from '../server/notification-config.mjs';
+import { BEARER_TOKEN, isAdminUser, whatsappConfig } from '../server/notification-config.mjs';
 
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
@@ -110,6 +110,22 @@ function shipment(order) {
   };
 }
 
+export async function resolveCustomerAuth(req, requestImpl) {
+  const authorization = req?.headers?.authorization;
+  if (typeof authorization !== 'string' || !BEARER_TOKEN.test(authorization)) return null;
+  try {
+    const result = await requestImpl(`${constants.SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: constants.SUPABASE_ANON, Authorization: authorization },
+    });
+    if (!result?.ok) return null;
+    const user = result.data;
+    if (!user?.id || !user.email_confirmed_at || user.is_anonymous === true || isAdminUser(user)) return null;
+    return authorization;
+  } catch {
+    return null;
+  }
+}
+
 export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process.env } = {}) {
   async function request(url, { method = 'GET', headers = {}, body } = {}) {
     const response = await fetchImpl(url, {
@@ -156,10 +172,14 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     });
   }
 
+  const anonAuthorization = `Bearer ${constants.SUPABASE_ANON}`;
   const checkoutSecret = key => createHmac('sha256', key).update('rou7-bosta-checkout-v1').digest('hex');
 
-  async function checkoutRpc(name, body) {
-    const result = await database(`Bearer ${constants.SUPABASE_ANON}`, `rpc/${name}`, { method: 'POST', body });
+  async function checkoutRpc(name, body, authorization = anonAuthorization) {
+    let result = await database(authorization, `rpc/${name}`, { method: 'POST', body });
+    if (!result.ok && result.status === 401 && name === 'rooh_begin_bosta_checkout' && authorization !== anonAuthorization) {
+      result = await database(anonAuthorization, `rpc/${name}`, { method: 'POST', body });
+    }
     if (!result.ok) {
       const message = result.data?.message;
       const codes = {
@@ -228,8 +248,10 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     if (name.length < 2 || name.length > 120 || street.length < 6 || street.length > 400 ||
         !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 25) throw new RequestError(422, 'INVALID_ORDER');
     if (input.items.some(item => !orderSecurity.isValidQuantity(item?.qty))) throw new RequestError(422, 'INVALID_QUANTITY');
-    const [location, pickup] = await Promise.all([
-      destination(id(input.cityId), id(input.districtId)), resolvePickupLocation(key, text(env.BOSTA_PICKUP_LOCATION_ID)),
+    const [location, pickup, verifiedAuth] = await Promise.all([
+      destination(id(input.cityId), id(input.districtId)),
+      resolvePickupLocation(key, text(env.BOSTA_PICKUP_LOCATION_ID)),
+      resolveCustomerAuth(req, request),
     ]);
     const address = [location.city.nameAr, location.district.nameAr, street].join('، ');
     if (address.length > 400) throw new RequestError(422, 'INVALID_ORDER');
@@ -239,7 +261,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     const order = await checkoutRpc('rooh_begin_bosta_checkout', {
       ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee,
         whatsapp_language: whatsappLanguage },
-    });
+    }, verifiedAuth || anonAuthorization);
     if (!order?.order_number) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
     if (!order.reserved) return order;
     const receipt = { order_number: order.order_number, total: order.total, shipping_fee: fee, items: order.items };
@@ -339,7 +361,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       }
     }
     const authorization = req.headers.authorization;
-    if (typeof authorization !== 'string' || !/^Bearer [A-Za-z0-9._-]{20,4096}$/.test(authorization)) {
+    if (typeof authorization !== 'string' || !BEARER_TOKEN.test(authorization)) {
       return output(res, 401, { code: 'SIGN_IN_REQUIRED' });
     }
 

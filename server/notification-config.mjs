@@ -1,6 +1,26 @@
+export const BEARER_TOKEN = /^Bearer [A-Za-z0-9._-]{20,4096}$/;
+
+export function isAdminUser(user) {
+  const role = user?.app_metadata?.role;
+  const roles = user?.app_metadata?.roles;
+  return String(role || '').toLowerCase() === 'admin'
+    || (Array.isArray(roles) && roles.some(entry => String(entry || '').toLowerCase() === 'admin'));
+}
+
+export function encodedBytes(value, size) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) && Buffer.from(value, 'base64url').length === size;
+}
+
 export function notificationSecret(env) {
   const secret = env.ORDER_NOTIFICATION_SECRET || '';
   return /^[a-f0-9]{64}$/.test(secret) ? secret : '';
+}
+
+export function pushVapidKeys(env) {
+  const publicKey = typeof env?.ORDER_PUSH_PUBLIC_KEY === 'string' ? env.ORDER_PUSH_PUBLIC_KEY.trim() : '';
+  const privateKey = typeof env?.ORDER_PUSH_PRIVATE_KEY === 'string' ? env.ORDER_PUSH_PRIVATE_KEY.trim() : '';
+  if (!notificationSecret(env) || !encodedBytes(publicKey, 65) || !encodedBytes(privateKey, 32)) return null;
+  return { publicKey, privateKey };
 }
 
 export function whatsappConfig(env) {

@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#f9f3e7">
   <title>حسابك في رُوح | Rou7 Perfume</title>
   <link rel="icon" type="image/png" href="assets/branding/favicon.png">
+  <link rel="manifest" href="/account.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/branding/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Google+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
@@ -23,13 +25,25 @@
     <button type="button" id="accountLanguage" data-account-copy="language">English</button>
   </header>
   <main class="account-page">
-    <section class="account-panel" aria-labelledby="accountTitle">
+    <section class="account-panel" id="accountPanel" aria-labelledby="accountTitle">
       <nav class="account-tabs" id="accountTabs" aria-label="الحساب" data-account-label="account">
         <button type="button" data-account-mode="login" data-account-copy="login" aria-pressed="true">تسجيل الدخول</button>
         <button type="button" data-account-mode="register" data-account-copy="register" aria-pressed="false">إنشاء حساب</button>
       </nav>
       <h1 id="accountTitle" tabindex="-1">حسابك في رُوح</h1>
       <p id="accountIntro">سجّل الدخول ببريدك الإلكتروني.</p>
+      <button type="button" id="accountGoogle" class="account-google-btn" hidden>
+        <svg class="account-google-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z"/>
+          <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.95v2.33A9 9 0 0 0 9 18z"/>
+          <path fill="#FBBC05" d="M3.96 10.71A5.41 5.41 0 0 1 3.68 9c0-.59.1-1.17.28-1.71V4.96H.95A9 9 0 0 0 0 9c0 1.45.35 2.82.95 4.04l3.01-2.33z"/>
+          <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .95 4.96l3.01 2.33C4.67 5.16 6.66 3.58 9 3.58z"/>
+        </svg>
+        <span data-account-copy="googleContinue">المتابعة عبر جوجل</span>
+      </button>
+      <div class="account-auth-divider" id="accountAuthDivider" hidden>
+        <span data-account-copy="orEmail">أو بالبريد الإلكتروني</span>
+      </div>
       <form method="post" id="customerAccountForm">
         <label id="accountEmailField">
           <span data-account-copy="email">البريد الإلكتروني</span>
@@ -44,8 +58,88 @@
       <button type="button" id="accountReset" class="account-text-button" data-account-copy="forgot">نسيت كلمة المرور؟</button>
       <button type="button" id="accountBack" class="account-text-button" data-account-copy="back" hidden>الرجوع لتسجيل الدخول</button>
       <div id="customerProfile" hidden>
-        <bdi id="customerEmail"></bdi>
-        <button type="button" id="customerSignOut" data-account-copy="signOut">تسجيل الخروج</button>
+        <div class="customer-profile-header">
+          <div class="customer-identity">
+            <span class="customer-identity-label" data-account-copy="signedInAs">مسجّل الدخول بـ</span>
+            <div class="customer-identity-row">
+              <bdi id="customerEmail"></bdi>
+              <span id="customerUnreadBadge" class="customer-unread-badge" hidden>0</span>
+            </div>
+          </div>
+          <button type="button" id="customerSignOut" data-account-copy="signOut">تسجيل الخروج</button>
+        </div>
+
+        <nav class="customer-dashboard-tabs" id="customerDashboardTabs" role="tablist" aria-label="أقسام الحساب" data-account-label="dashboardNav">
+          <button type="button" role="tab" id="tabMessages" data-dashboard-tab="messages" aria-selected="true" aria-controls="customerMessagesView">
+            <span data-account-copy="tabMessages">الرسائل</span>
+            <span id="customerMessagesTabBadge" class="customer-tab-badge" hidden>0</span>
+          </button>
+          <button type="button" role="tab" id="tabOrders" data-dashboard-tab="orders" aria-selected="false" aria-controls="customerOrdersView">
+            <span data-account-copy="tabOrders">طلباتي</span>
+            <span id="customerOrdersTabBadge" class="customer-tab-badge" hidden>0</span>
+          </button>
+          <button type="button" role="tab" id="tabSettings" data-dashboard-tab="settings" aria-selected="false" aria-controls="customerSettingsView">
+            <span data-account-copy="tabSettings">الإعدادات</span>
+          </button>
+        </nav>
+
+        <section id="customerMessagesView" class="customer-view" role="tabpanel" aria-labelledby="tabMessages">
+          <div class="inbox-toolbar">
+            <div class="inbox-filters" id="messageFilters" role="group" aria-label="تصنيف الرسائل" data-account-label="filterLabel">
+              <button type="button" id="filterAll" data-message-filter="all" data-account-copy="filterAll" aria-pressed="true">الكل</button>
+              <button type="button" id="filterOrderUpdate" data-message-filter="order_update" data-account-copy="filterOrderUpdate" aria-pressed="false">تحديثات الطلبات</button>
+              <button type="button" id="filterPromo" data-message-filter="promo" data-account-copy="filterPromo" aria-pressed="false">عروض وتنبيهات</button>
+            </div>
+            <button type="button" id="markAllMessagesRead" class="account-secondary-btn" data-account-copy="markAllRead" disabled>تحديد الكل كمقروء</button>
+          </div>
+          <p id="customerMessagesFeedback" class="customer-section-feedback" role="status" aria-live="polite" hidden></p>
+          <div id="customerMessagesList" class="customer-messages-list"></div>
+          <p id="customerMessagesEmpty" class="customer-empty-state" data-account-copy="messagesEmpty" hidden>لا توجد رسائل في هذا القسم بعد.</p>
+        </section>
+
+        <section id="customerOrdersView" class="customer-view" role="tabpanel" aria-labelledby="tabOrders" hidden>
+          <div class="orders-toolbar">
+            <h2 class="customer-section-title" data-account-copy="ordersTitle">سجل طلباتك</h2>
+            <button type="button" id="claimOrderToggle" class="account-secondary-btn" data-account-copy="claimToggle" aria-expanded="false" aria-controls="claimOrderForm">ربط طلب سابق</button>
+          </div>
+          <form id="claimOrderForm" class="claim-order-form" hidden>
+            <p class="claim-order-hint" data-account-copy="claimHint">عندك طلب سابق من غير تسجيل دخول؟ اكتب رقم الطلب ورقم الموبايل لإضافته لحسابك.</p>
+            <div class="claim-order-fields">
+              <label>
+                <span data-account-copy="orderNumberLabel">رقم الطلب</span>
+                <input id="claimOrderNumber" name="orderNumber" type="text" dir="ltr" placeholder="RO-..." maxlength="24" autocomplete="off" required>
+              </label>
+              <label>
+                <span data-account-copy="phoneLabel">رقم الموبايل</span>
+                <input id="claimOrderPhone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="010..." maxlength="20" autocomplete="tel" required>
+              </label>
+            </div>
+            <button type="submit" id="claimOrderSubmit" class="account-primary-btn" data-account-copy="claimSubmit">ربط الطلب</button>
+            <p id="claimOrderFeedback" class="customer-section-feedback" role="status" aria-live="polite" hidden></p>
+          </form>
+          <p id="customerOrdersFeedback" class="customer-section-feedback" role="status" aria-live="polite" hidden></p>
+          <div id="customerOrdersList" class="customer-orders-list"></div>
+          <p id="customerOrdersEmpty" class="customer-empty-state" data-account-copy="ordersEmpty" hidden>لا توجد طلبات مرتبطة بحسابك بعد.</p>
+        </section>
+
+        <section id="customerSettingsView" class="customer-view" role="tabpanel" aria-labelledby="tabSettings" hidden>
+          <div class="settings-card">
+            <h2 class="customer-section-title" data-account-copy="pushTitle">إشعارات الطلبات والرسائل</h2>
+            <p class="settings-desc" data-account-copy="pushDesc">استقبل تنبيهات فورية على جهازك عند تحديث حالة طلبك أو وصول رسالة جديدة من رُوح.</p>
+            <div class="settings-actions">
+              <button type="button" id="customerPushBtn" class="account-primary-btn" disabled>تفعيل إشعارات الجهاز</button>
+            </div>
+            <p id="customerPushFeedback" class="customer-section-feedback" role="status" aria-live="polite" hidden></p>
+            <div id="customerIosPushGuide" class="ios-push-guide" hidden>
+              <strong data-account-copy="iosGuideTitle">لتفعيل الإشعارات على الآيفون والآيباد:</strong>
+              <ol>
+                <li data-account-copy="iosStep1">اضغط على زر المشاركة (Share) في شريط Safari.</li>
+                <li data-account-copy="iosStep2">اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).</li>
+                <li data-account-copy="iosStep3">افتح «حساب رُوح» من الشاشة الرئيسية وسجّل الدخول بالبريد وكلمة المرور لتفعيل الإشعارات.</li>
+              </ol>
+            </div>
+          </div>
+        </section>
       </div>
       <p id="accountFeedback" role="status" aria-live="polite"></p>
       <a href="index.html#tracking" class="account-track" data-account-copy="track">تتبّع طلبك</a>

@@ -3613,9 +3613,13 @@
     summary.replaceChildren(...rows);
   }
 
-  async function requestCheckout(input) {
+  async function requestCheckout(input, options = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (options && typeof options.accessToken === 'string' && options.accessToken.trim()) {
+      headers.Authorization = `Bearer ${options.accessToken.trim()}`;
+    }
     const response = await fetch('/api/bosta', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+      method: 'POST', headers, body: JSON.stringify(input),
     });
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.code), data);
@@ -4532,6 +4536,7 @@
     submitLabel.textContent = I18N[currentLang].checkout_submitting;
 
     let serverOrder;
+    let customerToken = null;
     try {
       let requestId;
       try { requestId = sessionStorage.getItem('rou7-checkout-request'); } catch (_) {}
@@ -4541,12 +4546,17 @@
         try { sessionStorage.setItem('rou7-checkout-request', requestId); } catch (_) {}
       }
       try {
+        customerToken = (await window.RoohCustomerSession?.getValidAccessToken()) || null;
+      } catch (_) {
+        customerToken = null;
+      }
+      try {
         serverOrder = await requestCheckout({
           action: 'checkout-place', requestId, cityId: governorate.value, districtId: district.value,
           subtotal: checkoutSubtotal, fee: DELIVERY_FEE,
           name: validated.customer_name, phone: validated.phone, address: address.value, items: validated.items,
           whatsappOptIn: !$('#checkoutWhatsAppConsent').hidden && form.elements.whatsappOptIn.checked, language: currentLang,
-        });
+        }, customerToken ? { accessToken: customerToken } : undefined);
       } catch (error) {
         if (error.code !== 'CHECKOUT_SHIPPING_DISABLED') throw error;
         if (retrying) {
@@ -4554,17 +4564,32 @@
           return;
         }
         try { sessionStorage.removeItem('rou7-checkout-request'); } catch (_) {}
-        serverOrder = await window.RoohOrderSecurity.callSupaRpc(
-          SUPABASE_URL,
-          SUPABASE_ANON,
-          'create_public_order',
-          {
-            p_customer_name: validated.customer_name,
-            p_phone: validated.phone,
-            p_address: validated.address,
-            p_items: validated.items,
+        const orderParams = {
+          p_customer_name: validated.customer_name,
+          p_phone: validated.phone,
+          p_address: validated.address,
+          p_items: validated.items,
+        };
+        try {
+          serverOrder = await window.RoohOrderSecurity.callSupaRpc(
+            SUPABASE_URL,
+            SUPABASE_ANON,
+            'create_public_order',
+            orderParams,
+            customerToken ? { accessToken: customerToken } : undefined
+          );
+        } catch (rpcErr) {
+          if (customerToken && rpcErr?.status === 401) {
+            serverOrder = await window.RoohOrderSecurity.callSupaRpc(
+              SUPABASE_URL,
+              SUPABASE_ANON,
+              'create_public_order',
+              orderParams
+            );
+          } else {
+            throw rpcErr;
           }
-        );
+        }
       }
       if (!serverOrder?.order_number) throw new Error('Missing server order confirmation');
       try { sessionStorage.removeItem('rou7-checkout-request'); } catch (_) {}
@@ -4597,6 +4622,7 @@
 
     // Refresh product catalog & stock from server (stock decrement happened atomically inside create_public_order)
     loadProductsFromSupa();
+    if (customerToken) void window.RoohCustomerSession?.refreshAccountIndicator?.();
 
     const orderNumber = serverOrder.order_number;
     const orderItems = Array.isArray(serverOrder.items) ? serverOrder.items : [];

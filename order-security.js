@@ -231,10 +231,13 @@
    * Invokes a PostgreSQL SECURITY DEFINER RPC endpoint over Supabase REST.
    */
   async function callSupaRpc(supabaseUrl, supabaseAnon, fnName, params = {}, options = {}) {
-    const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+    const safeOptions = options && typeof options === 'object' ? options : {};
+    const fetchImpl = safeOptions.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     if (!fetchImpl) throw createValidationError('FETCH_UNAVAILABLE', 'Fetch API unavailable');
     const url = `${String(supabaseUrl || '').replace(/\/+$/, '')}/rest/v1/rpc/${encodeURIComponent(fnName)}`;
-    const timeoutMs = Number(options.timeoutMs) || 12000;
+    const timeoutMs = Number(safeOptions.timeoutMs) || 12000;
+    const accessToken = typeof safeOptions.accessToken === 'string' ? safeOptions.accessToken.trim() : '';
+    const bearerToken = accessToken || supabaseAnon;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
@@ -244,7 +247,7 @@
         signal: controller ? controller.signal : undefined,
         headers: {
           'apikey': supabaseAnon,
-          'Authorization': `Bearer ${supabaseAnon}`,
+          'Authorization': `Bearer ${bearerToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(params || {}),
@@ -263,7 +266,9 @@
         else if (/INVALID_SIZE/i.test(msg)) code = 'INVALID_SIZE';
         else if (/INVALID_GIFT/i.test(msg)) code = 'INVALID_GIFT';
         else if (res.status === 429) code = 'RATE_LIMITED';
-        throw createValidationError(code, msg);
+        const rpcErr = createValidationError(code, msg);
+        rpcErr.status = res.status;
+        throw rpcErr;
       }
       return data;
     } catch (err) {

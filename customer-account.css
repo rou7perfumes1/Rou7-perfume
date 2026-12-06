@@ -2,10 +2,18 @@
   color-scheme: light;
   --paper: #faf3e6;
   --panel: #fffaf0;
+  --surface: #f4ead7;
   --ink: #28392d;
   --muted: #576252;
   --accent: #934d2b;
+  --accent-soft: #f6e7dc;
   --line: #d9cdb9;
+  --ok-bg: #e8efe6;
+  --ok-ink: #24452e;
+  --warn-bg: #f6ead6;
+  --warn-ink: #6e4515;
+  --danger-bg: #f5e2df;
+  --danger-ink: #7a261d;
   font: 16px / 1.5 "Google Sans", sans-serif;
 }
 
@@ -45,10 +53,15 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .account-panel {
   margin-inline: auto;
   max-inline-size: 31rem;
-  padding: clamp(1rem, 5vw, 2rem);
+  padding: clamp(1rem, 4vw, 2rem);
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--panel);
+  transition: max-inline-size .2s ease;
+}
+
+.account-panel.is-authenticated {
+  max-inline-size: 52rem;
 }
 
 .account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
@@ -64,9 +77,53 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 
 #accountTitle { font-size: clamp(1.75rem, 6vw, 2.25rem); font-weight: 500; margin: 1rem 0 .25rem; }
 #accountIntro { margin: 0 0 1.25rem; color: var(--muted); }
+
+.account-google-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: .625rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: "Google Sans", "Amiri Quran", sans-serif;
+  font-weight: 500;
+}
+
+.account-google-btn:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+
+.account-google-icon {
+  flex: none;
+  display: block;
+}
+
+.account-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-block: 1rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.account-auth-divider::before,
+.account-auth-divider::after {
+  content: "";
+  flex: 1;
+  block-size: 1px;
+  background: var(--line);
+}
+
 #customerAccountForm, #customerProfile { display: grid; gap: 1rem; }
-#customerAccountForm label { display: grid; gap: .375rem; }
-#customerAccountForm input {
+#customerAccountForm label, .claim-order-form label { display: grid; gap: .375rem; }
+#customerAccountForm input, .claim-order-form input {
   inline-size: 100%;
   min-block-size: 3rem;
   padding: .625rem .75rem;
@@ -76,7 +133,10 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
   color: var(--ink);
   font: inherit;
 }
-#accountSubmit, #customerSignOut {
+
+#accountSubmit,
+#customerSignOut,
+.account-primary-btn {
   min-block-size: 2.875rem;
   padding: .5rem 1rem;
   border: 0;
@@ -84,7 +144,409 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
   background: var(--ink);
   color: var(--panel);
 }
-#customerEmail { font-family: "Google Sans", sans-serif; overflow-wrap: anywhere; }
+
+.account-secondary-btn {
+  min-block-size: 2.75rem;
+  padding: .5rem .875rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.account-secondary-btn:hover:not(:disabled),
+.customer-dashboard-tabs button:hover:not([aria-selected="true"]),
+.inbox-filters button:hover:not([aria-pressed="true"]) {
+  border-color: var(--ink);
+}
+
+#customerEmail { font-family: "Google Sans", sans-serif; overflow-wrap: anywhere; font-weight: 500; }
 #accountFeedback { margin-block: .5rem; color: var(--accent); }
 #accountFeedback:empty { display: none; }
 .account-track { display: inline-block; color: var(--ink); padding: .625rem 0; text-underline-offset: .25em; }
+
+/* ── Customer Dashboard Header & Tabs ─────────────────────────── */
+.customer-profile-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--paper);
+}
+
+.customer-identity {
+  display: grid;
+  gap: .15rem;
+  min-inline-size: 0;
+}
+
+.customer-identity-label {
+  font-size: .85rem;
+  color: var(--muted);
+}
+
+.customer-identity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.customer-unread-badge,
+.customer-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding-inline: .4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--panel);
+  font-family: "Google Sans", sans-serif;
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.customer-dashboard-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.customer-dashboard-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-block-size: 2.75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--ink);
+}
+
+.customer-dashboard-tabs button[aria-selected="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
+.customer-dashboard-tabs button[aria-selected="true"] .customer-tab-badge {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.customer-view {
+  display: grid;
+  gap: 1rem;
+}
+
+.customer-section-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.customer-section-feedback {
+  margin: 0;
+  color: var(--accent);
+  font-size: .95rem;
+}
+
+.customer-empty-state {
+  margin: 0;
+  padding: 1.75rem 1rem;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: .75rem;
+  background: var(--paper);
+}
+
+/* ── Messages Inbox ───────────────────────────────────────────── */
+.inbox-toolbar,
+.orders-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.inbox-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.inbox-filters button {
+  min-block-size: 2.75rem;
+  padding: .375rem .875rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: .9rem;
+}
+
+.inbox-filters button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
+.customer-messages-list,
+.customer-orders-list {
+  display: grid;
+  gap: .875rem;
+}
+
+.customer-message-card,
+.customer-order-card,
+.settings-card,
+.claim-order-form {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--paper);
+}
+
+.customer-message-card.is-unread {
+  border-inline-start: 4px solid var(--accent);
+  background: var(--panel);
+}
+
+.message-card-header,
+.order-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.message-card-meta,
+.order-card-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.message-category-badge,
+.order-status-badge,
+.message-unread-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .15rem .55rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 500;
+}
+
+.message-category-badge.cat-order_update { background: var(--ok-bg); color: var(--ok-ink); }
+.message-category-badge.cat-support { background: var(--surface); color: var(--ink); }
+.message-category-badge.cat-promo { background: var(--accent-soft); color: var(--accent); }
+.message-category-badge.cat-announcement { background: var(--warn-bg); color: var(--warn-ink); }
+
+.message-unread-pill {
+  background: var(--accent);
+  color: var(--panel);
+}
+
+.message-date,
+.order-date {
+  color: var(--muted);
+  font-family: "Google Sans", sans-serif;
+  font-size: .82rem;
+}
+
+.message-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.message-body {
+  margin: 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding-top: .25rem;
+}
+
+.message-order-link,
+.message-mark-read {
+  min-block-size: 2.75rem;
+  padding: .375rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: .9rem;
+}
+
+.message-mark-read {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── Orders & Claim Form ──────────────────────────────────────── */
+.claim-order-hint,
+.settings-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: .95rem;
+}
+
+.claim-order-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+.customer-order-card.is-highlighted {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.order-num-pill,
+.order-tracking-code {
+  font-family: "Google Sans", sans-serif;
+  font-weight: 600;
+}
+
+.order-status-badge.status-pending { background: var(--warn-bg); color: var(--warn-ink); }
+.order-status-badge.status-confirmed,
+.order-status-badge.status-processing { background: var(--surface); color: var(--ink); }
+.order-status-badge.status-shipped,
+.order-status-badge.status-delivered { background: var(--ok-bg); color: var(--ok-ink); }
+.order-status-badge.status-cancelled { background: var(--danger-bg); color: var(--danger-ink); }
+
+.order-items-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: .4rem;
+  border-block: 1px solid var(--line);
+  padding-block: .6rem;
+}
+
+.order-item-row {
+  display: grid;
+  gap: .15rem;
+}
+
+.order-item-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.order-item-price {
+  font-family: "Google Sans", sans-serif;
+  color: var(--muted);
+}
+
+.order-box-items {
+  color: var(--muted);
+}
+
+.order-card-meta {
+  display: grid;
+  gap: .4rem;
+}
+
+.order-address {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+.order-totals-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.order-fee-breakdown {
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.order-total-amount {
+  font-family: "Google Sans", "Amiri Quran", sans-serif;
+}
+
+/* ── Settings & iOS Push Guide ────────────────────────────────── */
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.ios-push-guide {
+  padding: .875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: var(--panel);
+  display: grid;
+  gap: .4rem;
+}
+
+.ios-push-guide ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: .3rem;
+}
+
+@media (max-width: 600px) {
+  .customer-profile-header {
+    align-items: stretch;
+  }
+
+  #customerSignOut {
+    inline-size: 100%;
+  }
+
+  .customer-dashboard-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .claim-order-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .inbox-toolbar,
+  .orders-toolbar {
+    align-items: stretch;
+  }
+
+  #markAllMessagesRead,
+  #claimOrderToggle,
+  #customerPushBtn {
+    inline-size: 100%;
+  }
+}

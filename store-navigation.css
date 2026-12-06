@@ -124,6 +124,40 @@ html[dir="rtl"] .store-menu a svg { transform: scaleX(-1); }
 
 .store-menu-shortcuts #mobileLangToggle { inline-size: 100%; border: 0; }
 
+.account-header-link.is-signed-in {
+  color: var(--rooh-accent-deep, #764022);
+}
+
+.account-unread-badge {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1rem;
+  block-size: 1rem;
+  padding-inline: .25rem;
+  border-radius: 999px;
+  background: var(--rooh-accent, #98522f);
+  color: #fff9ef;
+  font-family: 'DM Sans', sans-serif;
+  font-size: .625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.account-header-link .account-unread-badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.store-menu .account-unread-badge {
+  margin-inline-start: auto;
+  margin-inline-end: -.25rem;
+  min-inline-size: 1.375rem;
+  block-size: 1.375rem;
+  padding-inline: .375rem;
+  font-size: .75rem;
+}
+
 .site-header #productHeaderSearch .search-close-btn {
   display: grid;
   place-items: center;
