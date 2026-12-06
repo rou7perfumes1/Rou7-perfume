@@ -40,7 +40,7 @@
   };
   for (const [key, ar, en] of [...sections, ...shortcuts, ...benefits]) copy[key] = [ar, en];
 
-  const link = ([key, ar, , href]) => `<a href="${href.replace(/&/g, '&amp;')}"${key === 'track' ? ' data-open-tracking' : ''}>
+  const link = ([key, ar, , href]) => `<a href="${href.replace(/&/g, '&amp;')}"${key === 'track' ? ' data-open-tracking' : ''}${key === 'account' ? ' data-account-link="mobile"' : ''}>
     <span data-navigation-copy="${key}">${ar}</span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </a>`;
@@ -113,11 +113,43 @@
     });
   }
 
+  function setAccountBadge(count, isSignedIn) {
+    const accountLink = menu.querySelector('[data-account-link="mobile"]');
+    if (!accountLink) return;
+    accountLink.classList?.toggle?.('is-signed-in', Boolean(isSignedIn));
+    const numeric = Number.isFinite(Number(count)) ? Math.max(0, Math.trunc(Number(count))) : 0;
+    let badge = accountLink.querySelector('.account-unread-badge');
+    if (numeric <= 0) {
+      if (badge) {
+        if (typeof badge.remove === 'function') badge.remove();
+        else if (badge.parentNode?.removeChild) badge.parentNode.removeChild(badge);
+      }
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'account-unread-badge';
+      const chevron = accountLink.querySelector('svg');
+      if (chevron && typeof accountLink.insertBefore === 'function') accountLink.insertBefore(badge, chevron);
+      else accountLink.appendChild(badge);
+    }
+    badge.textContent = numeric > 99 ? '99+' : String(numeric);
+  }
+
   function setLanguage(language) {
     const index = language === 'en' ? 1 : 0;
     for (const node of document.querySelectorAll('[data-navigation-copy]')) node.textContent = copy[node.dataset.navigationCopy][index];
     for (const node of document.querySelectorAll('[data-navigation-label]')) node.setAttribute('aria-label', copy[node.dataset.navigationLabel][index]);
     if (productSearch) productSearch.elements.q.placeholder = copy.placeholder[index];
   }
-  window.RoohStoreNavigation = { closeMenu, setLanguage };
+  window.RoohStoreNavigation = { closeMenu, setLanguage, setAccountBadge };
+
+  const customerSession = window.RoohCustomerSession;
+  if (customerSession && typeof customerSession.refreshAccountIndicator === 'function') {
+    void customerSession.refreshAccountIndicator();
+  } else if (customerSession && typeof customerSession.getUnreadCount === 'function') {
+    Promise.resolve(customerSession.getUnreadCount())
+      .then(count => setAccountBadge(count, count > 0))
+      .catch(() => {});
+  }
 })();
