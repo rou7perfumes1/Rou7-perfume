@@ -9,6 +9,7 @@ import webPush from 'web-push';
 import constants from '../constants.js';
 import customerAccountsHandler from '../api/customer-accounts.mjs';
 import { createOrderNotificationHandler } from '../api/order-notifications.mjs';
+import * as notificationConfig from '../server/notification-config.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -506,4 +507,446 @@ test('account.webmanifest and vercel.json Realtime CSP are configured cleanly', 
   const accountHeaders = vercel.headers.find(h => h.source === '/account.html')?.headers || [];
   const csp = accountHeaders.find(h => h.key === 'Content-Security-Policy')?.value || '';
   assert.match(csp, /connect-src 'self' https:\/\/qnqawxaktgbxewhwiikr\.supabase\.co wss:\/\/qnqawxaktgbxewhwiikr\.supabase\.co;/);
+});
+
+const telegramToken = '123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ_12345';
+const telegramChatId = '-1001234567890';
+const envWithTelegram = {
+  ...env,
+  TELEGRAM_BOT_TOKEN: telegramToken,
+  TELEGRAM_CHAT_ID: telegramChatId,
+};
+
+function signAdminEvent(eventType, eventId, subjectId, hmacSecret = secret) {
+  return createHmac('sha256', hmacSecret).update(`${eventType}:${eventId}:${subjectId}`).digest('hex');
+}
+
+function adminAlertFixture({
+  admin = true,
+  envOverrides = {},
+  order = undefined,
+  consent = false,
+  adminSubscriptions = [{ ...subscription, language: 'ar' }],
+  myPushTargets = [{ ...subscription, language: 'ar' }],
+  adminEventRow = null,
+  endpointStatuses = {},
+  telegramStatus = 200,
+  telegramOk = true,
+  telegramThrows = false,
+} = {}) {
+  const calls = [];
+  const pushedPayloads = [];
+  let orderClaimed = false;
+  let eventClaimed = false;
+  const fetchImpl = async (url, request = {}) => {
+    const body = typeof request.body === 'string' ? JSON.parse(request.body) : request.body;
+    calls.push({ url, method: request.method || 'GET', body, headers: request.headers || {} });
+    if (url.endsWith('/is_rooh_admin')) return Response.json(admin);
+    if (url.endsWith('/rooh_claim_order_notifications')) {
+      if (orderClaimed) return Response.json(null);
+      orderClaimed = true;
+      return Response.json({
+        subscriptions: adminSubscriptions,
+        whatsapp: consent ? { phone: '01000000000', language: 'ar', amount: 1150 } : null,
+        ...(order === undefined ? {} : { order }),
+      });
+    }
+    if (url.endsWith('/rooh_finish_order_whatsapp')) return Response.json(true);
+    if (url.startsWith('https://graph.facebook.com/')) return Response.json({ messages: [{ id: 'wamid.test' }] });
+    if (url.endsWith('/rooh_claim_admin_alert_event')) {
+      if (!adminEventRow || eventClaimed) return Response.json(null);
+      eventClaimed = true;
+      return Response.json(adminEventRow);
+    }
+    if (url.endsWith('/rooh_get_my_order_push_targets')) return Response.json(myPushTargets);
+    if (url.endsWith('/rooh_expire_order_push')) return Response.json(null);
+    if (url.startsWith('https://api.telegram.org/')) {
+      if (telegramThrows) throw new Error(`Telegram fetch failed for https://api.telegram.org/bot${telegramToken}/sendMessage`);
+      if (telegramStatus >= 300) return new Response(JSON.stringify({ ok: false }), { status: telegramStatus });
+      return Response.json({ ok: telegramOk, result: { message_id: 99 } });
+    }
+    if (Object.hasOwn(endpointStatuses, url)) return new Response(null, { status: endpointStatuses[url] });
+    if (url.startsWith('https://fcm.googleapis.com/')) return new Response(null, { status: 201 });
+    throw new Error(`Unexpected outbound request: ${url}`);
+  };
+  const pushRequest = (targetDevice, payload, options) => {
+    pushedPayloads.push({ endpoint: targetDevice.endpoint, payload: JSON.parse(payload) });
+    return webPush.generateRequestDetails(targetDevice, payload, options);
+  };
+  const handler = createOrderNotificationHandler({
+    env: { ...envWithTelegram, ...envOverrides },
+    fetchImpl,
+    pushRequest,
+  });
+  async function run(body, authorization, method = 'POST') {
+    const res = { statusCode: 0, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(data) { this.body = JSON.parse(data); } };
+    await handler({ method, body, headers: { authorization } }, res);
+    return res;
+  }
+  return { run, calls, pushedPayloads };
+}
+
+test('enriched order-created sends Shopify-style push payload with /admin.html#orders url and HTML-escaped Telegram message', async () => {
+  const enDevice = createECDH('prime256v1');
+  const enSubscription = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/en-admin-device',
+    keys: { p256dh: enDevice.generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    language: 'en',
+  };
+  const richOrder = {
+    order_number: orderNumber,
+    customer_name: '<script>alert("xss")</script> & Karim',
+    phone: '01012345678',
+    address: '12 Nile "Corniche" <Suite 4> & Maadi',
+    total: 1050,
+    shipping_fee: 100,
+    is_registered_customer: true,
+    items: [
+      { name: 'عود <ملكي>', latin: 'Royal & "Oud"', selectedSize: '50ml', qty: 2, price: 525, is_custom_box: false, box_items: null },
+      { name: 'بوكس خاص', latin: 'Custom Box', qty: 1, price: 0, is_custom_box: true, box_items: ['<b>Sandalwood</b>', 'Amber & "Musk"'] },
+    ],
+    created_at: '2026-12-06T20:00:00Z',
+  };
+
+  const service = adminAlertFixture({
+    order: richOrder,
+    adminSubscriptions: [{ ...subscription, language: 'ar' }, enSubscription],
+  });
+  const res = await service.run(signedOrder);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { ok: true });
+
+  // Web Push checks (ar + en)
+  assert.equal(service.pushedPayloads.length, 2);
+  const arPush = service.pushedPayloads.find(p => p.endpoint === subscription.endpoint).payload;
+  const enPush = service.pushedPayloads.find(p => p.endpoint === enSubscription.endpoint).payload;
+  assert.equal(arPush.url, '/admin.html#orders');
+  assert.equal(enPush.url, '/admin.html#orders');
+  assert.equal(arPush.tag, orderNumber);
+  assert.equal(enPush.tag, orderNumber);
+  assert.match(enPush.title, /RO-C5C21DCC00/);
+  assert.match(enPush.title, /1,?150/);
+  assert.match(enPush.body, /3 items/);
+  assert.match(arPush.title, /RO-C5C21DCC00/);
+  assert.match(arPush.title, /1,?150/);
+
+  // Telegram receipt checks
+  const tgCalls = service.calls.filter(c => c.url === `https://api.telegram.org/bot${telegramToken}/sendMessage`);
+  assert.equal(tgCalls.length, 1);
+  const tgBody = tgCalls[0].body;
+  assert.equal(tgBody.chat_id, telegramChatId);
+  assert.equal(tgBody.parse_mode, 'HTML');
+  assert.equal(tgBody.disable_web_page_preview, true);
+  assert.equal(tgBody.text.includes('<script>'), false);
+  assert.equal(tgBody.text.includes('<b>Sandalwood</b>'), false);
+  assert.ok(tgBody.text.includes('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; Karim'));
+  assert.ok(tgBody.text.includes('12 Nile &quot;Corniche&quot; &lt;Suite 4&gt; &amp; Maadi'));
+  assert.ok(tgBody.text.includes('&lt;b&gt;Sandalwood&lt;/b&gt;'));
+  assert.ok(tgBody.text.includes('Amber &amp; &quot;Musk&quot;'));
+  assert.ok(tgBody.text.length <= 3500);
+
+  // Oversized order payload is clamped <= 3500 chars without unescaped HTML
+  const hugeOrder = {
+    ...richOrder,
+    address: '<>&"'.repeat(1200),
+    items: Array.from({ length: 25 }, (_, i) => ({
+      name: `عطر رقم ${i + 1} <script>${'&"<>'.repeat(60)}`,
+      selectedSize: '100ml',
+      qty: 1,
+      price: 500,
+    })),
+  };
+  const hugeService = adminAlertFixture({ order: hugeOrder });
+  assert.equal((await hugeService.run(signedOrder)).statusCode, 200);
+  const hugeTg = hugeService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
+  assert.ok(hugeTg.body.text.length <= 3500);
+  assert.equal(hugeTg.body.text.includes('<script>'), false);
+
+  // Fallback when job.order is absent preserves legacy wording
+  const legacyService = adminAlertFixture({
+    order: undefined,
+    adminSubscriptions: [{ ...subscription, language: 'ar' }, enSubscription],
+  });
+  assert.equal((await legacyService.run(signedOrder)).statusCode, 200);
+  const legacyAr = legacyService.pushedPayloads.find(p => p.endpoint === subscription.endpoint).payload;
+  const legacyEn = legacyService.pushedPayloads.find(p => p.endpoint === enSubscription.endpoint).payload;
+  assert.equal(legacyAr.title, 'طلب جديد على رُوح');
+  assert.equal(legacyAr.body, 'افتح الطلبات لمراجعة الأوردر.');
+  assert.equal(legacyAr.url, '/admin.html#orders');
+  assert.equal(legacyEn.title, 'New order from Rou7');
+  assert.equal(legacyEn.body, 'Open Orders to view it.');
+  assert.equal(legacyEn.url, '/admin.html#orders');
+});
+
+test('telegram misconfiguration or API outage isolates Web Push and WhatsApp cleanly', async t => {
+  assert.equal(typeof notificationConfig.telegramConfig, 'function');
+  assert.equal(notificationConfig.telegramConfig({}), null);
+  assert.equal(notificationConfig.telegramConfig({
+    TELEGRAM_BOT_TOKEN: telegramToken,
+    TELEGRAM_CHAT_ID: telegramChatId,
+  }), null);
+  assert.equal(notificationConfig.telegramConfig({
+    ORDER_NOTIFICATION_SECRET: secret,
+    TELEGRAM_BOT_TOKEN: 'invalid-token',
+    TELEGRAM_CHAT_ID: telegramChatId,
+  }), null);
+  assert.equal(notificationConfig.telegramConfig({
+    ORDER_NOTIFICATION_SECRET: secret,
+    TELEGRAM_BOT_TOKEN: telegramToken,
+    TELEGRAM_CHAT_ID: '@mychannel',
+  }), null);
+  assert.deepEqual(notificationConfig.telegramConfig({
+    ORDER_NOTIFICATION_SECRET: secret,
+    TELEGRAM_BOT_TOKEN: ` ${telegramToken} `,
+    TELEGRAM_CHAT_ID: ` ${telegramChatId} `,
+  }), { token: telegramToken, chatId: telegramChatId });
+
+  const order = {
+    order_number: orderNumber,
+    customer_name: 'Nadia',
+    phone: '01000000000',
+    address: 'Cairo',
+    total: 1050,
+    shipping_fee: 100,
+    is_registered_customer: false,
+    items: [{ name: 'Amber', selectedSize: '50ml', qty: 1, price: 1050 }],
+  };
+
+  // Malformed Telegram env skips Telegram completely while Push + WhatsApp succeed
+  const misconfigured = adminAlertFixture({
+    order,
+    consent: true,
+    envOverrides: { TELEGRAM_BOT_TOKEN: 'bad-token', TELEGRAM_CHAT_ID: '123' },
+  });
+  assert.equal((await misconfigured.run(signedOrder)).statusCode, 200);
+  assert.equal(misconfigured.calls.some(c => c.url.startsWith('https://api.telegram.org/')), false);
+  assert.equal(misconfigured.pushedPayloads.length, 1);
+  assert.equal(misconfigured.calls.some(c => c.url.startsWith('https://graph.facebook.com/')), true);
+
+  // Telegram 500 or network error isolates Web Push + WhatsApp
+  t.mock.method(console, 'warn', () => {});
+  const tg500 = adminAlertFixture({ order, consent: true, telegramStatus: 500 });
+  const res500 = await tg500.run(signedOrder);
+  assert.equal(res500.statusCode, 200);
+  assert.deepEqual(res500.body, { ok: true });
+  assert.equal(tg500.pushedPayloads.length, 1);
+  assert.equal(tg500.calls.find(c => c.url.endsWith('/rooh_finish_order_whatsapp')).body.p_state, 'accepted');
+
+  const tgTimeout = adminAlertFixture({ order, consent: true, telegramThrows: true });
+  const resTimeout = await tgTimeout.run(signedOrder);
+  assert.equal(resTimeout.statusCode, 200);
+  assert.deepEqual(resTimeout.body, { ok: true });
+  assert.equal(tgTimeout.pushedPayloads.length, 1);
+  assert.equal(tgTimeout.calls.find(c => c.url.endsWith('/rooh_finish_order_whatsapp')).body.p_state, 'accepted');
+});
+
+test('admin-event verifies HMAC signature, delivers customer-signup/order-claimed/bosta-needs-review, purges 410 endpoints, and skips duplicates', async t => {
+  const eventId = '22222222-2222-4222-8222-222222222222';
+  const userId = '33333333-3333-4333-8333-333333333333';
+  const validSignupReq = {
+    action: 'admin-event',
+    eventId,
+    eventType: 'customer-signup',
+    subjectId: userId,
+    signature: signAdminEvent('customer-signup', eventId, userId),
+  };
+
+  // Validation failures return 403 INVALID_EVENT without hitting RPCs
+  const invalidCheck = adminAlertFixture();
+  assert.equal((await invalidCheck.run({ ...validSignupReq, eventId: 'not-a-uuid' })).statusCode, 403);
+  assert.equal((await invalidCheck.run({ ...validSignupReq, eventType: 'newsletter-signup' })).statusCode, 403);
+  assert.equal((await invalidCheck.run({ ...validSignupReq, subjectId: '   ' })).statusCode, 403);
+  assert.equal((await invalidCheck.run({ ...validSignupReq, subjectId: 'x'.repeat(129) })).statusCode, 403);
+  assert.equal((await invalidCheck.run({ ...validSignupReq, signature: 'f'.repeat(64) })).statusCode, 403);
+  assert.equal((await invalidCheck.run({ action: 'admin-event', eventId, eventType: 'customer-signup', subjectId: userId })).statusCode, 403);
+  assert.equal(invalidCheck.calls.length, 0);
+
+  // customer-signup delivers to /admin.html#customer-messages-panel, escapes HTML, purges 410, and skips duplicate replay
+  const goneDevice = createECDH('prime256v1');
+  const goneSubscription = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/admin-gone',
+    keys: { p256dh: goneDevice.generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    language: 'en',
+  };
+  const signupService = adminAlertFixture({
+    adminSubscriptions: [{ ...subscription, language: 'ar' }, goneSubscription],
+    endpointStatuses: { [subscription.endpoint]: 201, [goneSubscription.endpoint]: 410 },
+    adminEventRow: {
+      event_id: eventId,
+      event_type: 'customer-signup',
+      subject_id: userId,
+      payload: { email: 'vip<tag>@example.test', provider: 'google', confirmed_at: '2026-12-06T20:00:00Z' },
+      subscriptions: [{ ...subscription, language: 'ar' }, goneSubscription],
+    },
+  });
+  const firstSignup = await signupService.run(validSignupReq);
+  assert.equal(firstSignup.statusCode, 200);
+  assert.deepEqual(firstSignup.body, { ok: true });
+  assert.equal(signupService.pushedPayloads.length, 2);
+  for (const item of signupService.pushedPayloads) {
+    assert.equal(item.payload.url, '/admin.html#customer-messages-panel');
+  }
+  const expireCall = signupService.calls.find(c => c.url.endsWith('/rooh_expire_order_push'));
+  assert.deepEqual(expireCall.body, { p_secret: secret, p_endpoint: goneSubscription.endpoint });
+  const signupTg = signupService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
+  assert.equal(signupTg.body.parse_mode, 'HTML');
+  assert.equal(signupTg.body.disable_web_page_preview, true);
+  assert.ok(signupTg.body.text.includes('vip&lt;tag&gt;@example.test'));
+  assert.ok(signupTg.body.text.includes('Google'));
+
+  // Duplicate replay returns 200 { ok: true } no-op
+  const replayRes = await signupService.run(validSignupReq);
+  assert.equal(replayRes.statusCode, 200);
+  assert.deepEqual(replayRes.body, { ok: true });
+  assert.equal(signupService.pushedPayloads.length, 2);
+  assert.equal(signupService.calls.filter(c => c.url.startsWith('https://api.telegram.org/')).length, 1);
+
+  // order-claimed delivers to /admin.html#orders
+  const claimEventId = '44444444-4444-4444-8444-444444444444';
+  const claimService = adminAlertFixture({
+    adminEventRow: {
+      event_id: claimEventId,
+      event_type: 'order-claimed',
+      subject_id: orderNumber,
+      payload: { order_number: orderNumber, email: 'buyer@example.test', customer_name: 'Omar <VIP>', total: 1200 },
+      subscriptions: [{ ...subscription, language: 'en' }],
+    },
+  });
+  const claimRes = await claimService.run({
+    action: 'admin-event',
+    eventId: claimEventId,
+    eventType: 'order-claimed',
+    subjectId: orderNumber,
+    signature: signAdminEvent('order-claimed', claimEventId, orderNumber),
+  });
+  assert.equal(claimRes.statusCode, 200);
+  assert.equal(claimService.pushedPayloads[0].payload.url, '/admin.html#orders');
+  const claimTg = claimService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
+  assert.ok(claimTg.body.text.includes('Omar &lt;VIP&gt;'));
+  assert.ok(claimTg.body.text.includes(orderNumber));
+
+  // bosta-needs-review (rejected + needs_review) delivers to /admin.html#orders even if Telegram errors
+  t.mock.method(console, 'warn', () => {});
+  const bostaEventId = '55555555-5555-4555-8555-555555555555';
+  const bostaService = adminAlertFixture({
+    adminEventRow: {
+      event_id: bostaEventId,
+      event_type: 'bosta-needs-review',
+      subject_id: orderNumber,
+      payload: { order_number: orderNumber, customer_name: 'Salma & Co', phone: '01099999999', total: 900, shipping_fee: 100, reason: 'rejected' },
+      subscriptions: [{ ...subscription, language: 'ar' }],
+    },
+  });
+  const bostaRes = await bostaService.run({
+    action: 'admin-event',
+    eventId: bostaEventId,
+    eventType: 'bosta-needs-review',
+    subjectId: orderNumber,
+    signature: signAdminEvent('bosta-needs-review', bostaEventId, orderNumber),
+  });
+  assert.equal(bostaRes.statusCode, 200);
+  assert.equal(bostaService.pushedPayloads[0].payload.url, '/admin.html#orders');
+  const bostaTg = bostaService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
+  assert.ok(bostaTg.body.text.includes('Salma &amp; Co'));
+  assert.ok(bostaTg.body.text.includes('1,000'));
+
+  const reviewEventId = '66666666-6666-4666-8666-666666666666';
+  const reviewOutageService = adminAlertFixture({
+    telegramStatus: 500,
+    adminEventRow: {
+      event_id: reviewEventId,
+      event_type: 'bosta-needs-review',
+      subject_id: orderNumber,
+      payload: { order_number: orderNumber, customer_name: 'Laila', phone: '01122334455', total: 750, shipping_fee: 0, reason: 'needs_review' },
+      subscriptions: [{ ...subscription, language: 'en' }],
+    },
+  });
+  const reviewRes = await reviewOutageService.run({
+    action: 'admin-event',
+    eventId: reviewEventId,
+    eventType: 'bosta-needs-review',
+    subjectId: orderNumber,
+    signature: signAdminEvent('bosta-needs-review', reviewEventId, orderNumber),
+  });
+  assert.equal(reviewRes.statusCode, 200);
+  assert.equal(reviewOutageService.pushedPayloads.length, 1);
+  assert.equal(reviewOutageService.pushedPayloads[0].payload.url, '/admin.html#orders');
+  assert.match(reviewOutageService.pushedPayloads[0].payload.title, /needs review/);
+});
+
+test('settings reports telegramConfigured boolean and test-alert requires admin AAL2 without leaking secrets', async t => {
+  // 401 & 403 checks
+  const unauth = adminAlertFixture();
+  assert.equal((await unauth.run({ action: 'settings' })).statusCode, 401);
+  assert.equal((await unauth.run({ action: 'test-alert' })).statusCode, 401);
+
+  const nonAdmin = adminAlertFixture({ admin: false });
+  assert.equal((await nonAdmin.run({ action: 'settings' }, authorized)).statusCode, 403);
+  assert.equal((await nonAdmin.run({ action: 'test-alert' }, authorized)).statusCode, 403);
+  assert.equal(nonAdmin.calls.some(c => c.url.endsWith('/rooh_get_my_order_push_targets')), false);
+  assert.equal(nonAdmin.calls.some(c => c.url.startsWith('https://api.telegram.org/')), false);
+
+  // settings without exposing token/chatId
+  const configured = adminAlertFixture();
+  const settingsRes = await configured.run({ action: 'settings' }, authorized);
+  assert.equal(settingsRes.statusCode, 200);
+  assert.deepEqual(settingsRes.body, { publicKey: pushPublicKey, telegramConfigured: true });
+  assert.equal(JSON.stringify(settingsRes.body).includes(telegramToken), false);
+  assert.equal(JSON.stringify(settingsRes.body).includes(telegramChatId), false);
+
+  const withoutTg = adminAlertFixture({ envOverrides: { TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '' } });
+  const noTgSettings = await withoutTg.run({ action: 'settings' }, authorized);
+  assert.equal(noTgSettings.statusCode, 200);
+  assert.deepEqual(noTgSettings.body, { publicKey: pushPublicKey, telegramConfigured: false });
+
+  // test-alert with 1 healthy device + 1 gone 410 device + Telegram sent
+  const goneDevice = createECDH('prime256v1');
+  const goneSubscription = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/my-gone-device',
+    keys: { p256dh: goneDevice.generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    language: 'ar',
+  };
+  const testSent = adminAlertFixture({
+    myPushTargets: [{ ...subscription, language: 'ar' }, goneSubscription],
+    endpointStatuses: { [subscription.endpoint]: 201, [goneSubscription.endpoint]: 410 },
+  });
+  const sentRes = await testSent.run({ action: 'test-alert', language: 'ar' }, authorized);
+  assert.equal(sentRes.statusCode, 200);
+  assert.deepEqual(sentRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'sent' });
+  assert.equal(JSON.stringify(sentRes.body).includes(telegramToken), false);
+  assert.equal(JSON.stringify(sentRes.body).includes(telegramChatId), false);
+
+  const targetsCall = testSent.calls.find(c => c.url.endsWith('/rooh_get_my_order_push_targets'));
+  assert.equal(targetsCall.headers.Authorization, authorized);
+  const expireCall = testSent.calls.find(c => c.url.endsWith('/rooh_expire_order_push'));
+  assert.deepEqual(expireCall.body, { p_secret: secret, p_endpoint: goneSubscription.endpoint });
+  assert.equal(expireCall.headers.Authorization, `Bearer ${constants.SUPABASE_ANON}`);
+
+  // test-alert when Telegram not configured
+  const noTgRes = await withoutTg.run({ action: 'test-alert', language: 'en' }, authorized);
+  assert.equal(noTgRes.statusCode, 200);
+  assert.deepEqual(noTgRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'not_configured' });
+
+  // test-alert when Telegram fails & push endpoint rejects with 500
+  t.mock.method(console, 'warn', () => {});
+  const failedBoth = adminAlertFixture({
+    myPushTargets: [{ ...subscription, language: 'en' }],
+    endpointStatuses: { [subscription.endpoint]: 500 },
+    telegramStatus: 500,
+  });
+  const failedRes = await failedBoth.run({ action: 'test-alert', language: 'en' }, authorized);
+  assert.equal(failedRes.statusCode, 200);
+  assert.deepEqual(failedRes.body, { ok: true, push: { sent: 0, failed: 1 }, telegram: 'failed' });
+  assert.equal(JSON.stringify(failedRes.body).includes(telegramToken), false);
+
+  // test-alert when Telegram throws network timeout and 404 endpoint expires cleanly
+  const timeoutAnd404 = adminAlertFixture({
+    myPushTargets: [{ ...subscription, language: 'ar' }, goneSubscription],
+    endpointStatuses: { [subscription.endpoint]: 201, [goneSubscription.endpoint]: 404 },
+    telegramThrows: true,
+  });
+  const timeoutRes = await timeoutAnd404.run({ action: 'test-alert', language: 'ar' }, authorized);
+  assert.equal(timeoutRes.statusCode, 200);
+  assert.deepEqual(timeoutRes.body, { ok: true, push: { sent: 1, failed: 0 }, telegram: 'failed' });
+  assert.equal(timeoutAnd404.calls.some(c => c.url.endsWith('/rooh_expire_order_push') && c.body.p_endpoint === goneSubscription.endpoint), true);
 });

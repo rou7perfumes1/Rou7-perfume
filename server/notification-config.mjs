@@ -12,7 +12,7 @@ export function encodedBytes(value, size) {
 }
 
 export function notificationSecret(env) {
-  const secret = env.ORDER_NOTIFICATION_SECRET || '';
+  const secret = env?.ORDER_NOTIFICATION_SECRET || '';
   return /^[a-f0-9]{64}$/.test(secret) ? secret : '';
 }
 
@@ -29,4 +29,13 @@ export function whatsappConfig(env) {
   const template = env.WHATSAPP_ORDER_TEMPLATE?.trim() || '';
   if (!notificationSecret(env) || !token || !/^\d{5,30}$/.test(phoneId) || !/^[a-z0-9_]{1,128}$/.test(template)) return null;
   return { token, phoneId, template };
+}
+
+export function telegramConfig(env) {
+  const token = typeof env?.TELEGRAM_BOT_TOKEN === 'string' ? env.TELEGRAM_BOT_TOKEN.trim() : '';
+  const chatId = typeof env?.TELEGRAM_CHAT_ID === 'string' ? env.TELEGRAM_CHAT_ID.trim() : '';
+  if (!notificationSecret(env) || !/^\d{6,16}:[A-Za-z0-9_-]{20,64}$/.test(token) || !/^-?\d{5,20}$/.test(chatId)) {
+    return null;
+  }
+  return { token, chatId };
 }
