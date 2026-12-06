@@ -340,9 +340,8 @@
 
     if (!res.ok) {
       const msg = parsed?.message || parsed?.error || rawText || `Message RPC failed (${res.status})`;
-      const code = parsed?.code || (/ADMIN_REQUIRED|INVALID_RECIPIENT|INVALID_ORDER|INVALID_CATEGORY|INVALID_TITLE|INVALID_BODY/.test(msg)
-        ? msg.match(/ADMIN_REQUIRED|INVALID_RECIPIENT|INVALID_ORDER|INVALID_CATEGORY|INVALID_TITLE|INVALID_BODY/)[0]
-        : 'SEND_FAILED');
+      const domainMatch = msg.match(/\b(?:ADMIN_REQUIRED|INVALID_RECIPIENT|INVALID_ORDER|INVALID_CATEGORY|INVALID_TITLE|INVALID_BODY|NOTIFICATION_ACCESS_REQUIRED|UNAUTHORIZED)\b/);
+      const code = domainMatch ? domainMatch[0] : (parsed?.code || 'SEND_FAILED');
       throw createCodedError(code, msg, res.status);
     }
 

@@ -23,6 +23,7 @@
 
   let inFlightRefresh = null;
   let inFlightIndicator = null;
+  let pendingIndicatorRefresh = false;
   let hasInitializedIndicator = false;
 
   function getConstants() {
@@ -195,7 +196,6 @@
         },
         body: JSON.stringify({ refresh_token: refreshToken }),
       });
-      if (timer) clearTimeout(timer);
 
       if (!res) return null;
       if (res.status === 400 || res.status === 401) {
@@ -226,8 +226,9 @@
       writeStoredSession(envelope, nextSession);
       return nextSession.access_token;
     } catch (_) {
-      if (timer) clearTimeout(timer);
       return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -275,16 +276,12 @@
     return null;
   }
 
-  /**
-   * Queries unread customer_messages count for the active customer session.
-   */
-  async function getUnreadCount() {
-    const token = await getValidAccessToken();
-    if (!token) return 0;
-
+  async function fetchUnreadStatus(token) {
     const { supabaseUrl, supabaseAnon } = getSupabaseConfig();
     const fetchImpl = getFetch();
-    if (!supabaseUrl || !supabaseAnon || !fetchImpl) return 0;
+    if (!supabaseUrl || !supabaseAnon || !fetchImpl) {
+      return { count: 0, unauthorized: false };
+    }
 
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
@@ -299,25 +296,40 @@
           'Prefer': 'count=exact',
         },
       });
-      if (timer) clearTimeout(timer);
-      if (!res || (!res.ok && res.status !== 416)) return 0;
+      if (!res) return { count: 0, unauthorized: false };
+      if (res.status === 401) return { count: 0, unauthorized: true };
+      if (!res.ok && res.status !== 416) return { count: 0, unauthorized: false };
 
       const contentRange = readHeader(res.headers, 'content-range');
       if (typeof contentRange === 'string') {
         const match = contentRange.match(/\/(\d+)\s*$/);
         if (match) {
           const total = Number(match[1]);
-          return Number.isFinite(total) && total >= 0 ? Math.trunc(total) : 0;
+          return {
+            count: Number.isFinite(total) && total >= 0 ? Math.trunc(total) : 0,
+            unauthorized: false,
+          };
         }
       }
 
-      if (!res.ok) return 0;
+      if (!res.ok) return { count: 0, unauthorized: false };
       const data = await res.json().catch(() => null);
-      return Array.isArray(data) ? data.length : 0;
+      return { count: Array.isArray(data) ? data.length : 0, unauthorized: false };
     } catch (_) {
+      return { count: 0, unauthorized: false };
+    } finally {
       if (timer) clearTimeout(timer);
-      return 0;
     }
+  }
+
+  /**
+   * Queries unread customer_messages count for the active customer session.
+   */
+  async function getUnreadCount() {
+    const token = await getValidAccessToken();
+    if (!token) return 0;
+    const { count } = await fetchUnreadStatus(token);
+    return count;
   }
 
   function removeBadge(badge) {
@@ -382,23 +394,38 @@
    */
   async function refreshAccountIndicator() {
     hasInitializedIndicator = true;
-    if (inFlightIndicator) return inFlightIndicator;
-    inFlightIndicator = (async () => {
+    if (inFlightIndicator) {
+      pendingIndicatorRefresh = true;
+      return inFlightIndicator;
+    }
+    let currentRun;
+    currentRun = (async () => {
       try {
         const token = await getValidAccessToken();
         if (!token) {
           updateAccountElements(0, false);
           return;
         }
-        const count = await getUnreadCount();
+        const { count, unauthorized } = await fetchUnreadStatus(token);
+        if (unauthorized) {
+          updateAccountElements(0, false);
+          return;
+        }
         updateAccountElements(count, true);
       } catch (_) {
         updateAccountElements(0, false);
       }
     })().finally(() => {
-      inFlightIndicator = null;
+      if (inFlightIndicator === currentRun) {
+        inFlightIndicator = null;
+      }
+      if (pendingIndicatorRefresh) {
+        pendingIndicatorRefresh = false;
+        return refreshAccountIndicator();
+      }
     });
-    return inFlightIndicator;
+    inFlightIndicator = currentRun;
+    return currentRun;
   }
 
   const doc = getDocument();

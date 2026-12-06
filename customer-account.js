@@ -161,6 +161,8 @@
   let activeMessageFilter = 'all';
   let messages = [];
   let orders = [];
+  let loadingMessages = false;
+  let loadingOrders = false;
   let messagesFeedback = '';
   let ordersFeedback = '';
   let claimFormOpen = false;
@@ -305,7 +307,7 @@
     });
 
     const visible = filteredMessages();
-    setHidden(empty, visible.length > 0);
+    setHidden(empty, loadingMessages || visible.length > 0);
     if (typeof document.createElement !== 'function' || !list) return;
 
     const cards = visible.map(msg => {
@@ -385,7 +387,7 @@
     setText(claimFeedbackEl, claimText);
     setHidden(claimFeedbackEl, !claimText);
 
-    setHidden(empty, orders.length > 0);
+    setHidden(empty, loadingOrders || orders.length > 0);
     if (typeof document.createElement !== 'function' || !list) return;
 
     const cards = orders.map(order => {
@@ -589,8 +591,12 @@
     dashboardVersion += 1;
     pushVersion += 1;
     cleanupInboxChannel();
+    activeTab = 'messages';
+    activeMessageFilter = 'all';
     messages = [];
     orders = [];
+    loadingMessages = false;
+    loadingOrders = false;
     messagesFeedback = '';
     ordersFeedback = '';
     claimFormOpen = false;
@@ -647,7 +653,7 @@
     }
   }
 
-  async function requestCustomerPush(action, data = {}) {
+  async function requestCustomerPush(action, data = {}, timeoutMs = 10000) {
     const accessToken = await getCustomerAccessToken();
     if (!accessToken) throw new Error('Customer session required');
     const res = await fetch('/api/order-notifications', {
@@ -657,7 +663,7 @@
         'Authorization': `Bearer ${accessToken}`,
       },
       body: JSON.stringify({ action, ...data }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error('Could not update customer push notifications');
     return res.json();
@@ -722,7 +728,7 @@
         }
       }
       if (sub?.endpoint) {
-        await requestCustomerPush('customer-unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
+        await requestCustomerPush('customer-unsubscribe', { endpoint: sub.endpoint }, 2500).catch(() => {});
         if (typeof sub.unsubscribe === 'function') {
           await sub.unsubscribe().catch(() => {});
         }
@@ -779,7 +785,14 @@
   }
 
   async function loadCustomerOrders(version = dashboardVersion) {
-    if (typeof supabaseClient?.rpc !== 'function') return;
+    if (typeof supabaseClient?.rpc !== 'function') {
+      if (version === dashboardVersion) {
+        loadingOrders = false;
+        renderOrders();
+      }
+      return;
+    }
+    loadingOrders = true;
     try {
       const { data, error } = await supabaseClient.rpc('get_customer_orders');
       if (version !== dashboardVersion || mode !== 'profile') return;
@@ -792,12 +805,21 @@
     } catch {
       if (version !== dashboardVersion || mode !== 'profile') return;
       ordersFeedback = 'unavailable';
+    } finally {
+      if (version === dashboardVersion) loadingOrders = false;
     }
     renderDashboard();
   }
 
   async function loadCustomerMessages(version = dashboardVersion) {
-    if (typeof supabaseClient?.from !== 'function') return;
+    if (typeof supabaseClient?.from !== 'function') {
+      if (version === dashboardVersion) {
+        loadingMessages = false;
+        renderMessages();
+      }
+      return;
+    }
+    loadingMessages = true;
     try {
       const { data, error } = await supabaseClient
         .from('customer_messages')
@@ -814,6 +836,8 @@
     } catch {
       if (version !== dashboardVersion || mode !== 'profile') return;
       messagesFeedback = 'unavailable';
+    } finally {
+      if (version === dashboardVersion) loadingMessages = false;
     }
     renderDashboard();
   }
@@ -867,6 +891,8 @@
     }
 
     setText($('#customerEmail'), user.email);
+    loadingOrders = true;
+    loadingMessages = true;
     show('profile');
 
     const dVersion = ++dashboardVersion;

@@ -34,12 +34,12 @@
    - فعّل مزوّد **Google** في **Supabase Auth → Providers** وأدخل **Client ID** و**Client Secret**.
    - في **Supabase Auth → URL Configuration** أضف `https://rou7-perfumes.vercel.app/account.html` و`https://rou7-perfumes.vercel.app/account.html?mode=recovery` إلى **Redirect URLs** المسموح بها.
 4. **إعداد البريد الإلكتروني (اختياري عبر Gmail App Password SMTP):**
-   - في **Supabase Auth → SMTP Settings** فعّل **Custom SMTP** باستخدام خادم Gmail المجاني (`smtp.gmail.com` منفذ `465` مع `SSL/TLS`) وكلمة مرور تطبيق Google (**App Password**).
+   - في **Supabase Auth → SMTP Settings** فعّل **Custom SMTP** باستخدام خادم Gmail المجاني (`smtp.gmail.com` منفذ `465` مع `SSL/TLS`) وكلمة مرور تطبيق Google (**App Password**). [إعداد البريد في Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
    - إذا رغبت في تسجيل الدخول بالبريد وكلمة المرور بجانب Google، أضف `CUSTOMER_EMAIL_AUTH_ENABLED=true` في Vercel؛ وعند تركه غير مضبوط أو `false` يظل تسجيل الدخول عبر Google متاحًا وحده.
 5. **متغيرات البيئة وإشعارات Web Push في Vercel (Production):**
    - أضف `CUSTOMER_ACCOUNTS_ENABLED=true` و`CUSTOMER_GOOGLE_AUTH_ENABLED=true` (و`CUSTOMER_EMAIL_AUTH_ENABLED=true` عند تفعيل البريد).
    - أضف مفتاحي VAPID في Vercel باسمي `ORDER_PUSH_PUBLIC_KEY` و`ORDER_PUSH_PRIVATE_KEY` (مع `ORDER_NOTIFICATION_SECRET`) لتفعيل إشعارات الطلبات للإدارة وإشعارات العملاء الفورية معًا. على أجهزة **iOS / iPadOS 16.4+** يجب تثبيت صفحة الحساب على الشاشة الرئيسية (`account.webmanifest`) لتفعيل إشعارات الويب.
-   - اختبر المسار كاملًا (تسجيل Google، وضع طلب أو ربط طلب سابق، تحديث الحالة من لوحة الإدارة، رسالة فردية أو جماعية، وإشعار Push) قبل الإعلان عنه للعملاء. [إعداد البريد في Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
+   - اختبر المسار كاملًا (تسجيل Google، وضع طلب أو ربط طلب سابق، تحديث الحالة من لوحة الإدارة، رسالة فردية أو جماعية، وإشعار Push) قبل الإعلان عنه للعملاء.
 
 ## تفعيل الشحن مع بوسطة
 

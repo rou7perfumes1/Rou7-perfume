@@ -1,5 +1,5 @@
 const DEFAULT_NOTIFICATION_URL = '/admin.html#orders';
-const SAFE_NOTIFICATION_URL = /^\/(?:account\.html|admin\.html|index\.html)(?:[?#][A-Za-z0-9_=&%-]*)?$/;
+const SAFE_NOTIFICATION_URL = /^\/(?:account\.html|admin\.html|index\.html)(?:\?[A-Za-z0-9_=&%-]*)?(?:#[A-Za-z0-9_=&%-]*)?$/;
 
 function safeNotificationUrl(value) {
   return typeof value === 'string' && SAFE_NOTIFICATION_URL.test(value) ? value : DEFAULT_NOTIFICATION_URL;
@@ -34,7 +34,9 @@ self.addEventListener('notificationclick', event => {
     });
     if (existing) {
       if (typeof existing.navigate === 'function') {
-        await existing.navigate(target.href);
+        try {
+          await existing.navigate(target.href);
+        } catch {}
       }
       await existing.focus();
     } else {

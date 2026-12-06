@@ -182,6 +182,27 @@ test('customer-accounts capability endpoint reports auth and push flags cleanly'
     const restricted = runGet();
     assert.deepEqual(restricted.body, { enabled: true, google: false, emailPassword: false, pushEnabled: false });
 
+    // Malformed, padded, or wrong-length VAPID keys must report pushEnabled: false
+    process.env.ORDER_NOTIFICATION_SECRET = secret;
+    process.env.ORDER_PUSH_PUBLIC_KEY = `${env.ORDER_PUSH_PUBLIC_KEY.slice(0, -1)}=`;
+    process.env.ORDER_PUSH_PRIVATE_KEY = env.ORDER_PUSH_PRIVATE_KEY;
+    assert.equal(runGet().body.pushEnabled, false);
+
+    process.env.ORDER_PUSH_PUBLIC_KEY = randomBytes(64).toString('base64url');
+    assert.equal(runGet().body.pushEnabled, false);
+
+    process.env.ORDER_PUSH_PUBLIC_KEY = env.ORDER_PUSH_PUBLIC_KEY;
+    process.env.ORDER_PUSH_PRIVATE_KEY = randomBytes(31).toString('base64url');
+    assert.equal(runGet().body.pushEnabled, false);
+
+    process.env.ORDER_PUSH_PUBLIC_KEY = 'not-a-valid-vapid-key';
+    process.env.ORDER_PUSH_PRIVATE_KEY = 'still-invalid';
+    assert.equal(runGet().body.pushEnabled, false);
+
+    process.env.ORDER_PUSH_PUBLIC_KEY = ` ${env.ORDER_PUSH_PUBLIC_KEY} `;
+    process.env.ORDER_PUSH_PRIVATE_KEY = ` ${env.ORDER_PUSH_PRIVATE_KEY} `;
+    assert.equal(runGet().body.pushEnabled, true);
+
     assert.equal(runGet('POST').statusCode, 405);
   } finally {
     for (const k of keys) {
@@ -223,6 +244,13 @@ test('customer push settings, subscribe, and unsubscribe require confirmed non-a
   const unconfSettings = await unconfigured.run({ action: 'customer-settings' }, customerJwt);
   assert.equal(unconfSettings.statusCode, 200);
   assert.deepEqual(unconfSettings.body, { enabled: false, publicKey: '' });
+
+  const paddedVapid = customerFixture({
+    envOverrides: { ORDER_PUSH_PUBLIC_KEY: `${env.ORDER_PUSH_PUBLIC_KEY.slice(0, -1)}=` },
+  });
+  const paddedSettings = await paddedVapid.run({ action: 'customer-settings' }, customerJwt);
+  assert.equal(paddedSettings.statusCode, 200);
+  assert.deepEqual(paddedSettings.body, { enabled: false, publicKey: '' });
 
   const allowed = customerFixture();
   const settings = await allowed.run({ action: 'customer-settings' }, customerJwt);
@@ -331,6 +359,38 @@ test('customer-notify requires admin AAL2 and secret, fans out Web Push with saf
   assert.equal(broadcastService.pushedPayloads[0].payload.url, '/account.html#orders');
 });
 
+test('customer-notify returns 200 with purged: 0 when stale endpoint purge fails after push delivery', async t => {
+  const warnMock = t.mock.method(console, 'warn', () => {});
+  const goneDevice = createECDH('prime256v1');
+  const goneSubscription = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/gone-purge-fail',
+    keys: { p256dh: goneDevice.generateKeys().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    language: 'ar',
+  };
+  const fetchImpl = async (url) => {
+    if (url.endsWith('/is_rooh_admin')) return Response.json(true);
+    if (url.endsWith('/rooh_get_customer_push_targets')) {
+      return Response.json([{ ...subscription, language: 'ar' }, goneSubscription]);
+    }
+    if (url === subscription.endpoint) return new Response(null, { status: 201 });
+    if (url === goneSubscription.endpoint) return new Response(null, { status: 410 });
+    if (url.endsWith('/rooh_purge_stale_customer_push')) {
+      return new Response(JSON.stringify({ message: 'Transient DB outage' }), { status: 503 });
+    }
+    throw new Error(`Unexpected outbound request: ${url}`);
+  };
+  const handler = createOrderNotificationHandler({ env, fetchImpl });
+  const res = { statusCode: 0, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(data) { this.body = JSON.parse(data); } };
+  await handler({
+    method: 'POST',
+    body: { action: 'customer-notify', broadcast: true, title: 'Alert', body: 'Status update' },
+    headers: { authorization: authorized },
+  }, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { ok: true, sent: 1, failed: 0, purged: 0 });
+  assert.equal(warnMock.mock.callCount(), 1);
+});
+
 test('service worker notificationclick allowlists only safe same-origin pages', async () => {
   const swCode = fs.readFileSync(path.join(ROOT_DIR, 'order-notification-sw.js'), 'utf8');
   const listeners = new Map();
@@ -400,6 +460,34 @@ test('service worker notificationclick allowlists only safe same-origin pages', 
   await pending;
   assert.equal(navigated.at(-1), 'https://rou7.test/account.html#orders');
   assert.equal(focused.at(-1), 'focused');
+
+  // 5) query + hash URLs are allowlisted while external query/URL payloads remain blocked
+  listeners.get('push')({
+    data: { json: () => ({ title: 'QueryHash', body: 'Msg', url: '/account.html?tab=orders#orders' }) },
+    waitUntil: p => { pending = p; },
+  });
+  await pending;
+  assert.equal(shown.at(-1).opts.data?.url, '/account.html?tab=orders#orders');
+
+  listeners.get('push')({
+    data: { json: () => ({ title: 'EvilQuery', body: 'Msg', url: '/account.html?next=https://evil.test' }) },
+    waitUntil: p => { pending = p; },
+  });
+  await pending;
+  assert.equal(shown.at(-1).opts.data?.url, '/admin.html#orders');
+
+  // 6) navigate() failure on existing tab still calls focus()
+  openTabs = [{
+    url: 'https://rou7.test/account.html',
+    navigate: async () => { throw new Error('Cannot navigate existing client'); },
+    focus: async () => focused.push('focused-after-nav-error'),
+  }];
+  listeners.get('notificationclick')({
+    notification: { close() {}, data: { url: '/account.html?tab=orders#orders' } },
+    waitUntil: p => { pending = p; },
+  });
+  await pending;
+  assert.equal(focused.at(-1), 'focused-after-nav-error');
 });
 
 test('account.webmanifest and vercel.json Realtime CSP are configured cleanly', () => {

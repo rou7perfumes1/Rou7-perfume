@@ -164,6 +164,7 @@ function loadCustomerSession({
   const context = {
     Date: FakeDate,
     URL,
+    TextDecoder,
     atob,
     AbortController,
     setTimeout,
@@ -406,6 +407,87 @@ test('customer-session updates header link badge from unread count without using
   });
   await env.api.refreshAccountIndicator();
   assert.equal(env.headerLink.querySelector('.account-unread-badge')?.textContent, '5');
+
+  // Unread count > 99 caps display at '99+'
+  unreadResponse = () => new Response(JSON.stringify([{ id: 'm1' }]), {
+    status: 206,
+    headers: { 'Content-Range': '0-0/105' },
+  });
+  await env.api.refreshAccountIndicator();
+  assert.equal(env.headerLink.querySelector('.account-unread-badge')?.textContent, '99+');
+  assert.equal(env.mobileLink.querySelector('.account-unread-badge')?.textContent, '99+');
+
+  // HTTP 416 with Content-Range */0 resolves to 0 unread while preserving signed-in state
+  unreadResponse = () => new Response(null, {
+    status: 416,
+    headers: { 'Content-Range': '*/0' },
+  });
+  await env.api.refreshAccountIndicator();
+  assert.equal(env.headerLink.querySelector('.account-unread-badge'), null);
+  assert.equal(env.mobileLink.querySelector('.account-unread-badge'), null);
+  assert.equal(env.headerLink.classList.contains('is-signed-in'), true);
+
+  // HTTP 401 on customer_messages clears .is-signed-in even when local expires_at hasn't elapsed
+  unreadResponse = () => new Response(JSON.stringify([{ id: 'm1' }]), {
+    status: 206,
+    headers: { 'Content-Range': '0-0/2' },
+  });
+  await env.api.refreshAccountIndicator();
+  assert.equal(env.headerLink.classList.contains('is-signed-in'), true);
+  assert.equal(env.headerLink.querySelector('.account-unread-badge')?.textContent, '2');
+
+  unreadResponse = () => new Response(JSON.stringify({ message: 'JWT revoked' }), { status: 401 });
+  await env.api.refreshAccountIndicator();
+  assert.equal(env.headerLink.classList.contains('is-signed-in'), false);
+  assert.equal(env.mobileLink.classList.contains('is-signed-in'), false);
+  assert.equal(env.headerLink.querySelector('.account-unread-badge'), null);
+  assert.equal(env.mobileLink.querySelector('.account-unread-badge'), null);
+
+  // Storage event refreshes indicator, including overlapping storage event while a refresh is in flight
+  unreadResponse = () => new Response(JSON.stringify([{ id: 'm1' }]), {
+    status: 206,
+    headers: { 'Content-Range': '0-0/4' },
+  });
+  const storageHandler = env.winListeners.get('storage');
+  assert.equal(typeof storageHandler, 'function');
+  storageHandler({ key: env.api.STORAGE_KEY });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(env.headerLink.classList.contains('is-signed-in'), true);
+  assert.equal(env.headerLink.querySelector('.account-unread-badge')?.textContent, '4');
+
+  // Overlapping storage sign-out during an in-flight indicator fetch is never dropped
+  let releaseFirstFetch;
+  const firstGate = new Promise(resolve => { releaseFirstFetch = resolve; });
+  let slowCalls = 0;
+  const slowEnv = loadCustomerSession({
+    nowMs,
+    initialStorage: {
+      'rou7-customer-session-v1': JSON.stringify({
+        access_token: 'valid-customer-jwt',
+        refresh_token: 'refresh-valid',
+        expires_at: nowSec + 1800,
+        user: confirmedUser,
+      }),
+    },
+    fetchImpl: async () => {
+      slowCalls += 1;
+      if (slowCalls === 1) await firstGate;
+      return new Response(JSON.stringify([{ id: 'm1' }]), {
+        status: 206,
+        headers: { 'Content-Range': '0-0/6' },
+      });
+    },
+  });
+  const inFlight = slowEnv.api.refreshAccountIndicator();
+  slowEnv.storage.removeItem('rou7-customer-session-v1');
+  slowEnv.winListeners.get('storage')({ key: slowEnv.api.STORAGE_KEY });
+  releaseFirstFetch();
+  await inFlight;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(slowEnv.headerLink.classList.contains('is-signed-in'), false);
+  assert.equal(slowEnv.headerLink.querySelector('.account-unread-badge'), null);
+
+  // Signing out clears signed-in state and removes any badge on original env
   env.storage.removeItem('rou7-customer-session-v1');
   await env.api.refreshAccountIndicator();
   assert.equal(env.headerLink.querySelector('.account-unread-badge'), null);
@@ -530,6 +612,12 @@ test('store-navigation renders mobile drawer account badge cleanly via DOM APIs 
 
   windowObj.RoohStoreNavigation.setAccountBadge(0, false);
   assert.equal(mobileAccountLink.querySelector('.account-unread-badge'), null);
+
+  windowObj.RoohStoreNavigation.setAccountBadge(4, true);
+  assert.equal(mobileAccountLink.querySelector('.account-unread-badge')?.textContent, '4');
+  windowObj.RoohStoreNavigation.setAccountBadge(3, false);
+  assert.equal(mobileAccountLink.querySelector('.account-unread-badge'), null);
+  assert.equal(mobileAccountLink.classList.contains('is-signed-in'), false);
 });
 
 test('callSupaRpc uses optional customer accessToken as Bearer header and defaults to anon', async () => {
@@ -837,16 +925,23 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
     pushSupported = true,
     userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
     unsubscribeFails = false,
+    unsubscribeTimeoutError = false,
+    deferDashboardFetches = false,
   } = {}) {
     const rpcCalls = [];
     const pushCalls = [];
     const actionOrder = [];
     const createdNodes = [];
+    const abortTimeouts = [];
     let innerHtmlWriteCount = 0;
     const nodes = new Map();
     const realtimeHandlers = [];
     let activeChannel = null;
     let swSubscription = null;
+    let resolveOrdersFetch = () => {};
+    let resolveMessagesFetch = () => {};
+    const ordersGate = deferDashboardFetches ? new Promise(resolve => { resolveOrdersFetch = resolve; }) : Promise.resolve();
+    const messagesGate = deferDashboardFetches ? new Promise(resolve => { resolveMessagesFetch = resolve; }) : Promise.resolve();
 
     function makeNode(selector, tagName = 'div') {
       const listeners = new Map();
@@ -967,6 +1062,10 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
         getUser: async () => ({ data: { user } }),
         getSession: async () => ({ data: { session: user ? { access_token: 'customer-access-token', user } : null } }),
         onAuthStateChange() {},
+        signInWithPassword: async () => {
+          actionOrder.push('signIn:password');
+          return { data: { user }, error: null };
+        },
         signOut: async data => {
           actionOrder.push(`signOut:${data.scope}`);
           return {};
@@ -977,6 +1076,7 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
           order: () => ({
             limit: async () => {
               assert.equal(table, 'customer_messages');
+              await messagesGate;
               return { data: [...messagesState], error: null };
             },
           }),
@@ -985,6 +1085,7 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
       rpc: async (name, params = {}) => {
         rpcCalls.push({ name, params });
         if (name === 'get_customer_orders') {
+          await ordersGate;
           return { data: [...ordersState], error: null };
         }
         if (name === 'claim_customer_order') {
@@ -1087,6 +1188,9 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
           return Response.json({ ok: true, testAccepted: true });
         }
         if (body.action === 'customer-unsubscribe') {
+          if (unsubscribeTimeoutError) {
+            throw Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' });
+          }
           if (unsubscribeFails) return new Response('fail', { status: 503 });
           return Response.json({ ok: true });
         }
@@ -1114,8 +1218,15 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
       } : {}),
     };
 
+    const TrackedAbortSignal = {
+      timeout(ms) {
+        abortTimeouts.push(ms);
+        return AbortSignal.timeout(ms);
+      },
+    };
+
     const ctx = {
-      URL, URLSearchParams, AbortSignal, Response, Intl,
+      URL, URLSearchParams, AbortSignal: TrackedAbortSignal, Response, Intl,
       setTimeout, clearTimeout,
       location: { href: url },
       history: { replaceState() {} },
@@ -1131,6 +1242,7 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
 
     return {
       getNode,
+      form,
       tabMessages,
       tabOrders,
       tabSettings,
@@ -1140,9 +1252,12 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
       claimForm,
       rpcCalls,
       pushCalls,
+      abortTimeouts,
       actionOrder,
       createdNodes,
       realtimeHandlers,
+      resolveOrdersFetch,
+      resolveMessagesFetch,
       getChannelName: () => activeChannel?.name,
       getInnerHtmlWrites: () => innerHtmlWriteCount,
       ready: () => new Promise(resolve => setImmediate(resolve)),
@@ -1333,6 +1448,48 @@ test('customer dashboard renders orders & messages safely via textContent (XSS-s
   await failingPushSignout.getNode('#customerSignOut').dispatch('click');
   await failingPushSignout.ready();
   assert.ok(failingPushSignout.actionOrder.includes('signOut:local'), 'signOut must succeed even when customer-unsubscribe fails');
+
+  // 3) Initial loading state prevents empty-state flash before fetches settle,
+  //    cleanupPushBeforeSignOut uses 2500ms timeout, and clearDashboardState resets tab & filter
+  const loadingAndReset = setupAccountVm({
+    url: 'https://shop.example.test/account.html#orders',
+    deferDashboardFetches: true,
+    unsubscribeTimeoutError: true,
+  });
+  await loadingAndReset.ready();
+  await loadingAndReset.ready();
+  assert.equal(loadingAndReset.getNode('#customerMessagesEmpty').hidden, true, 'messages empty state must stay hidden while loading');
+  assert.equal(loadingAndReset.getNode('#customerOrdersEmpty').hidden, true, 'orders empty state must stay hidden while loading');
+
+  loadingAndReset.resolveOrdersFetch();
+  loadingAndReset.resolveMessagesFetch();
+  await loadingAndReset.ready();
+  await loadingAndReset.ready();
+  assert.equal(loadingAndReset.getNode('#customerMessagesEmpty').hidden, false);
+  assert.equal(loadingAndReset.getNode('#customerOrdersEmpty').hidden, false);
+
+  await loadingAndReset.filterPromo.dispatch('click');
+  assert.equal(loadingAndReset.filterPromo.getAttribute('aria-pressed'), 'true');
+
+  await loadingAndReset.getNode('#customerPushBtn').dispatch('click');
+  await loadingAndReset.ready();
+  loadingAndReset.abortTimeouts.length = 0;
+  await loadingAndReset.getNode('#customerSignOut').dispatch('click');
+  await loadingAndReset.ready();
+  assert.ok(loadingAndReset.abortTimeouts.includes(2500), `Expected 2500ms timeout for sign-out push cleanup, got ${JSON.stringify(loadingAndReset.abortTimeouts)}`);
+  assert.ok(loadingAndReset.actionOrder.includes('signOut:local'));
+
+  // Re-login after clearDashboardState() must start on messages tab and 'all' filter
+  loadingAndReset.form.elements.email.value = 'vip@example.test';
+  loadingAndReset.form.elements.password.value = 'example-password';
+  await loadingAndReset.form.dispatch('submit');
+  await loadingAndReset.ready();
+  await loadingAndReset.ready();
+  assert.equal(loadingAndReset.getNode('#customerMessagesView').hidden, false);
+  assert.equal(loadingAndReset.getNode('#customerOrdersView').hidden, true);
+  assert.equal(loadingAndReset.getNode('#customerSettingsView').hidden, true);
+  assert.equal(loadingAndReset.filterAll.getAttribute('aria-pressed'), 'true');
+  assert.equal(loadingAndReset.filterPromo.getAttribute('aria-pressed'), 'false');
 });
 
 function loadAdminMessagingUtils() {
@@ -1557,20 +1714,32 @@ test('admin customer message dispatch sends RPC payload first and triggers broad
   assert.equal(trace[1].body.url, '/account.html#messages');
   assert.equal(trace[1].body.lang, 'ar');
 
-  // 4) RPC error stops before calling /api/order-notifications
+  // 4) RPC error stops before calling /api/order-notifications and extracts domain code before P0001
   trace.length = 0;
   await assert.rejects(
     api.sendAdminCustomerMessage({
       supabaseUrl: 'https://db.example.test',
       getAdminHeaders,
-      fetchImpl: makeFetch({ rpcStatus: 403, rpcBody: { message: 'ADMIN_REQUIRED' } }),
+      fetchImpl: makeFetch({ rpcStatus: 400, rpcBody: { code: 'P0001', message: 'ADMIN_REQUIRED' } }),
       lang: 'ar',
       sendPush: true,
       input: { userId: customerA, broadcast: false, category: 'support', title: 'Test', body: 'Body' },
     }),
-    /ADMIN_REQUIRED/
+    err => err.code === 'ADMIN_REQUIRED'
   );
   assert.equal(trace.length, 1);
+
+  await assert.rejects(
+    api.sendAdminCustomerMessage({
+      supabaseUrl: 'https://db.example.test',
+      getAdminHeaders,
+      fetchImpl: makeFetch({ rpcStatus: 403, rpcBody: { code: 'P0001', message: 'NOTIFICATION_ACCESS_REQUIRED' } }),
+      lang: 'ar',
+      sendPush: false,
+      input: { userId: customerA, broadcast: false, category: 'support', title: 'Test', body: 'Body' },
+    }),
+    err => err.code === 'NOTIFICATION_ACCESS_REQUIRED'
+  );
 
   // 5) Customer filter matches email or full_name cleanly
   const filtered = api.filterCustomers([
@@ -1609,6 +1778,10 @@ test('admin.html preserves strict CSP and mounts #customer-messages-panel and ad
   assert.match(css, /\.customer-messages-panel\b/);
   assert.match(css, /\.order-account-pill\b/);
   assert.match(css, /\.btn-order-message\b/);
+  const promoRule = css.match(/\.cust-msg-cat-pill\.is-promo\s*\{[^}]+\}/)?.[0] || '';
+  const unreadRule = css.match(/\.cust-msg-read-pill\.is-unread\s*\{[^}]+\}/)?.[0] || '';
+  assert.doesNotMatch(promoRule, /var\(--color-accent-dark\)/);
+  assert.doesNotMatch(unreadRule, /var\(--color-accent-dark\)/);
 });
 
 test('admin.js integrates customer messaging composer, order row jump, automatic status push, and XSS-safe rendering', async () => {
@@ -1792,12 +1965,16 @@ test('admin.js integrates customer messaging composer, order row jump, automatic
   ];
 
   const apiCalls = [];
+  const abortTimeouts = [];
+  const realtimeHandlers = [];
   let failOrderPush = false;
+  let broadcastSentOverride = null;
+  let failListCustomers = false;
   const fetchImpl = async (url, init = {}) => {
     const href = String(url);
     const method = init.method || 'GET';
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
-    apiCalls.push({ url: href, method, headers: init.headers || {}, body });
+    apiCalls.push({ url: href, method, headers: init.headers || {}, body, hasSignal: Boolean(init.signal) });
 
     if (href.endsWith('/auth/v1/user')) {
       return Response.json({ id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } });
@@ -1818,9 +1995,15 @@ test('admin.js integrates customer messaging composer, order row jump, automatic
       return Response.json(messagesDb);
     }
     if (href.endsWith('/rest/v1/rpc/rooh_admin_list_customers')) {
+      if (failListCustomers) return new Response(JSON.stringify({ message: 'Customers RPC unavailable' }), { status: 503 });
       return Response.json(customersDb);
     }
     if (href.endsWith('/rest/v1/rpc/rooh_admin_send_customer_message')) {
+      if (broadcastSentOverride !== null && body.p_broadcast) {
+        const sent = broadcastSentOverride;
+        broadcastSentOverride = null;
+        return Response.json({ sent, userIds: [] });
+      }
       const nextMsg = {
         id: `msg-${messagesDb.length + 1}`,
         user_id: body.p_user_id || customerId,
@@ -1863,8 +2046,25 @@ test('admin.js integrates customer messaging composer, order row jump, automatic
     addEventListener() {},
   };
 
+  const TrackedAbortSignal = {
+    timeout(ms) {
+      abortTimeouts.push(ms);
+      return AbortSignal.timeout(ms);
+    },
+  };
+
+  const mockSupabaseChannel = {
+    on(_type, filter, cb) {
+      realtimeHandlers.push({ filter, cb });
+      return mockSupabaseChannel;
+    },
+    subscribe() {
+      return mockSupabaseChannel;
+    },
+  };
+
   const ctx = {
-    URL, URLSearchParams, AbortController, AbortSignal, Response, Headers, Intl,
+    URL, URLSearchParams, AbortController, AbortSignal: TrackedAbortSignal, Response, Headers, Intl,
     Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
     atob, btoa,
@@ -1878,6 +2078,13 @@ test('admin.js integrates customer messaging composer, order row jump, automatic
     addEventListener() {},
     removeEventListener() {},
     requestAnimationFrame: fn => fn?.(),
+    supabase: {
+      createClient: () => ({
+        realtime: { setAuth() {} },
+        channel: () => mockSupabaseChannel,
+        removeAllChannels() {},
+      }),
+    },
     document: doc,
     window: null,
     console: { warn() {}, error() {}, log() {} },
@@ -1893,8 +2100,11 @@ test('admin.js integrates customer messaging composer, order row jump, automatic
   await new Promise(resolve => setImmediate(resolve));
   await new Promise(resolve => setImmediate(resolve));
 
-  // Verify initial unlock loaded customers and customer_messages
-  assert.ok(apiCalls.some(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_list_customers')));
+  // Verify initial unlock loaded customers (with 8000ms timeout signal) and customer_messages
+  const initCustomerCalls = apiCalls.filter(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_list_customers'));
+  assert.ok(initCustomerCalls.length > 0);
+  assert.equal(initCustomerCalls[0].hasSignal, true, 'fetchCustomers must pass AbortSignal.timeout(8000)');
+  assert.ok(abortTimeouts.includes(8000));
   assert.ok(apiCalls.some(c => c.url.includes('/rest/v1/customer_messages?select=')));
   assert.equal(tableInnerHtmlWrites, 0, 'customerMessagesTable must render via DOM APIs, never innerHTML');
   assert.equal(selectInnerHtmlWrites, 0, 'customerRecipientSelect must render via DOM APIs, never innerHTML');
@@ -2025,6 +2235,48 @@ test('admin.js integrates customer messaging composer, order row jump, automatic
   assert.equal(getNode('#customerOrderRefBadge').hidden, false);
   await getNode('#clearCustomerOrderRef').dispatch('click');
   assert.equal(getNode('#customerOrderRefBadge').hidden, true);
+
+  // 0-recipient broadcast with Send Push checked must NOT show false browser-push failure
+  const pushCountBeforeZero = apiCalls.filter(c => c.url === '/api/order-notifications').length;
+  broadcastSentOverride = 0;
+  getNode('#customerMsgBroadcast').checked = true;
+  await getNode('#customerMsgBroadcast').dispatch('change');
+  getNode('#customerMsgCategory').value = 'announcement';
+  getNode('#customerMsgTitle').value = 'Zero recipients notice';
+  getNode('#customerMsgBody').value = 'No opted-in recipients yet.';
+  getNode('#customerMsgSendPush').checked = true;
+  await getNode('#customerMessageForm').dispatch('submit');
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(apiCalls.filter(c => c.url === '/api/order-notifications').length, pushCountBeforeZero);
+  assert.doesNotMatch(getNode('#customerMsgStatus').textContent, /browser push could not be sent|تعذر إرسال إشعار المتصفح/i);
+
+  // Manual refresh shows an error status when fetchCustomers fails even if fetchMessages succeeds
+  failListCustomers = true;
+  await getNode('#refreshCustomerMessagesBtn').dispatch('click');
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(getNode('#customerMsgStatus').classList.contains('error'), true);
+  assert.ok(getNode('#customerMsgStatus').textContent.length > 0);
+  failListCustomers = false;
+
+  // Realtime customer_messages updates are debounced (~250ms) so bursts coalesce into 1 fetch
+  const custMsgRealtime = realtimeHandlers.find(h => h.filter?.table === 'customer_messages');
+  assert.ok(custMsgRealtime, 'Realtime subscription should listen for customer_messages');
+  const custFetchCountBefore = apiCalls.filter(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_list_customers')).length;
+  for (let i = 0; i < 5; i += 1) custMsgRealtime.cb({ new: { id: `rt-${i}` } });
+  assert.equal(
+    apiCalls.filter(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_list_customers')).length,
+    custFetchCountBefore,
+    'Realtime customer_messages bursts must be debounced rather than firing synchronously'
+  );
+  await new Promise(resolve => setTimeout(resolve, 320));
+  assert.equal(
+    apiCalls.filter(c => c.url.endsWith('/rest/v1/rpc/rooh_admin_list_customers')).length,
+    custFetchCountBefore + 1,
+    '5 rapid Realtime customer_messages events must coalesce into 1 refresh'
+  );
+
   assert.equal(tableInnerHtmlWrites, 0);
   assert.equal(selectInnerHtmlWrites, 0);
 });

@@ -4309,6 +4309,7 @@
   let adminDashboardInitialized = false;
   let adminRealtimeClient = null;
   let realtimePollTimer = null;
+  let customerMsgRealtimeTimer = null;
 
   function showAdminAuthError(msg) {
     const errEl = $('#adminAuthError');
@@ -4423,6 +4424,10 @@
       clearInterval(realtimePollTimer);
       realtimePollTimer = null;
     }
+    if (customerMsgRealtimeTimer) {
+      clearTimeout(customerMsgRealtimeTimer);
+      customerMsgRealtimeTimer = null;
+    }
     if (adminRealtimeClient) {
       try { adminRealtimeClient.removeAllChannels?.(); } catch (_) {}
       adminRealtimeClient = null;
@@ -4517,7 +4522,11 @@
           loadOrders();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'customer_messages' }, () => {
-          void loadCustomerMessagingData();
+          if (customerMsgRealtimeTimer) clearTimeout(customerMsgRealtimeTimer);
+          customerMsgRealtimeTimer = setTimeout(() => {
+            customerMsgRealtimeTimer = null;
+            void loadCustomerMessagingData();
+          }, 250);
         })
         .subscribe();
     } catch (err) {
@@ -5947,9 +5956,13 @@
     try {
       const fetchCustomers = async () => {
         const headers = await getAdminHeaders({ 'Content-Type': 'application/json' });
+        const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(8000)
+          : undefined;
         const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/rooh_admin_list_customers`, {
           method: 'POST',
           cache: 'no-store',
+          signal,
           headers,
           body: '{}',
         });
@@ -5988,13 +6001,15 @@
       renderCustomerRecipientSelect();
       renderCustomerMessagesLog();
 
-      if (custResult.status === 'rejected' && msgResult.status === 'rejected' && isManual) {
+      if ((custResult.status === 'rejected' || msgResult.status === 'rejected') && isManual) {
         setCustomerMsgStatus(
           adminLang === 'ar'
             ? 'تعذر تحميل بيانات رسائل العملاء. تحقق من الاتصال.'
             : 'Could not load customer messaging data. Check your connection.',
           true
         );
+      } else if (isManual && $('#customerMsgStatus')?.classList?.contains('error')) {
+        setCustomerMsgStatus('');
       }
     } finally {
       if (refreshBtn) refreshBtn.classList.remove('spinning');
@@ -6111,8 +6126,8 @@
       let statusText = adminLang === 'ar'
         ? `تم حفظ وإرسال الرسالة إلى ${arabicNum(result.sent)} عميل ✓`
         : `Message sent to ${result.sent} customer(s) ✓`;
-      if (sendPush) {
-        if (result.pushResult?.ok) {
+      if (sendPush && result.pushResult) {
+        if (result.pushResult.ok) {
           statusText += adminLang === 'ar'
             ? ` · تم إرسال ${arabicNum(result.pushResult.sent)} إشعار متصفح.`
             : ` · Push sent to ${result.pushResult.sent} device(s).`;

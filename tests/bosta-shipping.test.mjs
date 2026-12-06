@@ -260,8 +260,14 @@ test('customer WhatsApp confirmation requires affirmative opt-in', async () => {
 });
 
 test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bosta_checkout and falls back to anon if expired', async () => {
-  function checkoutFixture({ userStatus = 200, user = { id: 'cust-1', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} }, networkError = false } = {}) {
+  function checkoutFixture({
+    userStatus = 200,
+    user = { id: 'cust-1', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} },
+    networkError = false,
+    rejectBeginOnceWith401 = false,
+  } = {}) {
     const calls = [];
+    let rejectedBeginOnce = false;
     const order = {
       id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
       customer_name: 'Test Customer', phone: '01000000000', address: '12 Example Street',
@@ -279,6 +285,10 @@ test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bost
       if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
       if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
         if (!body.p_order) return Response.json(null);
+        if (rejectBeginOnceWith401 && !rejectedBeginOnce) {
+          rejectedBeginOnce = true;
+          return new Response(JSON.stringify({ message: 'JWT expired' }), { status: 401 });
+        }
         order.bosta_state = 'creating';
         return Response.json({ ...order, reserved: true, shipping_fee: body.p_order.fee });
       }
@@ -342,4 +352,27 @@ test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bost
   const networkFailService = checkoutFixture({ networkError: true });
   assert.equal((await networkFailService.run(checkoutInput, customerJwt)).status, 200);
   assert.equal(networkFailService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order).headers.Authorization, anonBearer);
+
+  // 4) Anonymous Supabase user (is_anonymous: true) or missing user.id falls back cleanly to anon Bearer
+  const anonUserService = checkoutFixture({
+    user: { id: 'anon-1', email_confirmed_at: '2026-01-01T00:00:00Z', is_anonymous: true, app_metadata: {} },
+  });
+  assert.equal((await anonUserService.run(checkoutInput, customerJwt)).status, 200);
+  assert.equal(anonUserService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order).headers.Authorization, anonBearer);
+
+  const missingIdService = checkoutFixture({
+    user: { email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} },
+  });
+  assert.equal((await missingIdService.run(checkoutInput, customerJwt)).status, 200);
+  assert.equal(missingIdService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order).headers.Authorization, anonBearer);
+
+  // 5) HTTP 401 from rooh_begin_bosta_checkout triggers a single retry with anon Bearer and succeeds
+  const beginRetryService = checkoutFixture({ rejectBeginOnceWith401: true });
+  const retryRes = await beginRetryService.run(checkoutInput, customerJwt);
+  assert.equal(retryRes.status, 200);
+  assert.equal(retryRes.body.order_number, 'RO-00001');
+  const placeCalls = beginRetryService.calls.filter(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order);
+  assert.equal(placeCalls.length, 2);
+  assert.equal(placeCalls[0].headers.Authorization, customerJwt);
+  assert.equal(placeCalls[1].headers.Authorization, anonBearer);
 });

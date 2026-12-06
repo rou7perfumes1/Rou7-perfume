@@ -1,28 +1,23 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import constants from '../constants.js';
-import { notificationSecret, whatsappConfig } from '../server/notification-config.mjs';
+import {
+  BEARER_TOKEN,
+  encodedBytes,
+  isAdminUser,
+  notificationSecret,
+  pushVapidKeys,
+  whatsappConfig,
+} from '../server/notification-config.mjs';
 
 const ORDER_NUMBER = /^RO-[A-Z0-9]{4,32}$/;
 const HEX_SIGNATURE = /^[a-f0-9]{64}$/;
-const BEARER_TOKEN = /^Bearer [A-Za-z0-9._-]{20,4096}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CUSTOMER_PUSH_URL = /^\/(?:account\.html)(?:[?#][A-Za-z0-9_=&%-]*)?$/;
 const PUSH_TAG = /^[A-Za-z0-9._:-]{1,64}$/;
 const CUSTOMER_ACTIONS = new Set(['customer-settings', 'customer-subscribe', 'customer-unsubscribe']);
 const META_API = 'https://graph.facebook.com/v27.0';
 const STORE_URL = 'https://rou7-perfumes.vercel.app';
-
-function isAdminUser(user) {
-  const role = user?.app_metadata?.role;
-  const roles = user?.app_metadata?.roles;
-  return String(role || '').toLowerCase() === 'admin'
-    || (Array.isArray(roles) && roles.some(entry => String(entry || '').toLowerCase() === 'admin'));
-}
-
-function encodedBytes(value, size) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value) && Buffer.from(value, 'base64url').length === size;
-}
 
 function deviceEndpoint(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
@@ -58,9 +53,8 @@ export function createOrderNotificationHandler({
 } = {}) {
   const secret = notificationSecret(env);
   const whatsapp = whatsappConfig(env);
-  const push = secret && encodedBytes(env.ORDER_PUSH_PUBLIC_KEY, 65) && encodedBytes(env.ORDER_PUSH_PRIVATE_KEY, 32)
-    ? { subject: STORE_URL, publicKey: env.ORDER_PUSH_PUBLIC_KEY, privateKey: env.ORDER_PUSH_PRIVATE_KEY }
-    : null;
+  const vapidKeys = pushVapidKeys(env);
+  const push = vapidKeys ? { subject: STORE_URL, ...vapidKeys } : null;
   const anonAuthorization = `Bearer ${constants.SUPABASE_ANON}`;
 
   async function rpc(name, body, authorization = anonAuthorization) {
@@ -228,11 +222,15 @@ export function createOrderNotificationHandler({
     }
     let purged = 0;
     if (stale.length) {
-      const purgedCount = await rpc('rooh_purge_stale_customer_push', {
-        p_secret: secret,
-        p_endpoints: stale,
-      }, authorization);
-      purged = Number.isInteger(purgedCount) ? purgedCount : stale.length;
+      try {
+        const purgedCount = await rpc('rooh_purge_stale_customer_push', {
+          p_secret: secret,
+          p_endpoints: stale,
+        }, authorization);
+        purged = Number.isInteger(purgedCount) ? purgedCount : stale.length;
+      } catch {
+        console.warn('Could not purge stale customer push subscriptions');
+      }
     }
     return response(res, 200, { ok: true, sent, failed, purged });
   }

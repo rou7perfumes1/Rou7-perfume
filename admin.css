@@ -4462,7 +4462,7 @@ td {
 
 .cust-msg-cat-pill.is-promo {
   background: rgba(var(--color-accent-rgb), 0.16);
-  color: var(--color-accent-dark);
+  color: #8f3f08;
 }
 
 .cust-msg-cat-pill.is-announcement {
@@ -4477,7 +4477,7 @@ td {
 
 .cust-msg-read-pill.is-unread {
   background: rgba(var(--color-accent-rgb), 0.16);
-  color: var(--color-accent-dark);
+  color: #8f3f08;
 }
 
 @media screen and (max-width: 850px) {

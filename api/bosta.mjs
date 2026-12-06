@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
-import { whatsappConfig } from '../server/notification-config.mjs';
+import { BEARER_TOKEN, isAdminUser, whatsappConfig } from '../server/notification-config.mjs';
 
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
@@ -11,7 +11,6 @@ const PARCEL_SIZES = new Set(['SMALL', 'MEDIUM', 'LARGE']);
 const TRACKING_NUMBER = /^[0-9]{4,24}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const BEARER_TOKEN = /^Bearer [A-Za-z0-9._-]{20,4096}$/;
 const SHIPMENT_REJECTIONS = new Map([
   [1073, 'BOSTA_PICKUP_REQUIRED'],
   [3001, 'INVALID_DESTINATION'],
@@ -111,13 +110,6 @@ function shipment(order) {
   };
 }
 
-function isAdminUser(user) {
-  const role = user?.app_metadata?.role;
-  const roles = user?.app_metadata?.roles;
-  return String(role || '').toLowerCase() === 'admin'
-    || (Array.isArray(roles) && roles.some(entry => String(entry || '').toLowerCase() === 'admin'));
-}
-
 export async function resolveCustomerAuth(req, requestImpl) {
   const authorization = req?.headers?.authorization;
   if (typeof authorization !== 'string' || !BEARER_TOKEN.test(authorization)) return null;
@@ -127,7 +119,7 @@ export async function resolveCustomerAuth(req, requestImpl) {
     });
     if (!result?.ok) return null;
     const user = result.data;
-    if (!user?.email_confirmed_at || user?.is_anonymous === true || isAdminUser(user)) return null;
+    if (!user?.id || !user.email_confirmed_at || user.is_anonymous === true || isAdminUser(user)) return null;
     return authorization;
   } catch {
     return null;

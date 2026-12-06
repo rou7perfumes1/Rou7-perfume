@@ -119,7 +119,7 @@
     accountLink.classList?.toggle?.('is-signed-in', Boolean(isSignedIn));
     const numeric = Number.isFinite(Number(count)) ? Math.max(0, Math.trunc(Number(count))) : 0;
     let badge = accountLink.querySelector('.account-unread-badge');
-    if (numeric <= 0) {
+    if (!isSignedIn || numeric <= 0) {
       if (badge) {
         if (typeof badge.remove === 'function') badge.remove();
         else if (badge.parentNode?.removeChild) badge.parentNode.removeChild(badge);
