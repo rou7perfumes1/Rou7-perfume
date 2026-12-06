@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import constants from '../constants.js';
 import { createBostaHandler } from '../api/bosta.mjs';
 
 const authorization = 'Bearer integration-test-session-token';
@@ -256,4 +257,89 @@ test('customer WhatsApp confirmation requires affirmative opt-in', async () => {
   const service = fixture({ whatsapp: true });
   assert.equal((await service.run({ ...checkoutInput, whatsappOptIn: 'true' }, '')).status, 200);
   assert.equal(service.order.whatsapp_confirmation_language, undefined);
+});
+
+test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bosta_checkout and falls back to anon if expired', async () => {
+  function checkoutFixture({ userStatus = 200, user = { id: 'cust-1', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} }, networkError = false } = {}) {
+    const calls = [];
+    const order = {
+      id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
+      customer_name: 'Test Customer', phone: '01000000000', address: '12 Example Street',
+      items: [{ qty: 2 }], bosta_state: null,
+    };
+    const fetchImpl = async (rawUrl, init = {}) => {
+      const url = new URL(rawUrl);
+      const body = init.body && JSON.parse(init.body);
+      calls.push({ url, method: init.method || 'GET', body, headers: init.headers || {} });
+      if (rawUrl === `${constants.SUPABASE_URL}/auth/v1/user`) {
+        if (networkError) throw new Error('Auth service unreachable');
+        if (userStatus !== 200) return new Response(JSON.stringify({ message: 'JWT expired' }), { status: userStatus });
+        return Response.json(user);
+      }
+      if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
+      if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
+        if (!body.p_order) return Response.json(null);
+        order.bosta_state = 'creating';
+        return Response.json({ ...order, reserved: true, shipping_fee: body.p_order.fee });
+      }
+      if (url.pathname.endsWith('/rooh_finish_bosta_checkout')) {
+        Object.assign(order, body.p_result);
+        return Response.json(true);
+      }
+      if (url.pathname === '/api/v2/pickup-locations') return Response.json({
+        success: true, data: [{ _id: 'pickup-1', address: { city: { name: 'Giza' } } }],
+      });
+      if (url.pathname === '/api/v2/cities') return Response.json({ success: true, data: { list: [{ _id: 'city-1', name: 'Cairo', dropOffAvailability: true }] } });
+      if (url.pathname === '/api/v2/cities/city-1/districts') return Response.json({
+        success: true, data: [{ districtId: 'district-1', districtName: 'Example', dropOffAvailability: true }],
+      });
+      if (url.pathname === '/api/v2/deliveries') return Response.json({ success: true, data: { _id: 'delivery-1', trackingNumber: 70123456 } });
+      throw new Error(`Unexpected request: ${rawUrl}`);
+    };
+    const handler = createBostaHandler({ fetchImpl, env: { BOSTA_API_KEY: 'fake-bosta-key' } });
+    async function run(body, auth = '') {
+      const result = {};
+      const response = { statusCode: 0, setHeader() {}, end(value) { result.body = JSON.parse(value); } };
+      await handler({ method: 'POST', url: '/api/bosta', headers: {
+        authorization: auth, 'x-forwarded-for': '192.0.2.50',
+      }, body }, response);
+      return { status: response.statusCode, ...result };
+    }
+    return { run, calls };
+  }
+
+  const customerJwt = 'Bearer valid-customer-jwt-token-12345';
+  const anonBearer = `Bearer ${constants.SUPABASE_ANON}`;
+
+  // 1) Valid /auth/v1/user non-admin confirmed token attaches customer Bearer on rooh_begin_bosta_checkout
+  const validService = checkoutFixture();
+  const validRes = await validService.run(checkoutInput, customerJwt);
+  assert.equal(validRes.status, 200);
+  assert.equal(validRes.body.order_number, 'RO-00001');
+  const authCall = validService.calls.find(c => c.url.href === `${constants.SUPABASE_URL}/auth/v1/user`);
+  assert.equal(authCall.headers.apikey, constants.SUPABASE_ANON);
+  assert.equal(authCall.headers.Authorization, customerJwt);
+  const placeCall = validService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order);
+  assert.equal(placeCall.headers.Authorization, customerJwt);
+  const limitCall = validService.calls.find(c => c.url.pathname.endsWith('/rooh_bosta_quote_limit'));
+  assert.equal(limitCall.headers.Authorization, anonBearer);
+  const finishCall = validService.calls.find(c => c.url.pathname.endsWith('/rooh_finish_bosta_checkout'));
+  assert.equal(finishCall.headers.Authorization, anonBearer);
+
+  // 2) Expired/rejected /auth/v1/user falls back cleanly to anon Bearer and still returns 200 order receipt
+  const expiredService = checkoutFixture({ userStatus: 401 });
+  const expiredRes = await expiredService.run(checkoutInput, 'Bearer expired-customer-jwt-token-12345');
+  assert.equal(expiredRes.status, 200);
+  assert.equal(expiredRes.body.order_number, 'RO-00001');
+  const expiredPlaceCall = expiredService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order);
+  assert.equal(expiredPlaceCall.headers.Authorization, anonBearer);
+
+  // 3) Admin JWT or network error falls back cleanly to anon Bearer
+  const adminService = checkoutFixture({ user: { id: 'adm-1', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: { role: 'admin' } } });
+  assert.equal((await adminService.run(checkoutInput, 'Bearer admin-jwt-token-must-not-link')).status, 200);
+  assert.equal(adminService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order).headers.Authorization, anonBearer);
+
+  const networkFailService = checkoutFixture({ networkError: true });
+  assert.equal((await networkFailService.run(checkoutInput, customerJwt)).status, 200);
+  assert.equal(networkFailService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order).headers.Authorization, anonBearer);
 });
