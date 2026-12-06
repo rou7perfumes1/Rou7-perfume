@@ -804,3 +804,533 @@ test('app.js checkout forwards verified customer JWT to /api/bosta and falls bac
   await previewFlow.submit();
   assert.equal(previewFlow.calls.length, 0);
 });
+
+test('account.html preserves strict CSP, manifest, touch icon, and zero inline scripts or event attributes', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'account.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT_DIR, 'customer-account.css'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT_DIR, 'customer-account.js'), 'utf8');
+
+  assert.match(html, /<link\s+rel="manifest"\s+href="\/account\.webmanifest">/);
+  assert.match(html, /<link\s+rel="apple-touch-icon"\s+href="\/assets\/branding\/favicon\.png">/);
+  assert.match(html, /id="accountGoogle"[^>]*hidden/);
+  assert.match(html, /id="customerMessagesView"/);
+  assert.match(html, /id="customerOrdersView"/);
+  assert.match(html, /id="customerSettingsView"/);
+  assert.match(html, /@supabase\/supabase-js@2\.120\.0/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, 'account.html must not contain inline scripts');
+  assert.doesNotMatch(html, /\son[a-z]+\s*=/i, 'account.html must not contain inline event handlers');
+  assert.doesNotMatch(html, /\sstyle\s*=/i, 'account.html must not contain inline style attributes');
+  assert.doesNotMatch(js, /\.innerHTML\b/, 'customer-account.js must never assign innerHTML');
+  assert.match(css, /\.account-google-btn\b/);
+  assert.match(css, /\.customer-dashboard-tabs\b/);
+});
+
+test('customer dashboard renders orders & messages safely via textContent (XSS-safe), filters categories, claims guest orders, and cleans up push on signOut', async () => {
+  const accountJs = fs.readFileSync(path.join(ROOT_DIR, 'customer-account.js'), 'utf8');
+
+  function setupAccountVm({
+    url = 'https://shop.example.test/account.html',
+    capabilities = { enabled: true, google: true, emailPassword: true, pushEnabled: true },
+    user = { id: 'cust-99', email: 'vip@example.test', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} },
+    initialOrders = [],
+    initialMessages = [],
+    pushSupported = true,
+    userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+    unsubscribeFails = false,
+  } = {}) {
+    const rpcCalls = [];
+    const pushCalls = [];
+    const actionOrder = [];
+    const createdNodes = [];
+    let innerHtmlWriteCount = 0;
+    const nodes = new Map();
+    const realtimeHandlers = [];
+    let activeChannel = null;
+    let swSubscription = null;
+
+    function makeNode(selector, tagName = 'div') {
+      const listeners = new Map();
+      const children = [];
+      const attrs = new Map();
+      const classSet = new Set();
+      let text = '';
+      const node = {
+        selector,
+        tagName: tagName.toUpperCase(),
+        value: '',
+        hidden: false,
+        disabled: false,
+        required: false,
+        minLength: 0,
+        autocomplete: '',
+        dataset: {},
+        children,
+        classList: {
+          add: (...names) => names.forEach(n => classSet.add(n)),
+          remove: (...names) => names.forEach(n => classSet.delete(n)),
+          toggle: (name, force) => {
+            if (force === undefined) {
+              if (classSet.has(name)) { classSet.delete(name); return false; }
+              classSet.add(name); return true;
+            }
+            if (force) classSet.add(name);
+            else classSet.delete(name);
+            return Boolean(force);
+          },
+          contains: name => classSet.has(name),
+        },
+        get className() { return [...classSet].join(' '); },
+        set className(val) {
+          classSet.clear();
+          String(val || '').split(/\s+/).filter(Boolean).forEach(c => classSet.add(c));
+        },
+        get textContent() { return text; },
+        set textContent(val) { text = String(val ?? ''); },
+        get innerHTML() { return ''; },
+        set innerHTML(_val) { innerHtmlWriteCount += 1; },
+        addEventListener: (ev, fn) => {
+          if (!listeners.has(ev)) listeners.set(ev, []);
+          listeners.get(ev).push(fn);
+        },
+        dispatch: async (ev, payload = {}) => {
+          for (const fn of listeners.get(ev) || []) {
+            await fn({ preventDefault() {}, currentTarget: node, target: node, ...payload });
+          }
+        },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
+        removeAttribute: k => attrs.delete(k),
+        appendChild: child => {
+          child.parentNode = node;
+          children.push(child);
+          return child;
+        },
+        replaceChildren: (...items) => {
+          children.length = 0;
+          for (const item of items) {
+            if (item && typeof item === 'object') {
+              item.parentNode = node;
+              children.push(item);
+            }
+          }
+        },
+        reset: () => {
+          for (const key of Object.keys(node.elements || {})) {
+            if (node.elements[key] && 'value' in node.elements[key]) node.elements[key].value = '';
+          }
+        },
+        focus: () => {},
+        scrollIntoView: () => {},
+      };
+      return node;
+    }
+
+    function getNode(selector) {
+      if (!nodes.has(selector)) nodes.set(selector, makeNode(selector));
+      return nodes.get(selector);
+    }
+
+    const form = getNode('#customerAccountForm');
+    form.elements = { email: getNode('auth:email'), password: getNode('auth:password') };
+
+    const claimForm = getNode('#claimOrderForm');
+    claimForm.elements = { orderNumber: getNode('#claimOrderNumber'), phone: getNode('#claimOrderPhone') };
+
+    const tabMessages = Object.assign(getNode('#tabMessages'), { dataset: { dashboardTab: 'messages' } });
+    const tabOrders = Object.assign(getNode('#tabOrders'), { dataset: { dashboardTab: 'orders' } });
+    const tabSettings = Object.assign(getNode('#tabSettings'), { dataset: { dashboardTab: 'settings' } });
+    const filterAll = Object.assign(getNode('#filterAll'), { dataset: { messageFilter: 'all' } });
+    const filterOrder = Object.assign(getNode('#filterOrderUpdate'), { dataset: { messageFilter: 'order_update' } });
+    const filterPromo = Object.assign(getNode('#filterPromo'), { dataset: { messageFilter: 'promo' } });
+
+    const doc = {
+      title: '',
+      documentElement: { lang: 'ar', dir: 'rtl' },
+      createElement: tag => {
+        const el = makeNode(`created:${tag}`, tag);
+        createdNodes.push(el);
+        return el;
+      },
+      querySelector: selector => getNode(selector),
+      querySelectorAll: selector => {
+        if (selector === '[data-dashboard-tab]') return [tabMessages, tabOrders, tabSettings];
+        if (selector === '[data-message-filter]') return [filterAll, filterOrder, filterPromo];
+        return [];
+      },
+    };
+
+    const ordersState = [...initialOrders];
+    const messagesState = [...initialMessages];
+
+    const client = {
+      auth: {
+        getUser: async () => ({ data: { user } }),
+        getSession: async () => ({ data: { session: user ? { access_token: 'customer-access-token', user } : null } }),
+        onAuthStateChange() {},
+        signOut: async data => {
+          actionOrder.push(`signOut:${data.scope}`);
+          return {};
+        },
+      },
+      from: table => ({
+        select: () => ({
+          order: () => ({
+            limit: async () => {
+              assert.equal(table, 'customer_messages');
+              return { data: [...messagesState], error: null };
+            },
+          }),
+        }),
+      }),
+      rpc: async (name, params = {}) => {
+        rpcCalls.push({ name, params });
+        if (name === 'get_customer_orders') {
+          return { data: [...ordersState], error: null };
+        }
+        if (name === 'claim_customer_order') {
+          if (params.p_order_number === 'RO-CLAIM1' && params.p_phone === '01012345678') {
+            ordersState.unshift({
+              id: 'ord-claimed',
+              order_number: 'RO-CLAIM1',
+              status: 'confirmed',
+              items: [{ id: 'p1', name: 'عطر رُوح', latin: 'Rou7 Signature', qty: 1, price: 1500, selectedSize: '50ml' }],
+              total: 1500,
+              bosta_checkout_fee: 100,
+              bosta_tracking_number: 'BST-777',
+              created_at: '2026-12-05T10:00:00Z',
+              customer_name: 'Claimed Buyer',
+              phone: '01012345678',
+              address: 'Cairo',
+            });
+            messagesState.unshift({
+              id: 'msg-claim',
+              order_id: 'ord-claimed',
+              order_number: 'RO-CLAIM1',
+              category: 'order_update',
+              title: 'Order linked',
+              body: 'Order RO-CLAIM1 is now linked.',
+              is_read: false,
+              read_at: null,
+              created_at: '2026-12-06T12:00:00Z',
+            });
+            return { data: { linked: true, order_number: 'RO-CLAIM1' }, error: null };
+          }
+          return { data: { linked: false }, error: null };
+        }
+        if (name === 'mark_customer_messages_read') {
+          const ids = Array.isArray(params.p_message_ids) ? new Set(params.p_message_ids) : null;
+          let count = 0;
+          for (const msg of messagesState) {
+            if (!msg.is_read && (!ids || ids.has(msg.id))) {
+              msg.is_read = true;
+              msg.read_at = '2026-12-06T12:05:00Z';
+              count += 1;
+            }
+          }
+          return { data: count, error: null };
+        }
+        return { data: null, error: null };
+      },
+      channel: name => {
+        activeChannel = {
+          name,
+          on(_type, filter, handler) {
+            realtimeHandlers.push({ filter, handler });
+            return activeChannel;
+          },
+          subscribe() {
+            return activeChannel;
+          },
+          unsubscribe: async () => {},
+        };
+        return activeChannel;
+      },
+      removeChannel: async () => {},
+    };
+
+    const swRegistration = {
+      pushManager: {
+        getSubscription: async () => swSubscription,
+        subscribe: async opts => {
+          assert.equal(opts.userVisibleOnly, true);
+          assert.equal(opts.applicationServerKey, 'BPubKey123');
+          swSubscription = {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
+            toJSON: () => ({
+              endpoint: 'https://fcm.googleapis.com/fcm/send/device-1',
+              keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+            }),
+            unsubscribe: async () => {
+              actionOrder.push('sw:unsubscribe');
+              swSubscription = null;
+              return true;
+            },
+          };
+          return swSubscription;
+        },
+      },
+    };
+
+    const fetchImpl = async (target, init = {}) => {
+      const href = String(target);
+      if (href === '/api/customer-accounts') {
+        return Response.json(capabilities);
+      }
+      if (href === '/api/order-notifications') {
+        const body = JSON.parse(init.body || '{}');
+        pushCalls.push({ headers: init.headers, body });
+        actionOrder.push(`push:${body.action}`);
+        if (body.action === 'customer-settings') {
+          return Response.json({ enabled: true, publicKey: 'BPubKey123' });
+        }
+        if (body.action === 'customer-subscribe') {
+          return Response.json({ ok: true, testAccepted: true });
+        }
+        if (body.action === 'customer-unsubscribe') {
+          if (unsubscribeFails) return new Response('fail', { status: 503 });
+          return Response.json({ ok: true });
+        }
+      }
+      throw new Error(`Unexpected fetch: ${href}`);
+    };
+
+    const winObj = {
+      RoohConstants: { SUPABASE_URL: 'https://auth.example.test', SUPABASE_ANON: 'public-key' },
+      supabase: { createClient: () => client },
+      addEventListener() {},
+      ...(pushSupported ? { PushManager: class {} } : {}),
+    };
+
+    const navObj = {
+      userAgent,
+      platform: 'Win32',
+      maxTouchPoints: 0,
+      ...(pushSupported ? {
+        serviceWorker: {
+          register: async () => swRegistration,
+          ready: Promise.resolve(swRegistration),
+          getRegistration: async () => swRegistration,
+        },
+      } : {}),
+    };
+
+    const ctx = {
+      URL, URLSearchParams, AbortSignal, Response, Intl,
+      setTimeout, clearTimeout,
+      location: { href: url },
+      history: { replaceState() {} },
+      localStorage: { getItem: () => 'en', setItem() {} },
+      fetch: fetchImpl,
+      navigator: navObj,
+      window: winObj,
+      document: doc,
+      ...(pushSupported ? { Notification: { permission: 'default' } } : {}),
+    };
+    winObj.window = winObj;
+    vm.runInNewContext(accountJs, ctx);
+
+    return {
+      getNode,
+      tabMessages,
+      tabOrders,
+      tabSettings,
+      filterAll,
+      filterOrder,
+      filterPromo,
+      claimForm,
+      rpcCalls,
+      pushCalls,
+      actionOrder,
+      createdNodes,
+      realtimeHandlers,
+      getChannelName: () => activeChannel?.name,
+      getInnerHtmlWrites: () => innerHtmlWriteCount,
+      ready: () => new Promise(resolve => setImmediate(resolve)),
+    };
+  }
+
+  function collectSubtreeText(node) {
+    return [node.textContent, ...(node.children || []).map(collectSubtreeText)].join(' ');
+  }
+  function collectSubtreeTags(node) {
+    return [node.tagName, ...(node.children || []).flatMap(collectSubtreeTags)];
+  }
+
+  // 1) XSS safety, category filtering, Realtime insert, mark read, claim order, and Web Push cleanup on signOut
+  const xssTitle = '<img src=x onerror=alert(1)>';
+  const xssBody = '<script>alert("xss")</script> Order update!';
+  const app = setupAccountVm({
+    url: 'https://shop.example.test/account.html#orders',
+    initialOrders: [
+      {
+        id: 'ord-1',
+        order_number: 'RO-1001',
+        status: 'shipped',
+        items: [{ id: 'p1', name: 'عطر', latin: 'Oud <img src=x>', qty: 2, price: 800, selectedSize: '50ml' }],
+        total: 1600,
+        bosta_checkout_fee: 100,
+        bosta_tracking_number: 'TRK-901',
+        created_at: '2026-12-01T08:00:00Z',
+        customer_name: '<b>Guest</b>',
+        phone: '01000000001',
+        address: '<svg onload=alert(1)> Maadi',
+      },
+    ],
+    initialMessages: [
+      {
+        id: 'm1',
+        order_id: 'ord-1',
+        order_number: 'RO-1001',
+        category: 'order_update',
+        title: xssTitle,
+        body: xssBody,
+        is_read: false,
+        read_at: null,
+        created_at: '2026-12-01T09:00:00Z',
+      },
+      {
+        id: 'm2',
+        order_id: null,
+        order_number: null,
+        category: 'promo',
+        title: 'Winter Offer',
+        body: '20% off signature scents',
+        is_read: true,
+        read_at: '2026-12-01T10:00:00Z',
+        created_at: '2026-12-01T07:00:00Z',
+      },
+    ],
+  });
+  await app.ready();
+  await app.ready();
+
+  // Hash #orders selects Orders tab initially
+  assert.equal(app.getNode('#customerOrdersView').hidden, false);
+  assert.equal(app.getNode('#customerMessagesView').hidden, true);
+  assert.equal(app.getNode('#customerSettingsView').hidden, true);
+
+  // Orders & messages rendered strictly with textContent (zero innerHTML, zero injected img/script/svg tags)
+  assert.equal(app.getInnerHtmlWrites(), 0);
+  const ordersText = collectSubtreeText(app.getNode('#customerOrdersList'));
+  assert.ok(ordersText.includes('RO-1001'));
+  assert.ok(ordersText.includes('TRK-901'));
+  assert.ok(ordersText.includes('<svg onload=alert(1)> Maadi'));
+  assert.ok(!collectSubtreeTags(app.getNode('#customerOrdersList')).includes('SVG'));
+
+  // Switch to Messages tab and verify XSS payload is rendered verbatim as textContent
+  await app.tabMessages.dispatch('click');
+  assert.equal(app.getNode('#customerMessagesView').hidden, false);
+  const msgList = app.getNode('#customerMessagesList');
+  assert.equal(msgList.children.length, 2);
+  const msgText = collectSubtreeText(msgList);
+  assert.ok(msgText.includes(xssTitle));
+  assert.ok(msgText.includes(xssBody));
+  assert.ok(!collectSubtreeTags(msgList).includes('IMG'));
+  assert.ok(!collectSubtreeTags(msgList).includes('SCRIPT'));
+  assert.equal(app.getNode('#customerUnreadBadge').textContent, '1');
+
+  // Category filter chips
+  await app.filterPromo.dispatch('click');
+  assert.equal(msgList.children.length, 1);
+  assert.ok(collectSubtreeText(msgList).includes('Winter Offer'));
+
+  await app.filterOrder.dispatch('click');
+  assert.equal(msgList.children.length, 1);
+  assert.ok(collectSubtreeText(msgList).includes(xssTitle));
+
+  await app.filterAll.dispatch('click');
+  assert.equal(msgList.children.length, 2);
+
+  // Realtime INSERT increments unread count and adds message; UPDATE updates read state
+  assert.equal(app.getChannelName(), 'customer-inbox-cust-99');
+  const insertSub = app.realtimeHandlers.find(h => h.filter?.event === 'INSERT');
+  const updateSub = app.realtimeHandlers.find(h => h.filter?.event === 'UPDATE');
+  assert.ok(insertSub, 'Realtime subscription should listen for INSERT');
+  assert.ok(updateSub, 'Realtime subscription should listen for UPDATE');
+  insertSub.handler({
+    new: {
+      id: 'm3',
+      order_id: null,
+      order_number: null,
+      category: 'announcement',
+      title: 'Store Notice',
+      body: 'Live arrival!',
+      is_read: false,
+      read_at: null,
+      created_at: '2026-12-06T12:10:00Z',
+    },
+  });
+  assert.equal(msgList.children.length, 3);
+  assert.equal(app.getNode('#customerUnreadBadge').textContent, '2');
+
+  updateSub.handler({
+    new: { id: 'm3', is_read: true, read_at: '2026-12-06T12:11:00Z' },
+  });
+  assert.equal(app.getNode('#customerUnreadBadge').textContent, '1');
+
+  // Mark all read RPC
+  await app.getNode('#markAllMessagesRead').dispatch('click');
+  await app.ready();
+  assert.ok(app.rpcCalls.some(c => c.name === 'mark_customer_messages_read' && c.params.p_message_ids === null));
+  assert.equal(app.getNode('#customerUnreadBadge').hidden, true);
+
+  // Clicking order link inside a message switches to Orders tab cleanly
+  const orderJumpBtn = app.createdNodes.find(n => n.className === 'message-order-link');
+  assert.ok(orderJumpBtn, 'message referencing an order should render order jump button');
+  await orderJumpBtn.dispatch('click');
+  assert.equal(app.getNode('#customerOrdersView').hidden, false);
+  assert.equal(app.getNode('#customerMessagesView').hidden, true);
+
+  // Claim guest order form
+  await app.tabOrders.dispatch('click');
+  await app.getNode('#claimOrderToggle').dispatch('click');
+  assert.equal(app.claimForm.hidden, false);
+  app.claimForm.elements.orderNumber.value = 'RO-CLAIM1';
+  app.claimForm.elements.phone.value = '01012345678';
+  await app.claimForm.dispatch('submit');
+  await app.ready();
+  assert.ok(app.rpcCalls.some(c => c.name === 'claim_customer_order' && c.params.p_order_number === 'RO-CLAIM1' && c.params.p_phone === '01012345678'));
+  assert.ok(collectSubtreeText(app.getNode('#customerOrdersList')).includes('RO-CLAIM1'));
+
+  // Push settings & subscribe
+  await app.tabSettings.dispatch('click');
+  assert.equal(app.pushCalls[0].headers.Authorization, 'Bearer customer-access-token');
+  assert.equal(app.pushCalls[0].body.action, 'customer-settings');
+  await app.getNode('#customerPushBtn').dispatch('click');
+  await app.ready();
+  assert.equal(app.pushCalls[1].body.action, 'customer-subscribe');
+  assert.equal(app.pushCalls[1].body.language, 'en');
+
+  // Sign out unsubscribes push BEFORE calling auth.signOut({ scope: 'local' })
+  await app.getNode('#customerSignOut').dispatch('click');
+  await app.ready();
+  const unsubIdx = app.actionOrder.indexOf('push:customer-unsubscribe');
+  const swUnsubIdx = app.actionOrder.indexOf('sw:unsubscribe');
+  const signOutIdx = app.actionOrder.indexOf('signOut:local');
+  assert.ok(unsubIdx >= 0 && swUnsubIdx > unsubIdx && signOutIdx > swUnsubIdx, `Expected customer-unsubscribe -> sw:unsubscribe -> signOut:local, got ${JSON.stringify(app.actionOrder)}`);
+
+  // 2) iOS Add-to-Home-Screen guidance only appears when emailPassword === true, and failing push cleanup never blocks signOut
+  const iosEmail = setupAccountVm({
+    capabilities: { enabled: true, google: true, emailPassword: true, pushEnabled: true },
+    pushSupported: false,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+  });
+  await iosEmail.ready();
+  assert.equal(iosEmail.getNode('#customerIosPushGuide').hidden, false);
+
+  const iosGoogleOnly = setupAccountVm({
+    capabilities: { enabled: true, google: true, emailPassword: false, pushEnabled: true },
+    pushSupported: false,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+  });
+  await iosGoogleOnly.ready();
+  assert.equal(iosGoogleOnly.getNode('#customerIosPushGuide').hidden, true);
+
+  const failingPushSignout = setupAccountVm({ unsubscribeFails: true });
+  await failingPushSignout.ready();
+  await failingPushSignout.getNode('#customerPushBtn').dispatch('click');
+  await failingPushSignout.ready();
+  await failingPushSignout.getNode('#customerSignOut').dispatch('click');
+  await failingPushSignout.ready();
+  assert.ok(failingPushSignout.actionOrder.includes('signOut:local'), 'signOut must succeed even when customer-unsubscribe fails');
+});

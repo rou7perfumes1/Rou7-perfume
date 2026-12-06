@@ -1,5 +1,10 @@
 (() => {
   const $ = selector => document.querySelector(selector);
+  const VALID_TABS = new Set(['messages', 'orders', 'settings']);
+  const VALID_FILTERS = new Set(['all', 'order_update', 'promo']);
+  const ALLOWED_STATUSES = new Set(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']);
+  const ALLOWED_CATEGORIES = new Set(['order_update', 'support', 'promo', 'announcement']);
+
   const text = {
     shop: ['العودة للمتجر', 'Back to store'],
     language: ['English', 'العربية'],
@@ -12,8 +17,68 @@
     signOut: ['تسجيل الخروج', 'Sign out'],
     track: ['تتبّع طلبك', 'Track your order'],
     account: ['الحساب', 'Account'],
+    dashboardNav: ['أقسام الحساب', 'Account sections'],
+    filterLabel: ['تصنيف الرسائل', 'Message filters'],
+    googleContinue: ['المتابعة عبر جوجل', 'Continue with Google'],
+    orEmail: ['أو بالبريد الإلكتروني', 'or with email'],
+    signedInAs: ['مسجّل الدخول بـ', 'Signed in as'],
+    tabMessages: ['الرسائل', 'Messages'],
+    tabOrders: ['طلباتي', 'My orders'],
+    tabSettings: ['الإعدادات', 'Settings'],
+    filterAll: ['الكل', 'All'],
+    filterOrderUpdate: ['تحديثات الطلبات', 'Order updates'],
+    filterPromo: ['عروض وتنبيهات', 'Offers & alerts'],
+    markAllRead: ['تحديد الكل كمقروء', 'Mark all as read'],
+    markRead: ['تحديد كمقروء', 'Mark read'],
+    msgNew: ['جديد', 'New'],
+    catOrderUpdate: ['تحديث طلب', 'Order update'],
+    catSupport: ['رسالة دعم', 'Support'],
+    catPromo: ['عرض خاص', 'Offer'],
+    catAnnouncement: ['تنبيه', 'Notice'],
+    viewOrderPrefix: ['عرض الطلب', 'View order'],
+    messagesEmpty: ['لا توجد رسائل في هذا القسم بعد.', 'No messages in this folder yet.'],
+    ordersTitle: ['سجل طلباتك', 'Your orders'],
+    ordersEmpty: ['لا توجد طلبات مرتبطة بحسابك بعد.', 'No orders are linked to your account yet.'],
+    claimToggle: ['ربط طلب سابق', 'Link a past guest order'],
+    claimHint: ['عندك طلب سابق من غير تسجيل دخول؟ اكتب رقم الطلب ورقم الموبايل لإضافته لحسابك.', 'Placed a guest order earlier? Enter your order number and phone to link it to your account.'],
+    orderNumberLabel: ['رقم الطلب', 'Order number'],
+    phoneLabel: ['رقم الموبايل', 'Phone number'],
+    claimSubmit: ['ربط الطلب', 'Link order'],
+    claimBusy: ['جارٍ ربط الطلب…', 'Linking order…'],
+    claimSuccess: ['تم ربط الطلب بحسابك بنجاح.', 'Order linked to your account.'],
+    claimMismatch: ['لم نجد طلباً غير مرتبط يطابق رقم الطلب والموبايل. تأكد منهما وحاول تاني.', 'No unlinked order matched that order number and phone. Check both and try again.'],
+    claimRateLimited: ['تم تجاوز الحد المسموح للمحاولات. انتظر ١٥ دقيقة وحاول تاني.', 'Too many attempts. Please wait 15 minutes and try again.'],
+    statusPending: ['قيد المراجعة', 'Under review'],
+    statusConfirmed: ['تم التأكيد', 'Confirmed'],
+    statusProcessing: ['قيد التجهيز', 'Preparing'],
+    statusShipped: ['تم الشحن', 'Shipped'],
+    statusDelivered: ['تم التسليم', 'Delivered'],
+    statusCancelled: ['ملغي', 'Cancelled'],
+    trackingLabel: ['رقم التتبع', 'Tracking number'],
+    subtotalLabel: ['قيمة المنتجات', 'Subtotal'],
+    shippingLabel: ['الشحن', 'Shipping'],
+    totalLabel: ['الإجمالي', 'Total'],
+    currency: ['ج.م', 'EGP'],
+    fragranceFallback: ['عطر', 'Fragrance'],
+    pushTitle: ['إشعارات الطلبات والرسائل', 'Order & inbox alerts'],
+    pushDesc: ['استقبل تنبيهات فورية على جهازك عند تحديث حالة طلبك أو وصول رسالة جديدة من رُوح.', 'Get instant alerts on this device when your order status changes or a new message arrives.'],
+    pushEnable: ['تفعيل إشعارات الجهاز', 'Enable device alerts'],
+    pushDisable: ['إيقاف إشعارات الجهاز', 'Turn off device alerts'],
+    pushEnabled: ['إشعارات الحساب مفعّلة على الجهاز ده.', 'Account alerts are enabled on this device.'],
+    pushDisabled: ['تم إيقاف الإشعارات على الجهاز ده.', 'Account alerts are off on this device.'],
+    pushDenied: ['اسمح بإشعارات الموقع من إعدادات المتصفح أو الجهاز وحاول تاني.', 'Allow notifications for this site in your browser or device settings and try again.'],
+    pushUnverified: ['اتحفظ الاشتراك، لكن خدمة الإشعارات ما قبلتش رسالة الاختبار. جرّب إيقاف الإشعارات وتفعيلها تاني.', 'The subscription was saved, but the push service did not accept the test alert. Turn alerts off and back on to retry.'],
+    pushUnavailable: ['إشعارات الجهاز غير متاحة حالياً.', 'Device alerts are currently unavailable.'],
+    pushIosGuideNote: ['على الآيفون والآيباد، أضف صفحة الحساب للشاشة الرئيسية لتفعيل الإشعارات.', 'On iPhone or iPad, add this account page to your Home Screen to enable alerts.'],
+    pushIosGoogleOnly: ['إشعارات Safari على iOS غير متاحة في التبويب العادي، لكن كل تحديثات طلباتك ورسائلك تصلك هنا فورياً.', 'Push alerts are not available in iOS Safari tabs, though all order updates and messages arrive live in your inbox here.'],
+    pushError: ['تعذر تحديث إعدادات الإشعارات. جرّب تاني.', 'Could not update alert settings. Try again.'],
+    iosGuideTitle: ['لتفعيل الإشعارات على الآيفون والآيباد:', 'To enable alerts on iPhone or iPad:'],
+    iosStep1: ['اضغط على زر المشاركة (Share) في شريط Safari.', 'Tap the Share button in the Safari toolbar.'],
+    iosStep2: ['اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).', 'Choose "Add to Home Screen".'],
+    iosStep3: ['افتح «حساب رُوح» من الشاشة الرئيسية وسجّل الدخول بالبريد وكلمة المرور لتفعيل الإشعارات.', 'Open "Rou7 Account" from your Home Screen and sign in with email and password to enable alerts.'],
     pageTitle: ['حسابك في رُوح', 'Your Rou7 account'],
-    loginIntro: ['سجّل الدخول ببريدك الإلكتروني.', 'Sign in with your email address.'],
+    loginIntro: ['سجّل الدخول بحساب جوجل أو بريدك الإلكتروني.', 'Sign in with Google or your email address.'],
+    googleOnlyIntro: ['سجّل الدخول بحساب جوجل في خطوة واحدة.', 'Sign in in one tap with Google.'],
     registerIntro: ['هنبعت لك رابط لتأكيد بريدك الإلكتروني.', 'We’ll email you a link to confirm your address.'],
     reset: ['إرسال رابط الاستعادة', 'Send reset link'],
     resetTitle: ['استعادة كلمة المرور', 'Reset your password'],
@@ -29,12 +94,14 @@
     wrongLogin: ['راجع البريد الإلكتروني وكلمة المرور وحاول تاني.', 'Check your email and password and try again.'],
     verifyEmail: ['أكّد بريدك من رسالة التسجيل الأول.', 'Confirm your email using the sign-up message first.'],
     expired: ['الرابط انتهى أو اتفتح في متصفح مختلف. اطلب رابط جديد وافتحه في نفس المتصفح.', 'This link expired or was opened in a different browser. Request a new link and open it in the same browser.'],
+    oauthCancelled: ['تعذر إكمال تسجيل الدخول عبر جوجل أو تم إلغاؤه. حاول مرة تانية.', 'Google sign-in could not be completed or was cancelled. Please try again.'],
     staff: ['حساب فريق رُوح بيدخل من لوحة الإدارة.', 'Use the administration dashboard for Rou7 staff accounts.'],
     unavailable: ['تعذر الاتصال بخدمة الحسابات. جرّب تاني بعد شوية.', 'Could not reach the account service. Please try again shortly.'],
-    signupDisabled: ['إنشاء الحسابات غير متاح حاليًا.', 'Account registration is currently unavailable.'],
+    signupDisabled: ['إنشاء الحسابات غير متاح حالياً.', 'Account registration is currently unavailable.'],
     rateLimit: ['استنى شوية قبل ما تحاول تاني.', 'Wait a moment before trying again.'],
     weakPassword: ['اختار كلمة مرور أقوى من ٨ أحرف على الأقل.', 'Choose a stronger password with at least eight characters.'],
   };
+
   const modes = {
     login: ['pageTitle', 'loginIntro', 'login'],
     register: ['register', 'registerIntro', 'register'],
@@ -42,10 +109,14 @@
     update: ['resetTitle', 'updateIntro', 'update'],
     profile: ['pageTitle', 'profileIntro', ''],
   };
+
   const form = $('#customerAccountForm');
   const { email, password } = form.elements;
   const submit = $('#accountSubmit');
-  const tabs = [...document.querySelectorAll('[data-account-mode]')];
+  const tabs = [...(document.querySelectorAll('[data-account-mode]') || [])];
+  const dashboardTabs = [...(document.querySelectorAll('[data-dashboard-tab]') || [])];
+  const filterButtons = [...(document.querySelectorAll('[data-message-filter]') || [])];
+
   const url = new URL(location.href);
   const callback = new URL('account.html', url);
   const recoveryCallback = new URL(callback);
@@ -53,56 +124,505 @@
   const authCode = url.searchParams.get('code');
   const flowId = url.searchParams.get('sb_flow_id');
   const isRecoveryCallback = url.searchParams.get('mode') === 'recovery';
-  const linkError = url.searchParams.has('error') || url.searchParams.has('error_code') || new URLSearchParams(url.hash.slice(1)).has('error');
-  if (url.search || url.hash) history.replaceState(null, '', callback.pathname);
+  const hashRaw = String(url.hash || '');
+  const hashTabCandidate = hashRaw.replace(/^#/, '').toLowerCase();
+  const initialHashTab = VALID_TABS.has(hashTabCandidate) ? hashTabCandidate : '';
+  const hashParams = new URLSearchParams(hashRaw.startsWith('#') ? hashRaw.slice(1) : '');
+  const rawErrorCode = url.searchParams.get('error_code')
+    || url.searchParams.get('error')
+    || hashParams.get('error_code')
+    || hashParams.get('error')
+    || '';
+  const linkError = Boolean(rawErrorCode)
+    || url.searchParams.has('error')
+    || url.searchParams.has('error_code')
+    || hashParams.has('error');
+  const hasNonSectionHash = Boolean(hashRaw) && !initialHashTab;
+  if (url.search || hasNonSectionHash) {
+    history.replaceState(null, '', callback.pathname + (initialHashTab ? `#${initialHashTab}` : ''));
+  }
 
   let language = 'ar';
   try { if (localStorage.getItem('rooh-lang') === 'en') language = 'en'; } catch {}
   let mode = 'login';
   let status = '';
-  let auth;
+  let supabaseClient = null;
+  let auth = null;
   let busy = true;
+  let capabilities = {
+    enabled: false,
+    google: true,
+    emailPassword: true,
+    emailPasswordExplicit: false,
+    pushEnabled: false,
+  };
+
+  let activeTab = initialHashTab || 'messages';
+  let activeMessageFilter = 'all';
+  let messages = [];
+  let orders = [];
+  let messagesFeedback = '';
+  let ordersFeedback = '';
+  let claimFormOpen = false;
+  let claimFeedback = '';
+  let claimBusy = false;
+  let highlightedOrderRef = '';
+  let inboxChannel = null;
+  let dashboardVersion = 0;
+
+  let pushVersion = 0;
+  let pushRegistration = null;
+  let pushPublicKey = '';
+  let pushSubscription = null;
+  let pushStatus = '';
+  let pushBusy = false;
 
   const copy = key => text[key]?.[language === 'en' ? 1 : 0] || '';
+  const setHidden = (el, isHidden) => { if (el) el.hidden = Boolean(isHidden); };
+  const setDisabled = (el, isDisabled) => { if (el) el.disabled = Boolean(isDisabled); };
+  const setText = (el, value) => { if (el) el.textContent = value == null ? '' : String(value); };
+  const setAttr = (el, name, value) => { if (el && typeof el.setAttribute === 'function') el.setAttribute(name, String(value)); };
+  const toggleClass = (el, name, force) => { el?.classList?.toggle?.(name, Boolean(force)); };
+
+  function replaceChildrenSafe(container, children) {
+    if (!container) return;
+    if (typeof container.replaceChildren === 'function') {
+      container.replaceChildren(...children);
+    }
+  }
+
+  function makeEl(tag, className, textContent) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (textContent !== undefined) el.textContent = String(textContent ?? '');
+    return el;
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '';
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return String(iso);
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        return new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'ar-EG', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(parsed);
+      }
+    } catch {}
+    return parsed.toISOString().slice(0, 16).replace('T', ' ');
+  }
+
+  function formatMoney(amount) {
+    const num = Number(amount);
+    if (!Number.isFinite(num)) return '';
+    const formatted = Math.round(num).toLocaleString(language === 'en' ? 'en-US' : 'ar-EG');
+    return `${formatted} ${copy('currency')}`;
+  }
+
+  function statusLabel(rawStatus) {
+    const keyMap = {
+      pending: 'statusPending',
+      confirmed: 'statusConfirmed',
+      processing: 'statusProcessing',
+      shipped: 'statusShipped',
+      delivered: 'statusDelivered',
+      cancelled: 'statusCancelled',
+    };
+    const key = keyMap[String(rawStatus || '').toLowerCase()];
+    return key ? copy(key) : String(rawStatus || '');
+  }
+
+  function categoryLabel(rawCategory) {
+    const keyMap = {
+      order_update: 'catOrderUpdate',
+      support: 'catSupport',
+      promo: 'catPromo',
+      announcement: 'catAnnouncement',
+    };
+    const key = keyMap[String(rawCategory || '').toLowerCase()];
+    return key ? copy(key) : '';
+  }
+
+  function isIosDevice() {
+    if (typeof navigator === 'undefined') return false;
+    return /iPhone|iPad|iPod/.test(navigator.userAgent || '')
+      || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
+  }
+
+  function isPushBrowserSupported() {
+    return typeof navigator !== 'undefined'
+      && 'serviceWorker' in navigator
+      && typeof window !== 'undefined'
+      && 'PushManager' in window
+      && typeof Notification !== 'undefined';
+  }
+
+  function filteredMessages() {
+    if (activeMessageFilter === 'order_update') {
+      return messages.filter(msg => msg.category === 'order_update');
+    }
+    if (activeMessageFilter === 'promo') {
+      return messages.filter(msg => msg.category === 'promo' || msg.category === 'announcement');
+    }
+    return messages;
+  }
+
+  function unreadMessagesCount() {
+    return messages.reduce((sum, msg) => sum + (msg && msg.is_read === false ? 1 : 0), 0);
+  }
+
+  function renderBadges() {
+    const unread = unreadMessagesCount();
+    const unreadText = unread > 99 ? '99+' : String(unread);
+    const unreadBadge = $('#customerUnreadBadge');
+    setText(unreadBadge, unreadText);
+    setHidden(unreadBadge, unread === 0);
+
+    const msgTabBadge = $('#customerMessagesTabBadge');
+    setText(msgTabBadge, unreadText);
+    setHidden(msgTabBadge, unread === 0);
+
+    const ordersTabBadge = $('#customerOrdersTabBadge');
+    setText(ordersTabBadge, String(orders.length));
+    setHidden(ordersTabBadge, orders.length === 0);
+
+    const markAllBtn = $('#markAllMessagesRead');
+    setDisabled(markAllBtn, unread === 0 || busy);
+  }
+
+  function renderMessages() {
+    const list = $('#customerMessagesList');
+    const empty = $('#customerMessagesEmpty');
+    const feedbackEl = $('#customerMessagesFeedback');
+    const msgFeedbackText = copy(messagesFeedback);
+    setText(feedbackEl, msgFeedbackText);
+    setHidden(feedbackEl, !msgFeedbackText);
+
+    filterButtons.forEach(btn => {
+      const active = btn.dataset?.messageFilter === activeMessageFilter;
+      setAttr(btn, 'aria-pressed', active ? 'true' : 'false');
+    });
+
+    const visible = filteredMessages();
+    setHidden(empty, visible.length > 0);
+    if (typeof document.createElement !== 'function' || !list) return;
+
+    const cards = visible.map(msg => {
+      const safeCat = ALLOWED_CATEGORIES.has(msg.category) ? msg.category : 'announcement';
+      const card = makeEl('article', `customer-message-card${msg.is_read ? '' : ' is-unread'}`);
+
+      const header = makeEl('div', 'message-card-header');
+      const meta = makeEl('div', 'message-card-meta');
+      meta.appendChild(makeEl('span', `message-category-badge cat-${safeCat}`, categoryLabel(safeCat)));
+      if (!msg.is_read) {
+        meta.appendChild(makeEl('span', 'message-unread-pill', copy('msgNew')));
+      }
+      header.appendChild(meta);
+      if (msg.created_at) {
+        header.appendChild(makeEl('time', 'message-date', formatDateTime(msg.created_at)));
+      }
+      card.appendChild(header);
+
+      card.appendChild(makeEl('h3', 'message-title', msg.title || ''));
+      card.appendChild(makeEl('p', 'message-body', msg.body || ''));
+
+      if (msg.order_number || !msg.is_read) {
+        const actions = makeEl('div', 'message-card-actions');
+        if (msg.order_number) {
+          const orderBtn = makeEl('button', 'message-order-link', `${copy('viewOrderPrefix')} ${msg.order_number}`);
+          orderBtn.type = 'button';
+          orderBtn.addEventListener('click', () => {
+            highlightedOrderRef = String(msg.order_id || msg.order_number || '');
+            switchDashboardTab('orders', true);
+          });
+          actions.appendChild(orderBtn);
+        }
+        if (!msg.is_read && msg.id) {
+          const readBtn = makeEl('button', 'message-mark-read', copy('markRead'));
+          readBtn.type = 'button';
+          readBtn.addEventListener('click', () => { void markMessagesRead([msg.id]); });
+          actions.appendChild(readBtn);
+        }
+        card.appendChild(actions);
+      }
+      return card;
+    });
+
+    replaceChildrenSafe(list, cards);
+  }
+
+  function parseOrderItems(rawItems) {
+    if (Array.isArray(rawItems)) return rawItems;
+    if (typeof rawItems === 'string') {
+      try {
+        const parsed = JSON.parse(rawItems);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }
+
+  function renderOrders() {
+    const list = $('#customerOrdersList');
+    const empty = $('#customerOrdersEmpty');
+    const feedbackEl = $('#customerOrdersFeedback');
+    const feedbackText = copy(ordersFeedback);
+    setText(feedbackEl, feedbackText);
+    setHidden(feedbackEl, !feedbackText);
+
+    const claimToggle = $('#claimOrderToggle');
+    const claimForm = $('#claimOrderForm');
+    const claimSubmit = $('#claimOrderSubmit');
+    const claimFeedbackEl = $('#claimOrderFeedback');
+    setAttr(claimToggle, 'aria-expanded', claimFormOpen ? 'true' : 'false');
+    setHidden(claimForm, !claimFormOpen);
+    setDisabled(claimSubmit, claimBusy);
+    setText(claimSubmit, copy(claimBusy ? 'claimBusy' : 'claimSubmit'));
+    const claimText = copy(claimFeedback);
+    setText(claimFeedbackEl, claimText);
+    setHidden(claimFeedbackEl, !claimText);
+
+    setHidden(empty, orders.length > 0);
+    if (typeof document.createElement !== 'function' || !list) return;
+
+    const cards = orders.map(order => {
+      const normalizedStatus = String(order.status || 'pending').toLowerCase();
+      const safeStatus = ALLOWED_STATUSES.has(normalizedStatus) ? normalizedStatus : 'pending';
+      const isHighlighted = Boolean(highlightedOrderRef)
+        && (String(order.id) === highlightedOrderRef || String(order.order_number) === highlightedOrderRef);
+      const card = makeEl('article', `customer-order-card${isHighlighted ? ' is-highlighted' : ''}`);
+
+      const header = makeEl('div', 'order-card-header');
+      const numWrap = makeEl('div', 'order-card-id');
+      const numBdi = makeEl('bdi', 'order-num-pill', order.order_number || '—');
+      setAttr(numBdi, 'dir', 'ltr');
+      numWrap.appendChild(numBdi);
+      if (order.created_at) {
+        numWrap.appendChild(makeEl('time', 'order-date', formatDateTime(order.created_at)));
+      }
+      header.appendChild(numWrap);
+      header.appendChild(makeEl('span', `order-status-badge status-${safeStatus}`, statusLabel(order.status || 'pending')));
+      card.appendChild(header);
+
+      const items = parseOrderItems(order.items);
+      if (items.length > 0) {
+        const itemsList = makeEl('ul', 'order-items-list');
+        for (const item of items) {
+          if (!item || typeof item !== 'object') continue;
+          const row = makeEl('li', 'order-item-row');
+          const itemName = language === 'en'
+            ? (item.latin || item.name || copy('fragranceFallback'))
+            : (item.name || item.latin || copy('fragranceFallback'));
+          const size = item.selectedSize || item.selected_size;
+          const qty = Number(item.qty) > 0 ? Number(item.qty) : 1;
+          const labelParts = [itemName];
+          if (size) labelParts.push(`(${size})`);
+          labelParts.push(`× ${qty}`);
+
+          const mainLine = makeEl('div', 'order-item-main');
+          mainLine.appendChild(makeEl('span', 'order-item-name', labelParts.join(' ')));
+          const unitPrice = Number(item.price);
+          if (Number.isFinite(unitPrice) && unitPrice > 0) {
+            mainLine.appendChild(makeEl('span', 'order-item-price', formatMoney(unitPrice * qty)));
+          }
+          row.appendChild(mainLine);
+
+          if (item.is_custom_box && Array.isArray(item.box_items) && item.box_items.length > 0) {
+            row.appendChild(makeEl('small', 'order-box-items', item.box_items.join(' • ')));
+          }
+          itemsList.appendChild(row);
+        }
+        card.appendChild(itemsList);
+      }
+
+      const meta = makeEl('div', 'order-card-meta');
+      if (order.bosta_tracking_number) {
+        const trackRow = makeEl('div', 'order-tracking-row');
+        trackRow.appendChild(makeEl('span', 'order-meta-label', `${copy('trackingLabel')}: `));
+        const trackVal = makeEl('bdi', 'order-tracking-code', order.bosta_tracking_number);
+        setAttr(trackVal, 'dir', 'ltr');
+        trackRow.appendChild(trackVal);
+        meta.appendChild(trackRow);
+      }
+      if (order.address) {
+        meta.appendChild(makeEl('p', 'order-address', order.address));
+      }
+
+      const totals = makeEl('div', 'order-totals-row');
+      const subtotal = Number(order.total || 0);
+      const shippingFee = Number(order.bosta_checkout_fee || 0);
+      if (shippingFee > 0) {
+        totals.appendChild(makeEl('span', 'order-fee-breakdown', `${copy('subtotalLabel')}: ${formatMoney(subtotal)} • ${copy('shippingLabel')}: ${formatMoney(shippingFee)}`));
+        totals.appendChild(makeEl('strong', 'order-total-amount', `${copy('totalLabel')}: ${formatMoney(subtotal + shippingFee)}`));
+      } else {
+        totals.appendChild(makeEl('strong', 'order-total-amount', `${copy('totalLabel')}: ${formatMoney(subtotal)}`));
+      }
+      meta.appendChild(totals);
+      card.appendChild(meta);
+
+      return card;
+    });
+
+    replaceChildrenSafe(list, cards);
+  }
+
+  function renderPush() {
+    const btn = $('#customerPushBtn');
+    const feedback = $('#customerPushFeedback');
+    const iosGuide = $('#customerIosPushGuide');
+
+    const pushMessageKey = {
+      enabled: 'pushEnabled',
+      disabled: 'pushDisabled',
+      denied: 'pushDenied',
+      unverified: 'pushUnverified',
+      unavailable: 'pushUnavailable',
+      iosGuide: 'pushIosGuideNote',
+      iosGoogleOnly: 'pushIosGoogleOnly',
+      error: 'pushError',
+    }[pushStatus];
+
+    const feedbackText = pushMessageKey ? copy(pushMessageKey) : '';
+    setText(feedback, feedbackText);
+    setHidden(feedback, !feedbackText);
+
+    setText(btn, copy(pushSubscription ? 'pushDisable' : 'pushEnable'));
+    setDisabled(btn, pushBusy || !pushRegistration || mode !== 'profile');
+    setHidden(iosGuide, !(mode === 'profile' && pushStatus === 'iosGuide' && capabilities.emailPasswordExplicit === true));
+  }
+
+  function renderDashboard() {
+    dashboardTabs.forEach(tabBtn => {
+      const selected = tabBtn.dataset?.dashboardTab === activeTab;
+      setAttr(tabBtn, 'aria-selected', selected ? 'true' : 'false');
+    });
+    setHidden($('#customerMessagesView'), activeTab !== 'messages');
+    setHidden($('#customerOrdersView'), activeTab !== 'orders');
+    setHidden($('#customerSettingsView'), activeTab !== 'settings');
+    renderBadges();
+    renderMessages();
+    renderOrders();
+    renderPush();
+  }
 
   function render() {
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-    document.title = copy('pageTitle') + ' | Rou7 Perfume';
-    for (const element of document.querySelectorAll('[data-account-copy]')) element.textContent = copy(element.dataset.accountCopy);
-    for (const element of document.querySelectorAll('[data-account-label]')) element.setAttribute('aria-label', copy(element.dataset.accountLabel));
+    document.title = `${copy('pageTitle')} | Rou7 Perfume`;
+    for (const element of document.querySelectorAll('[data-account-copy]') || []) {
+      element.textContent = copy(element.dataset.accountCopy);
+    }
+    for (const element of document.querySelectorAll('[data-account-label]') || []) {
+      element.setAttribute('aria-label', copy(element.dataset.accountLabel));
+    }
+
+    const allowEmailPassword = capabilities.emailPassword !== false;
+    const isAuthEntryMode = mode === 'login' || mode === 'register';
+    const showGoogle = Boolean(auth && capabilities.google !== false && isAuthEntryMode);
+    const showEmailForm = mode !== 'profile' && (!isAuthEntryMode || allowEmailPassword);
+    const showTabs = isAuthEntryMode && allowEmailPassword;
+
     const [title, intro, action] = modes[mode];
-    $('#accountTitle').textContent = copy(title);
-    $('#accountIntro').textContent = copy(intro);
-    $('#accountFeedback').textContent = copy(status);
-    const showTabs = mode === 'register' || mode === 'login';
-    $('#accountTabs').hidden = !showTabs;
+    const resolvedIntro = isAuthEntryMode && !allowEmailPassword && capabilities.google === false
+      ? 'setup'
+      : mode === 'login' && !allowEmailPassword && capabilities.google !== false
+        ? 'googleOnlyIntro'
+        : intro;
+    setText($('#accountTitle'), copy(title));
+    setText($('#accountIntro'), copy(resolvedIntro));
+    setText($('#accountFeedback'), copy(status));
+
+    toggleClass($('#accountPanel'), 'is-authenticated', mode === 'profile');
+
+    const googleBtn = $('#accountGoogle');
+    setHidden(googleBtn, !showGoogle);
+    setDisabled(googleBtn, !showGoogle || busy);
+    setAttr(googleBtn, 'aria-label', copy('googleContinue'));
+    setHidden($('#accountAuthDivider'), !(showGoogle && showEmailForm));
+
+    setHidden($('#accountTabs'), !showTabs);
     tabs.forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.accountMode === mode));
       button.disabled = busy;
     });
-    $('#accountReset').hidden = mode !== 'login';
-    $('#accountReset').disabled = !auth || busy;
-    $('#accountBack').hidden = mode !== 'reset' && mode !== 'update';
-    $('#accountBack').disabled = busy;
-    $('#customerProfile').hidden = mode !== 'profile';
-    $('#customerSignOut').disabled = busy;
-    form.hidden = mode === 'profile';
+    setHidden($('#accountReset'), mode !== 'login' || !allowEmailPassword);
+    setDisabled($('#accountReset'), !auth || busy || !allowEmailPassword);
+    setHidden($('#accountBack'), mode !== 'reset' && mode !== 'update');
+    setDisabled($('#accountBack'), busy);
+    setHidden($('#customerProfile'), mode !== 'profile');
+    setDisabled($('#customerSignOut'), busy);
+
+    form.hidden = !showEmailForm;
     $('#accountEmailField').hidden = mode === 'update';
     $('#accountPasswordField').hidden = mode === 'reset';
-    email.disabled = !auth || busy || mode === 'update';
-    password.disabled = !auth || busy || mode === 'reset';
+    email.disabled = !auth || busy || !showEmailForm || mode === 'update';
+    password.disabled = !auth || busy || !showEmailForm || mode === 'reset';
     password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
     password.minLength = mode === 'register' || mode === 'update' ? 8 : 0;
     submit.textContent = copy(busy && auth ? 'busy' : action);
-    submit.disabled = !auth || busy;
+    submit.disabled = !auth || busy || !showEmailForm;
+
+    if (mode === 'profile') {
+      renderDashboard();
+    } else {
+      setHidden($('#customerIosPushGuide'), true);
+    }
+  }
+
+  function cleanupInboxChannel() {
+    if (!inboxChannel) return;
+    const ch = inboxChannel;
+    inboxChannel = null;
+    try {
+      if (typeof supabaseClient?.removeChannel === 'function') {
+        void supabaseClient.removeChannel(ch);
+      } else if (typeof ch.unsubscribe === 'function') {
+        void ch.unsubscribe();
+      }
+    } catch {}
+  }
+
+  function clearDashboardState() {
+    dashboardVersion += 1;
+    pushVersion += 1;
+    cleanupInboxChannel();
+    messages = [];
+    orders = [];
+    messagesFeedback = '';
+    ordersFeedback = '';
+    claimFormOpen = false;
+    claimFeedback = '';
+    claimBusy = false;
+    highlightedOrderRef = '';
+    pushRegistration = null;
+    pushPublicKey = '';
+    pushSubscription = null;
+    pushStatus = '';
+    pushBusy = false;
+    replaceChildrenSafe($('#customerMessagesList'), []);
+    replaceChildrenSafe($('#customerOrdersList'), []);
   }
 
   function show(next, feedback = '') {
     mode = next;
     status = feedback;
     password.value = '';
-    if (next !== 'profile') $('#customerEmail').textContent = '';
+    if (next !== 'profile') {
+      clearDashboardState();
+      setText($('#customerEmail'), '');
+    }
+    render();
+  }
+
+  function switchDashboardTab(nextTab, syncUrl = false) {
+    if (!VALID_TABS.has(nextTab)) return;
+    activeTab = nextTab;
+    if (syncUrl) {
+      try { history.replaceState(null, '', `${callback.pathname}#${activeTab}`); } catch {}
+    }
     render();
   }
 
@@ -117,14 +637,226 @@
     })[error?.code] || fallback;
   }
 
+  async function getCustomerAccessToken() {
+    if (typeof auth?.getSession !== 'function') return '';
+    try {
+      const { data } = await auth.getSession();
+      return data?.session?.access_token || '';
+    } catch {
+      return '';
+    }
+  }
+
+  async function requestCustomerPush(action, data = {}) {
+    const accessToken = await getCustomerAccessToken();
+    if (!accessToken) throw new Error('Customer session required');
+    const res = await fetch('/api/order-notifications', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ action, ...data }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error('Could not update customer push notifications');
+    return res.json();
+  }
+
+  async function initCustomerPush(version) {
+    pushRegistration = null;
+    pushPublicKey = '';
+    pushSubscription = null;
+    pushStatus = '';
+    renderPush();
+
+    if (!capabilities.pushEnabled) {
+      pushStatus = 'unavailable';
+      renderPush();
+      return;
+    }
+
+    if (!isPushBrowserSupported()) {
+      if (isIosDevice()) {
+        pushStatus = capabilities.emailPasswordExplicit === true ? 'iosGuide' : 'iosGoogleOnly';
+      } else {
+        pushStatus = 'unavailable';
+      }
+      renderPush();
+      return;
+    }
+
+    try {
+      const settings = await requestCustomerPush('customer-settings');
+      if (version !== pushVersion || mode !== 'profile') return;
+      if (!settings?.enabled || !settings?.publicKey) {
+        pushStatus = 'unavailable';
+        renderPush();
+        return;
+      }
+      await navigator.serviceWorker.register('/order-notification-sw.js');
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (version !== pushVersion || mode !== 'profile') return;
+      pushPublicKey = settings.publicKey;
+      pushRegistration = registration;
+      pushSubscription = subscription || null;
+      pushStatus = pushSubscription ? 'enabled' : '';
+    } catch {
+      if (version !== pushVersion || mode !== 'profile') return;
+      pushStatus = 'unavailable';
+    }
+    renderPush();
+  }
+
+  async function cleanupPushBeforeSignOut() {
+    try {
+      let sub = pushSubscription;
+      if (!sub && typeof navigator !== 'undefined' && navigator.serviceWorker) {
+        const reg = pushRegistration
+          || (typeof navigator.serviceWorker.getRegistration === 'function'
+            ? await navigator.serviceWorker.getRegistration('/order-notification-sw.js').catch(() => null)
+            : null);
+        if (reg?.pushManager && typeof reg.pushManager.getSubscription === 'function') {
+          sub = await reg.pushManager.getSubscription().catch(() => null);
+        }
+      }
+      if (sub?.endpoint) {
+        await requestCustomerPush('customer-unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
+        if (typeof sub.unsubscribe === 'function') {
+          await sub.unsubscribe().catch(() => {});
+        }
+      }
+    } catch {}
+    pushSubscription = null;
+  }
+
+  function handleRealtimeMessageInsert(record) {
+    if (!record?.id || mode !== 'profile') return;
+    if (messages.some(item => item.id === record.id)) return;
+    messages = [record, ...messages];
+    renderDashboard();
+    if (typeof window !== 'undefined') void window.RoohCustomerSession?.refreshAccountIndicator?.();
+  }
+
+  function handleRealtimeMessageUpdate(record) {
+    if (!record?.id || mode !== 'profile') return;
+    let updated = false;
+    messages = messages.map(item => {
+      if (item.id === record.id) {
+        updated = true;
+        return { ...item, ...record };
+      }
+      return item;
+    });
+    if (updated) {
+      renderDashboard();
+      if (typeof window !== 'undefined') void window.RoohCustomerSession?.refreshAccountIndicator?.();
+    }
+  }
+
+  function subscribeToInboxRealtime(userId) {
+    cleanupInboxChannel();
+    if (!userId || typeof supabaseClient?.channel !== 'function') return;
+    try {
+      const channel = supabaseClient.channel(`customer-inbox-${userId}`);
+      if (!channel || typeof channel.on !== 'function') return;
+      inboxChannel = channel
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'customer_messages', filter: `user_id=eq.${userId}` },
+          payload => handleRealtimeMessageInsert(payload?.new),
+        )
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'customer_messages', filter: `user_id=eq.${userId}` },
+          payload => handleRealtimeMessageUpdate(payload?.new),
+        );
+      if (typeof inboxChannel?.subscribe === 'function') {
+        inboxChannel.subscribe();
+      }
+    } catch {}
+  }
+
+  async function loadCustomerOrders(version = dashboardVersion) {
+    if (typeof supabaseClient?.rpc !== 'function') return;
+    try {
+      const { data, error } = await supabaseClient.rpc('get_customer_orders');
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      if (error) {
+        ordersFeedback = 'unavailable';
+      } else {
+        orders = Array.isArray(data) ? data : [];
+        ordersFeedback = '';
+      }
+    } catch {
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      ordersFeedback = 'unavailable';
+    }
+    renderDashboard();
+  }
+
+  async function loadCustomerMessages(version = dashboardVersion) {
+    if (typeof supabaseClient?.from !== 'function') return;
+    try {
+      const { data, error } = await supabaseClient
+        .from('customer_messages')
+        .select('id, order_id, order_number, category, title, body, is_read, read_at, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      if (error) {
+        messagesFeedback = 'unavailable';
+      } else {
+        messages = Array.isArray(data) ? data : [];
+        messagesFeedback = '';
+      }
+    } catch {
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      messagesFeedback = 'unavailable';
+    }
+    renderDashboard();
+  }
+
+  async function markMessagesRead(messageIds = null) {
+    if (typeof supabaseClient?.rpc !== 'function' || mode !== 'profile') return;
+    const version = dashboardVersion;
+    const targetIds = Array.isArray(messageIds) && messageIds.length > 0 ? messageIds : null;
+    try {
+      const { error } = await supabaseClient.rpc('mark_customer_messages_read', {
+        p_message_ids: targetIds,
+      });
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      if (error) {
+        messagesFeedback = 'unavailable';
+        renderMessages();
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const targetSet = targetIds ? new Set(targetIds) : null;
+      messages = messages.map(msg => (
+        !msg.is_read && (!targetSet || targetSet.has(msg.id))
+          ? { ...msg, is_read: true, read_at: msg.read_at || nowIso }
+          : msg
+      ));
+      messagesFeedback = '';
+      renderDashboard();
+      if (typeof window !== 'undefined') void window.RoohCustomerSession?.refreshAccountIndicator?.();
+    } catch {
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      messagesFeedback = 'unavailable';
+      renderMessages();
+    }
+  }
+
   async function showUser(user, recovering = false) {
-    if (!user?.email_confirmed_at || !user.email) {
+    if (!user?.email_confirmed_at || !user.email || user.is_anonymous === true) {
       await auth.signOut({ scope: 'local' });
       show('login', 'verifyEmail');
       return;
     }
     const { role, roles } = user.app_metadata || {};
-    if (String(role).toLowerCase() === 'admin' || (Array.isArray(roles) && roles.some(role => String(role).toLowerCase() === 'admin'))) {
+    if (String(role).toLowerCase() === 'admin' || (Array.isArray(roles) && roles.some(entry => String(entry).toLowerCase() === 'admin'))) {
       await auth.signOut({ scope: 'local' });
       show('login', 'staff');
       return;
@@ -133,19 +865,53 @@
       show('update');
       return;
     }
-    $('#customerEmail').textContent = user.email;
+
+    setText($('#customerEmail'), user.email);
     show('profile');
+
+    const dVersion = ++dashboardVersion;
+    const pVersion = ++pushVersion;
+    subscribeToInboxRealtime(user.id);
+    void Promise.allSettled([
+      loadCustomerOrders(dVersion),
+      loadCustomerMessages(dVersion),
+      initCustomerPush(pVersion),
+    ]);
   }
 
   for (const button of tabs) {
     button.addEventListener('click', () => show(button.dataset.accountMode, auth ? '' : status));
   }
+  for (const button of dashboardTabs) {
+    button.addEventListener('click', () => {
+      const nextTab = button.dataset?.dashboardTab;
+      if (nextTab) switchDashboardTab(nextTab, true);
+    });
+  }
+  for (const button of filterButtons) {
+    button.addEventListener('click', () => {
+      const filter = button.dataset?.messageFilter;
+      if (!VALID_FILTERS.has(filter)) return;
+      activeMessageFilter = filter;
+      renderMessages();
+    });
+  }
+
   $('#accountReset').addEventListener('click', () => show('reset'));
   $('#accountLanguage').addEventListener('click', () => {
     language = language === 'ar' ? 'en' : 'ar';
     try { localStorage.setItem('rooh-lang', language); } catch {}
     render();
   });
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('hashchange', () => {
+      const candidate = String(location.hash || '').replace(/^#/, '').toLowerCase();
+      if (VALID_TABS.has(candidate) && mode === 'profile') {
+        switchDashboardTab(candidate, false);
+      }
+    });
+  }
 
   async function withBusy(action) {
     if (!auth || busy) return;
@@ -156,6 +922,16 @@
     finally { busy = false; render(); }
   }
 
+  $('#accountGoogle')?.addEventListener('click', () => withBusy(async () => {
+    const { error } = await auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: callback.href },
+    });
+    if (error) {
+      status = feedbackFor(error, 'unavailable');
+    }
+  }));
+
   $('#accountBack').addEventListener('click', () => withBusy(async () => {
     if (mode === 'update') {
       const { error } = await auth.signOut({ scope: 'local' });
@@ -165,10 +941,120 @@
   }));
 
   $('#customerSignOut').addEventListener('click', () => withBusy(async () => {
+    dashboardVersion += 1;
+    pushVersion += 1;
+    cleanupInboxChannel();
+    await cleanupPushBeforeSignOut();
     const { error } = await auth.signOut({ scope: 'local' });
     if (error) { status = 'unavailable'; return; }
     show('login');
+    if (typeof window !== 'undefined') void window.RoohCustomerSession?.refreshAccountIndicator?.();
   }));
+
+  $('#markAllMessagesRead')?.addEventListener('click', () => {
+    void markMessagesRead(null);
+  });
+
+  $('#claimOrderToggle')?.addEventListener('click', () => {
+    claimFormOpen = !claimFormOpen;
+    if (!claimFormOpen) claimFeedback = '';
+    renderOrders();
+  });
+
+  $('#claimOrderForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (claimBusy || mode !== 'profile' || typeof supabaseClient?.rpc !== 'function') return;
+    const claimForm = $('#claimOrderForm');
+    const orderNumber = String(claimForm?.elements?.orderNumber?.value ?? $('#claimOrderNumber')?.value ?? '').trim();
+    const phone = String(claimForm?.elements?.phone?.value ?? $('#claimOrderPhone')?.value ?? '').trim();
+    if (!orderNumber || !phone) return;
+
+    const version = dashboardVersion;
+    claimBusy = true;
+    claimFeedback = '';
+    renderOrders();
+    try {
+      const { data, error } = await supabaseClient.rpc('claim_customer_order', {
+        p_order_number: orderNumber,
+        p_phone: phone,
+      });
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      if (error) {
+        const msg = `${error.code || ''} ${error.message || ''}`;
+        claimFeedback = /RATE_LIMITED/i.test(msg) || error.status === 429 ? 'claimRateLimited' : 'unavailable';
+        return;
+      }
+      if (data?.linked === true) {
+        claimFeedback = 'claimSuccess';
+        if (typeof claimForm?.reset === 'function') claimForm.reset();
+        if ($('#claimOrderNumber')) $('#claimOrderNumber').value = '';
+        if ($('#claimOrderPhone')) $('#claimOrderPhone').value = '';
+        await Promise.allSettled([
+          loadCustomerOrders(version),
+          loadCustomerMessages(version),
+        ]);
+        if (typeof window !== 'undefined') void window.RoohCustomerSession?.refreshAccountIndicator?.();
+      } else {
+        claimFeedback = 'claimMismatch';
+      }
+    } catch {
+      if (version !== dashboardVersion || mode !== 'profile') return;
+      claimFeedback = 'unavailable';
+    } finally {
+      if (version === dashboardVersion) {
+        claimBusy = false;
+        renderOrders();
+      }
+    }
+  });
+
+  $('#customerPushBtn')?.addEventListener('click', async () => {
+    if (!pushRegistration || pushBusy || mode !== 'profile') return;
+    const version = pushVersion;
+    pushBusy = true;
+    renderPush();
+    try {
+      if (pushSubscription) {
+        const device = pushSubscription;
+        await requestCustomerPush('customer-unsubscribe', { endpoint: device.endpoint });
+        if (typeof device.unsubscribe === 'function') {
+          await device.unsubscribe();
+        }
+        if (version !== pushVersion || mode !== 'profile') return;
+        pushSubscription = null;
+        pushStatus = 'disabled';
+      } else {
+        const device = await pushRegistration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: pushPublicKey,
+        });
+        try {
+          if (version !== pushVersion || mode !== 'profile') throw new Error('Customer session ended');
+          const subscriptionPayload = typeof device.toJSON === 'function' ? device.toJSON() : device;
+          const result = await requestCustomerPush('customer-subscribe', {
+            subscription: subscriptionPayload,
+            language,
+          });
+          if (version !== pushVersion || mode !== 'profile') return;
+          pushSubscription = device;
+          pushStatus = result?.testAccepted ? 'enabled' : 'unverified';
+        } catch (err) {
+          if (typeof device?.unsubscribe === 'function') {
+            await device.unsubscribe().catch(() => {});
+          }
+          throw err;
+        }
+      }
+    } catch {
+      if (version !== pushVersion || mode !== 'profile') return;
+      pushStatus = typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'denied' : 'error';
+    } finally {
+      if (version === pushVersion) {
+        pushBusy = false;
+        renderPush();
+      }
+    }
+  });
 
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -202,15 +1088,30 @@
     try {
       const settings = await fetch('/api/customer-accounts', { signal: AbortSignal.timeout(6000) });
       if (!settings.ok) { status = 'unavailable'; return; }
-      if ((await settings.json()).enabled !== true) { status = 'setup'; return; }
+      const settingsJson = await settings.json();
+      if (settingsJson?.enabled !== true) { status = 'setup'; return; }
+      capabilities = {
+        enabled: true,
+        google: settingsJson.google !== false,
+        emailPassword: settingsJson.emailPassword !== false,
+        emailPasswordExplicit: settingsJson.emailPassword === true,
+        pushEnabled: settingsJson.pushEnabled === true,
+      };
       const config = window.RoohConstants;
-      auth = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON, {
+      supabaseClient = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON, {
         auth: { storageKey: 'rou7-customer-session-v1', flowType: 'pkce', detectSessionInUrl: false },
-      }).auth;
-      auth.onAuthStateChange(event => {
-        if (event === 'SIGNED_OUT' && !busy) show('login');
       });
-      if (linkError || (isRecoveryCallback && !authCode)) { status = 'expired'; return; }
+      auth = supabaseClient.auth;
+      auth.onAuthStateChange(event => {
+        if (event === 'SIGNED_OUT' && !busy) {
+          show('login');
+          if (typeof window !== 'undefined') void window.RoohCustomerSession?.refreshAccountIndicator?.();
+        }
+      });
+      if (linkError || (isRecoveryCallback && !authCode)) {
+        status = rawErrorCode === 'access_denied' && !isRecoveryCallback ? 'oauthCancelled' : 'expired';
+        return;
+      }
       if (authCode) {
         const { data, error } = await auth.exchangeCodeForSession(authCode, flowId ? { flowId } : undefined);
         if (error) { status = 'expired'; return; }

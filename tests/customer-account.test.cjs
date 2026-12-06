@@ -8,7 +8,7 @@ const script = fs.readFileSync(path.join(__dirname, '../customer-account.js'), '
 const email = 'shopper@example.test';
 const customer = { email, email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} };
 
-function screen({ enabled = true, url = 'https://shop.example.test/account.html', user = null, methods = {} } = {}) {
+function screen({ enabled = true, capabilities = null, url = 'https://shop.example.test/account.html', user = null, methods = {} } = {}) {
   const calls = [];
   const nodes = new Map();
   function node(selector) {
@@ -18,7 +18,7 @@ function screen({ enabled = true, url = 'https://shop.example.test/account.html'
         value: '', textContent: '', hidden: false, disabled: false, dataset: {},
         addEventListener: (event, handler) => events.set(event, handler),
         setAttribute() {},
-        fire: event => events.get(event)({ preventDefault() {} }),
+        fire: event => events.get(event)?.({ preventDefault() {} }),
       });
     }
     return nodes.get(selector);
@@ -29,10 +29,12 @@ function screen({ enabled = true, url = 'https://shop.example.test/account.html'
   register.dataset.accountMode = 'register';
   const auth = {
     getUser: async () => ({ data: { user } }),
+    getSession: async () => ({ data: { session: user ? { access_token: 'customer-token', user } : null } }),
     onAuthStateChange() {},
     signUp: async data => { calls.push(['signup', data]); return { data: { user } }; },
     signOut: async data => { calls.push(['signout', data.scope]); return {}; },
     signInWithPassword: async data => { calls.push(['login', data.email]); return { data: { user: customer } }; },
+    signInWithOAuth: async data => { calls.push(['oauth', data]); return { data: { url: 'https://auth.example.test/authorize' } }; },
     exchangeCodeForSession: async code => { calls.push(['exchange', code]); return { data: { user: customer } }; },
     updateUser: async data => { calls.push(['update', data.password.length]); return {}; },
     ...methods,
@@ -43,7 +45,7 @@ function screen({ enabled = true, url = 'https://shop.example.test/account.html'
     location: { href: url },
     history: { replaceState: (_data, _title, href) => calls.push(['clean-url', href]) },
     localStorage: { getItem: () => 'en', setItem() {} },
-    fetch: async () => ({ ok: true, json: async () => ({ enabled }) }),
+    fetch: async () => ({ ok: true, json: async () => (capabilities || { enabled }) }),
     window: {
       RoohConstants: { SUPABASE_URL: 'https://auth.example.test', SUPABASE_ANON: 'public-key' },
       supabase: { createClient: (_url, _key, options) => {
@@ -117,4 +119,43 @@ test('a PKCE recovery link is removed from the address and revokes sessions afte
   await page.ready();
   assert.deepEqual(page.calls.at(-1), ['signout', 'global']);
   assert.match(page.node('#accountFeedback').textContent, /Password saved/);
+});
+
+test('Google OAuth button invokes signInWithOAuth with /account.html redirect and OAuth ?code= callback signs customer in', async () => {
+  const page = screen({ capabilities: { enabled: true, google: true, emailPassword: true, pushEnabled: false } });
+  await page.ready();
+  assert.equal(page.node('#accountGoogle').hidden, false);
+  assert.equal(page.node('#accountGoogle').disabled, false);
+
+  await page.node('#accountGoogle').fire('click');
+  await page.ready();
+  const oauthCall = page.calls.find(call => call[0] === 'oauth');
+  assert.ok(oauthCall, 'clicking #accountGoogle should invoke signInWithOAuth');
+  assert.deepEqual(JSON.parse(JSON.stringify(oauthCall[1])), {
+    provider: 'google',
+    options: { redirectTo: 'https://shop.example.test/account.html' },
+  });
+
+  const callbackPage = screen({
+    url: 'https://shop.example.test/account.html?code=oauth-code',
+    capabilities: { enabled: true, google: true, emailPassword: false, pushEnabled: false },
+  });
+  await callbackPage.ready();
+  assert.deepEqual(callbackPage.calls[0], ['clean-url', '/account.html']);
+  assert.ok(callbackPage.calls.some(call => call[0] === 'exchange' && call[1] === 'oauth-code'));
+  assert.equal(callbackPage.node('#customerProfile').hidden, false);
+  assert.equal(callbackPage.node('#customerEmail').textContent, email);
+  assert.equal(callbackPage.node('#accountGoogle').hidden, true);
+});
+
+test('email/password form hides when emailPassword capability is false while Google OAuth stays available', async () => {
+  const page = screen({
+    capabilities: { enabled: true, google: true, emailPassword: false, pushEnabled: false },
+  });
+  await page.ready();
+  assert.equal(page.node('#customerAccountForm').hidden, true);
+  assert.equal(page.node('#accountTabs').hidden, true);
+  assert.equal(page.node('#accountReset').hidden, true);
+  assert.equal(page.node('#accountGoogle').hidden, false);
+  assert.equal(page.node('#accountGoogle').disabled, false);
 });
