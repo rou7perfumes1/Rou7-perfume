@@ -1866,3 +1866,80 @@ body:not(.admin-authenticated) .tessel-bottom-dock {
     transition: none !important;
   }
 }
+
+/* ── Glass material system (mirrors the storefront) ──────────────────────────
+   Liquid glass (liquid-glass.js mounts a refraction lens, html.cool-liquid,
+   Chromium only) on floating chrome; panels, bento and stat cards stay frosted.
+   Clear liquid: topbar pill. Dark liquid: desktop rail, bottom dock.
+   Thick liquid (lens + frost for forms): sign-in card, mobile menu, modals. */
+/* Each surface gets its own lens; non-inheriting so nested surfaces don't reuse a parent's */
+@property --cool-lens { syntax: '*'; inherits: false; }
+
+:root {
+  --tessel-glass-rim:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 22px rgba(255, 255, 255, 0.32);
+  --tessel-glass-rim-dark:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.35),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.12);
+  --tessel-glass-sheen: linear-gradient(140deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 28%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 255, 255, 0.2) 100%);
+  --tessel-glass-sheen-dark: linear-gradient(140deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 30%, transparent 70%, rgba(255, 255, 255, 0.1) 100%);
+}
+
+/* Fine silk threads over the studio light: something for the lens to bend */
+html:has(.admin-main) body::before {
+  background:
+    repeating-linear-gradient(118deg, transparent 0 22px, rgba(255, 255, 255, 0.5) 22px 23.5px, transparent 23.5px 41px, rgba(19, 70, 63, 0.07) 41px 42.5px),
+    linear-gradient(112deg, transparent 0%, transparent 28%, rgba(22, 32, 29, 0.045) 31%, rgba(22, 32, 29, 0.06) 44%, transparent 49%, transparent 66%, rgba(255, 255, 255, 0.26) 72%, transparent 82%);
+}
+
+html.cool-liquid body.admin-authenticated .admin-topbar {
+  background: var(--tessel-glass-sheen), rgba(249, 250, 249, 0.42) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(170%) brightness(1.04) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(170%) brightness(1.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  box-shadow: var(--tessel-glass-rim), var(--tessel-shadow-pill) !important;
+}
+
+html.cool-liquid .tessel-bottom-dock {
+  background: var(--tessel-glass-sheen-dark), rgba(30, 40, 38, 0.6) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(150%) brightness(0.92) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(150%) brightness(0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: var(--tessel-glass-rim-dark), var(--tessel-shadow-dock) !important;
+}
+
+html.cool-liquid :is(.admin-auth-card, .modal-card) {
+  background: var(--tessel-glass-sheen), rgba(250, 252, 251, 0.62) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(16px) saturate(165%) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(16px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: var(--tessel-glass-rim), var(--tessel-shadow-shell) !important;
+}
+
+@media (min-width: 851px) {
+  html.cool-liquid body.admin-authenticated .admin-sidebar {
+    background: var(--tessel-glass-sheen-dark), rgba(30, 40, 38, 0.62) !important;
+    backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(150%) brightness(0.92) !important;
+    -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(150%) brightness(0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    box-shadow: var(--tessel-glass-rim-dark), var(--tessel-shadow-dock) !important;
+  }
+}
+
+@media (max-width: 850px) {
+  html.cool-liquid .admin-menu-dialog {
+    background: var(--tessel-glass-sheen), rgba(249, 250, 249, 0.66) !important;
+    backdrop-filter: var(--cool-lens, blur(0px)) blur(16px) saturate(165%) !important;
+    -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(16px) saturate(165%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.65) !important;
+    box-shadow: var(--tessel-glass-rim), var(--tessel-shadow-shell) !important;
+  }
+
+  /* Sidebar sits inside the menu sheet here: one lens is enough */
+  html.cool-liquid .admin-menu-dialog .admin-sidebar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

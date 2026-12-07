@@ -609,6 +609,8 @@
     syncRailTooltips();
     mirrorBadges();
     initCountUpObservers();
+    // Liquid glass lens on floating chrome (liquid-glass.js); panels and cards stay frosted
+    window.RoohLiquidGlass?.mount('.admin-topbar, .admin-sidebar, .tessel-bottom-dock, .admin-auth-card, .admin-menu-dialog, .modal-card');
 
     // Restore pinned expanded rail preference safely
     try {
