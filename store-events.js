@@ -86,7 +86,8 @@
       if (typeof globalThis.crypto?.getRandomValues === 'function') {
         const arr = new Uint32Array(2);
         globalThis.crypto.getRandomValues(arr);
-        return String((arr[0] % 9000000000) + 1000000000);
+        const num = ((BigInt(arr[0]) << 32n) | BigInt(arr[1])) % 9000000000n + 1000000000n;
+        return num.toString();
       }
     } catch (_) {}
     return String(Math.floor(1000000000 + Math.random() * 9000000000));
@@ -207,7 +208,7 @@
       }
 
       const pid = sanitizeId(item.id);
-      if (!pid) continue;
+      if (!pid || item.is_custom_box || /^gift_tier_/i.test(pid)) continue;
       if (!seen.has(pid) && ids.length < 50) {
         seen.add(pid);
         ids.push(pid);
@@ -432,8 +433,9 @@
 
   function markCheckoutTransition(cartSummary = {}) {
     const eventId = createEventId();
+    const dispatched = state === 'ready';
     try {
-      sessionStorage.setItem(CHECKOUT_DEDUP_KEY, JSON.stringify({ eventId, ts: Date.now() }));
+      sessionStorage.setItem(CHECKOUT_DEDUP_KEY, JSON.stringify({ eventId, ts: Date.now(), dispatched }));
     } catch (_) {}
     enqueueOrDispatch({
       eventName: 'InitiateCheckout',
@@ -451,7 +453,7 @@
         const parsed = JSON.parse(raw);
         const ts = Number(parsed?.ts);
         const age = Date.now() - ts;
-        if (Number.isFinite(ts) && age >= -1000 && age <= CHECKOUT_DEDUP_TTL_MS) {
+        if (parsed?.dispatched === true && Number.isFinite(ts) && age >= -1000 && age <= CHECKOUT_DEDUP_TTL_MS) {
           suppressDuplicate = true;
         }
       }

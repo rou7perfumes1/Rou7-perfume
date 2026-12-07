@@ -116,7 +116,7 @@ function buildPurchaseContent(items) {
     }
 
     const itemId = String(item.id ?? '').trim();
-    if (!itemId) continue;
+    if (!itemId || item.is_custom_box || /^gift_tier_/i.test(itemId)) continue;
 
     uniqueIds.add(itemId);
     const rawPrice = Number(item.price);
@@ -198,6 +198,7 @@ export async function sendMetaCapiEvents(events, config, fetchImpl = globalThis.
       body: JSON.stringify(payload),
     });
     if (!result?.ok) {
+      await result?.body?.cancel?.().catch(() => {});
       console.warn('Meta CAPI request returned non-OK status');
       return { ok: false, status: result?.status || 0 };
     }

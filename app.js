@@ -4293,7 +4293,19 @@
     if (input.value.trim()) renderSearchDropdown(input.value.trim());
   });
 
+  let metaSearchTimer = null;
+  let lastMetaTrackedQuery = '';
+
+  function resetMetaSearchState() {
+    if (metaSearchTimer) {
+      clearTimeout(metaSearchTimer);
+      metaSearchTimer = null;
+    }
+    lastMetaTrackedQuery = '';
+  }
+
   $('#searchClose')?.addEventListener('click', () => {
+    resetMetaSearchState();
     closeHeaderSearch(true);
     const input = $('#searchInput');
     if (input) input.value = '';
@@ -4302,9 +4314,6 @@
     query = '';
     renderProducts();
   });
-
-  let metaSearchTimer = null;
-  let lastMetaTrackedQuery = '';
 
   function scheduleMetaSearch(rawQuery) {
     clearTimeout(metaSearchTimer);
@@ -4328,9 +4337,7 @@
   }
 
   $('#searchClearBtn')?.addEventListener('click', () => {
-    clearTimeout(metaSearchTimer);
-    metaSearchTimer = null;
-    lastMetaTrackedQuery = '';
+    resetMetaSearchState();
     const input = $('#searchInput');
     if (input) input.value = '';
     query = '';
@@ -4385,9 +4392,7 @@
   // Reset search button listener in product grid
   $('#productGrid')?.addEventListener('click', e => {
     if (e.target.closest('#btnResetSearchGrid')) {
-      clearTimeout(metaSearchTimer);
-      metaSearchTimer = null;
-      lastMetaTrackedQuery = '';
+      resetMetaSearchState();
       const input = $('#searchInput');
       if (input) input.value = '';
       const clearBtn = $('#searchClearBtn');

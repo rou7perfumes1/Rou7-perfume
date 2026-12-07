@@ -153,6 +153,19 @@ test('buildMetaPurchasePayload builds deduplicated subtotal-only Purchase event 
   assert.equal(emptyPayload.custom_data.num_items, 0);
   assert.deepEqual(emptyPayload.custom_data.content_ids, []);
   assert.deepEqual(emptyPayload.custom_data.contents, []);
+
+  // Synthetic gift_tier_* and empty is_custom_box items are excluded from content_ids/contents
+  const syntheticPayload = buildMetaPurchasePayload('RO-100004', {
+    total: 7200,
+    items: [
+      { id: 'gift_tier_2', is_custom_box: true, perfume_ids: [], qty: 1, price: 2800 },
+      { id: 'gift_tier_3', qty: 1, price: 3900 },
+      { id: prodA, qty: 1, price: 500 },
+    ],
+  }, nowMs);
+  assert.deepEqual(syntheticPayload.custom_data.content_ids, [prodA]);
+  assert.deepEqual(syntheticPayload.custom_data.contents, [{ id: prodA, quantity: 1, item_price: 500 }]);
+  assert.equal(syntheticPayload.custom_data.num_items, 3);
 });
 
 test('sendMetaCapiEvents dispatches Graph API v27.0 payload and isolates errors without leaking tokens', async t => {
@@ -195,12 +208,22 @@ test('sendMetaCapiEvents dispatches Graph API v27.0 payload and isolates errors 
   const warnings = [];
   t.mock.method(console, 'warn', (...args) => warnings.push(args.join(' ')));
 
+  let failBodyCancelled = false;
   const httpFail = await sendMetaCapiEvents([sampleEvent], {
     pixelId: '123456789012345',
     capiToken: token,
     testEventCode: '',
-  }, async () => new Response('upstream error', { status: 500 }));
+  }, async () => ({
+    ok: false,
+    status: 500,
+    body: {
+      cancel: async () => {
+        failBodyCancelled = true;
+      },
+    },
+  }));
   assert.equal(httpFail.ok, false);
+  assert.equal(failBodyCancelled, true);
 
   const networkFail = await sendMetaCapiEvents([sampleEvent], {
     pixelId: '123456789012345',
@@ -644,6 +667,19 @@ test('GET /api/meta-catalog emits UTF-8 RSS 2.0 XML with spotlight pricing, reso
         price: 1200,
         in_stock: true,
       },
+      {
+        id: '55555555-5555-4555-8555-555555555555',
+        name: 'عطر صور متطابقة',
+        latin: 'Dedup Images',
+        brand: 'rou7',
+        category: 'unisex',
+        price: 1100,
+        in_stock: true,
+        image_url: './assets/products/2-pn.webp',
+        notes: JSON.stringify({
+          images: ['assets/products/2-pn.webp', 'assets/branding/logo-light.png'],
+        }),
+      },
     ],
   });
 
@@ -682,7 +718,7 @@ test('GET /api/meta-catalog emits UTF-8 RSS 2.0 XML with spotlight pricing, reso
 
   // Extract items cleanly
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => m[1]);
-  assert.equal(items.length, 4);
+  assert.equal(items.length, 5);
 
   const itemSpotlight = items[0];
   assert.match(itemSpotlight, new RegExp(`<g:id>${prodSpotlight}</g:id>`));
@@ -720,6 +756,13 @@ test('GET /api/meta-catalog emits UTF-8 RSS 2.0 XML with spotlight pricing, reso
   const itemNoImage = items[3];
   assert.match(itemNoImage, /<g:image_link>https:\/\/rou7-perfumes\.vercel\.app\/assets\/branding\/logo-light\.png<\/g:image_link>/);
   assert.match(itemNoImage, /<g:custom_label_0>unisex<\/g:custom_label_0>/);
+
+  // ./assets/... and assets/... resolve to the same canonical path and must not duplicate
+  const itemDedup = items[4];
+  const dedupAdditional = [...itemDedup.matchAll(/<g:additional_image_link>(.*?)<\/g:additional_image_link>/g)].map(m => m[1]);
+  assert.deepEqual(dedupAdditional, [
+    'https://rou7-perfumes.vercel.app/catalog-image/55555555-5555-4555-8555-555555555555.jpg?idx=1',
+  ]);
 
   // Non-GET/HEAD rejected cleanly
   const postRes = await service.run({ method: 'POST', url: '/api/meta-catalog' });
@@ -830,10 +873,11 @@ test('GET /api/meta-catalog?image=<id> converts valid local/allowlisted media to
   assert.equal(ssrfRes.headers['content-type'], 'image/jpeg');
   assert.equal(remoteCalls.some(c => c.url.includes('evil.example')), false);
 
-  // 5) Remote HTTP 500 or corrupt buffer -> falls back cleanly to logo-light.png JPEG
+  // 5) Remote HTTP 500 or corrupt buffer -> falls back cleanly to logo-light.png JPEG with 300s fallback cache
   const remote500Res = await service.run({ url: `/api/meta-catalog?image=${remoteFailId}&idx=0` });
   assert.equal(remote500Res.statusCode, 200);
   assert.equal(remote500Res.headers['content-type'], 'image/jpeg');
+  assert.equal(remote500Res.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
   const remote500Meta = await sharp(remote500Res.rawBuffer).metadata();
   assert.equal(remote500Meta.format, 'jpeg');
   assert.equal(remote500Meta.width, 800);
@@ -842,6 +886,7 @@ test('GET /api/meta-catalog?image=<id> converts valid local/allowlisted media to
   const corruptRes = await service.run({ url: `/api/meta-catalog?image=${corruptId}&idx=0` });
   assert.equal(corruptRes.statusCode, 200);
   assert.equal(corruptRes.headers['content-type'], 'image/jpeg');
+  assert.equal(corruptRes.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
   const corruptMeta = await sharp(corruptRes.rawBuffer).metadata();
   assert.equal(corruptMeta.format, 'jpeg');
   assert.equal(corruptMeta.width, 800);
@@ -908,11 +953,12 @@ test('GET/HEAD /api/meta-catalog enforces 8 MB remote cap, supports HEAD, reject
   const giftImg = await service.run({ url: '/api/meta-catalog?image=gift_tier_2' });
   assert.equal(giftImg.statusCode, 404);
 
-  // 8 MB cap (header & stream) and insecure http:// scheme fall back cleanly to 800x800 JPEG
+  // 8 MB cap (header & stream) and insecure http:// scheme fall back cleanly to 800x800 JPEG with 300s fallback cache
   for (const id of [bigHeaderId, bigStreamId, httpSchemeId]) {
     const imgRes = await service.run({ url: `/api/meta-catalog?image=${id}` });
     assert.equal(imgRes.statusCode, 200);
     assert.equal(imgRes.headers['content-type'], 'image/jpeg');
+    assert.equal(imgRes.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
     const meta = await sharp(imgRes.rawBuffer).metadata();
     assert.equal(meta.format, 'jpeg');
     assert.equal(meta.width, 800);
@@ -920,9 +966,99 @@ test('GET/HEAD /api/meta-catalog enforces 8 MB remote cap, supports HEAD, reject
   }
   assert.ok(streamChunksPulled <= 4, `Expected stream to abort at >8MB, pulled ${streamChunksPulled} chunks`);
 
-  // Upstream catalog outage -> 503 with private, no-store (never empty 200 XML)
+  // Missing image (source === null) & out-of-range idx use 300s fallback cache; EXIF orientation rotates properly; unconsumed bodies cancel
+  const missingImgId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const exifRotatedId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const bigContentLenId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const failRemoteImgId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+
+  const redTopBlueBottomExif6 = await sharp({
+    create: { width: 120, height: 60, channels: 3, background: { r: 255, g: 0, b: 0 } },
+  })
+    .composite([{
+      input: await sharp({ create: { width: 120, height: 30, channels: 3, background: { r: 0, g: 0, b: 255 } } }).png().toBuffer(),
+      top: 30,
+      left: 0,
+    }])
+    .jpeg()
+    .withMetadata({ orientation: 6 })
+    .toBuffer();
+
+  let cancelledBigHeader = false;
+  let cancelledRemoteError = false;
+  let cancelledRpcError = false;
+
+  const extraCatalog = catalogFixture({
+    products: [
+      { id: missingImgId, name: 'No Image', price: 900, in_stock: true },
+      { id: defaultSpotlightId, name: 'One Image', price: 1500, in_stock: true, image_url: 'assets/products/2-pn.webp' },
+      { id: exifRotatedId, name: 'EXIF Photo', price: 1200, in_stock: true, image_url: 'https://fimgs.net/mdimg/perfume/exif6.jpg' },
+      { id: bigContentLenId, name: 'Big Content Len', price: 1200, in_stock: true, image_url: 'https://fimgs.net/mdimg/perfume/big-len.jpg' },
+      { id: failRemoteImgId, name: 'Fail Remote', price: 1200, in_stock: true, image_url: 'https://fimgs.net/mdimg/perfume/err-500.jpg' },
+    ],
+    fetchImpl: async url => {
+      if (url === 'https://fimgs.net/mdimg/perfume/exif6.jpg') {
+        return new Response(redTopBlueBottomExif6, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+      }
+      if (url === 'https://fimgs.net/mdimg/perfume/big-len.jpg') {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': String(10 * 1024 * 1024) }),
+          body: { cancel: async () => { cancelledBigHeader = true; } },
+        };
+      }
+      if (url === 'https://fimgs.net/mdimg/perfume/err-500.jpg') {
+        return {
+          ok: false,
+          status: 500,
+          headers: new Headers(),
+          body: { cancel: async () => { cancelledRemoteError = true; } },
+        };
+      }
+      return new Response('Not Found', { status: 404 });
+    },
+  });
+
+  const nullImgRes = await extraCatalog.run({ url: `/api/meta-catalog?image=${missingImgId}` });
+  assert.equal(nullImgRes.statusCode, 200);
+  assert.equal(nullImgRes.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
+
+  const outOfRangeRes = await extraCatalog.run({ url: `/api/meta-catalog?image=${defaultSpotlightId}&idx=3` });
+  assert.equal(outOfRangeRes.statusCode, 200);
+  assert.equal(outOfRangeRes.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
+
+  const exifRes = await extraCatalog.run({ url: `/api/meta-catalog?image=${exifRotatedId}` });
+  assert.equal(exifRes.statusCode, 200);
+  const { data: exifRaw, info: exifInfo } = await sharp(exifRes.rawBuffer).raw().toBuffer({ resolveWithObject: true });
+  // Orientation 6 (90° CW): top red becomes right half (x > 400), bottom blue becomes left half (x < 400)
+  const samplePixel = (x, y) => {
+    const off = (y * exifInfo.width + x) * exifInfo.channels;
+    return [exifRaw[off], exifRaw[off + 1], exifRaw[off + 2]];
+  };
+  const leftPx = samplePixel(300, 400);
+  const rightPx = samplePixel(500, 400);
+  assert.ok(leftPx[2] > 180 && leftPx[0] < 80, `Expected blue on left after EXIF 6 rotation, got ${leftPx}`);
+  assert.ok(rightPx[0] > 180 && rightPx[2] < 80, `Expected red on right after EXIF 6 rotation, got ${rightPx}`);
+
+  const bigLenRes = await extraCatalog.run({ url: `/api/meta-catalog?image=${bigContentLenId}` });
+  assert.equal(bigLenRes.statusCode, 200);
+  assert.equal(bigLenRes.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
+  assert.equal(cancelledBigHeader, true);
+
+  const errRemoteRes = await extraCatalog.run({ url: `/api/meta-catalog?image=${failRemoteImgId}` });
+  assert.equal(errRemoteRes.statusCode, 200);
+  assert.equal(errRemoteRes.headers['cache-control'], 'public, max-age=300, stale-while-revalidate=60');
+  assert.equal(cancelledRemoteError, true);
+
+  // Upstream catalog outage -> 503 with private, no-store (never empty 200 XML) and drains/cancels RPC body
   const outageHandler = createMetaCatalogHandler({
-    fetchImpl: async () => new Response('DB unavailable', { status: 500 }),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 500,
+      headers: new Headers(),
+      body: { cancel: async () => { cancelledRpcError = true; } },
+    }),
     readLocalFile: readFile,
     sharpImpl: sharp,
     rootDir: ROOT_DIR,
@@ -936,6 +1072,7 @@ test('GET/HEAD /api/meta-catalog enforces 8 MB remote cap, supports HEAD, reject
   await outageHandler({ method: 'GET', url: '/api/meta-catalog' }, outageRes);
   assert.equal(outageRes.statusCode, 503);
   assert.equal(outageRes.headers['cache-control'], 'private, no-store');
+  assert.equal(cancelledRpcError, true);
 });
 
 test('vercel.json configures /catalog.xml and /catalog-image/:id.jpg rewrites, assets bundling, and storefront-only Meta CSP', () => {
@@ -981,6 +1118,7 @@ function loadStoreEventsSandbox({
   initialSessionStorage = {},
   initialCookies = '',
   nowRef = { current: 1700000000000 },
+  getRandomValues,
 } = {}) {
   const source = fs.readFileSync(path.join(ROOT_DIR, 'store-events.js'), 'utf8');
   const postCalls = [];
@@ -1067,7 +1205,10 @@ function loadStoreEventsSandbox({
     Date: MockDate,
     AbortSignal,
     Response,
-    crypto: { randomUUID },
+    crypto: {
+      randomUUID,
+      ...(typeof getRandomValues === 'function' ? { getRandomValues } : {}),
+    },
     setTimeout,
     clearTimeout,
     fetch: fetchImpl,
@@ -1284,6 +1425,244 @@ test('store-events.js deduplicates InitiateCheckout within 15s, sends keepalive 
   assert.deepEqual(JSON.parse(JSON.stringify(purCall[3])), { eventID: 'pur_RO-555111' });
 });
 
+test('store-events.js preserves InitiateCheckout across pre-config redirects, filters gift_tier_*, and spans full 10-digit _fbp', async () => {
+  const nowRef = { current: 1700000000000 };
+  const summary = {
+    items: [
+      { id: 'gift_tier_2', is_custom_box: true, perfume_ids: [], qty: 1, price: 2800 },
+      { id: 'gift_tier_3', qty: 1, price: 3900 },
+      { id: 'prod-1', qty: 1, price: 500 },
+    ],
+  };
+
+  // 1) Click checkout while /api/commerce-events config is still loading -> page 2 still dispatches InitiateCheckout 1x
+  const page1Pending = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/product.html?id=prod-1',
+    readyState: 'complete',
+    deferConfig: true,
+    nowRef,
+  });
+  page1Pending.ctx.RoohMeta.markCheckoutTransition(summary);
+  assert.equal(page1Pending.postCalls.length, 0);
+
+  const page2AfterPending = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/index.html?page=checkout',
+    readyState: 'loading',
+    initialSessionStorage: Object.fromEntries(page1Pending.sessionMap),
+    nowRef,
+  });
+  await page2AfterPending.settle();
+  page2AfterPending.ctx.RoohMeta.trackCheckoutPageLoad(summary);
+  await page2AfterPending.settle();
+
+  const checkoutCalls = page2AfterPending.postCalls.filter(c => c.body.eventName === 'InitiateCheckout');
+  assert.equal(checkoutCalls.length, 1, 'Pre-config checkout redirect must dispatch InitiateCheckout 1x on checkout page');
+  assert.deepEqual(checkoutCalls[0].body.customData.content_ids, ['prod-1']);
+  assert.equal(checkoutCalls[0].body.customData.value, 7200);
+  assert.equal(checkoutCalls[0].body.customData.num_items, 3);
+
+  // 2) When config is ready during markCheckoutTransition, cross-page trackCheckoutPageLoad suppresses duplicate (1x total)
+  const page1Ready = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/product.html?id=prod-1',
+    readyState: 'complete',
+    nowRef,
+  });
+  await page1Ready.settle();
+  page1Ready.ctx.RoohMeta.markCheckoutTransition(summary);
+  await page1Ready.settle();
+  assert.equal(page1Ready.postCalls.filter(c => c.body.eventName === 'InitiateCheckout').length, 1);
+
+  const page2AfterReady = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/index.html?page=checkout',
+    readyState: 'loading',
+    initialSessionStorage: Object.fromEntries(page1Ready.sessionMap),
+    nowRef,
+  });
+  await page2AfterReady.settle();
+  page2AfterReady.ctx.RoohMeta.trackCheckoutPageLoad(summary);
+  await page2AfterReady.settle();
+  assert.equal(page2AfterReady.postCalls.filter(c => c.body.eventName === 'InitiateCheckout').length, 0);
+
+  // 3) Pure synthetic gift_tier_* / empty custom box skips content_ids/contents in trackPurchase & checkout
+  const fbqCalls = [];
+  page2AfterReady.ctx.fbq = (...args) => fbqCalls.push(args);
+  page2AfterReady.ctx.RoohMeta.trackPurchase({
+    orderNumber: 'RO-777111',
+    total: 2800,
+    items: [{ id: 'gift_tier_2', is_custom_box: true, perfume_ids: [], qty: 1, price: 2800 }],
+  });
+  const purCall = fbqCalls.find(args => args[0] === 'track' && args[1] === 'Purchase');
+  assert.ok(purCall);
+  assert.equal(purCall[2].content_ids, undefined);
+  assert.equal(purCall[2].contents, undefined);
+  assert.equal(purCall[2].num_items, 1);
+
+  // 4) Uniform 64-bit _fbp generation can span full 1000000000..9999999999 (> 5294967295)
+  const fbpSandbox = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/index.html',
+    getRandomValues: arr => {
+      arr[0] = 0x7ce66c51;
+      arr[1] = 0xf5cb4800;
+      return arr;
+    },
+  });
+  const fbpDigits = fbpSandbox.getCookie().match(/_fbp=fb\.1\.\d+\.(\d+)/)?.[1] || '';
+  assert.match(fbpDigits, /^\d{10}$/);
+  assert.equal(fbpDigits, '5618405888');
+  assert.ok(Number(fbpDigits) > 5294967295);
+});
+
+test('app.js #searchClose cancels pending metaSearchTimer and resets lastMetaTrackedQuery', async () => {
+  const noop = () => {};
+  const nodes = new Map();
+  const timers = new Map();
+  const clearedIds = [];
+  const trackedSearches = [];
+  let nextTimerId = 1;
+
+  function makeNode(id) {
+    const listeners = new Map();
+    const classSet = new Set();
+    const target = {
+      id,
+      value: '',
+      textContent: '',
+      innerHTML: '',
+      hidden: false,
+      disabled: false,
+      style: { setProperty: noop },
+      dataset: {},
+      children: [],
+      classList: {
+        add: (...names) => names.forEach(n => classSet.add(n)),
+        remove: (...names) => names.forEach(n => classSet.delete(n)),
+        toggle: (n, force) => (force ? classSet.add(n) : classSet.delete(n)),
+        contains: n => classSet.has(n),
+      },
+      addEventListener: (event, fn) => {
+        if (!listeners.has(event)) listeners.set(event, []);
+        listeners.get(event).push(fn);
+      },
+      dispatch: async (event, payload = {}) => {
+        for (const fn of listeners.get(event) || []) {
+          await fn({ preventDefault: noop, currentTarget: target, target, ...payload });
+        }
+      },
+      append: noop,
+      appendChild: noop,
+      prepend: noop,
+      replaceChildren: noop,
+      removeAttribute: noop,
+      setAttribute: noop,
+      getAttribute: () => '',
+      focus: noop,
+      scrollIntoView: noop,
+      contains: () => false,
+      closest: () => null,
+      querySelector: sel => getNode(`${id}:${sel}`),
+      querySelectorAll: () => [],
+    };
+    return target;
+  }
+
+  function getNode(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, makeNode(selector));
+    return nodes.get(selector);
+  }
+
+  const storage = {
+    getItem: () => null,
+    setItem: noop,
+    removeItem: noop,
+  };
+
+  const doc = {
+    readyState: 'complete',
+    documentElement: getNode('html'),
+    body: getNode('body'),
+    head: getNode('head'),
+    addEventListener: noop,
+    getElementById: id => getNode(`#${id}`),
+    querySelector: sel => getNode(sel),
+    querySelectorAll: () => [],
+    createElement: tag => makeNode(`tag:${tag}`),
+    createDocumentFragment: () => makeNode('frag'),
+  };
+
+  const ctx = {
+    window: null,
+    document: doc,
+    navigator: { language: 'en' },
+    location: new URL('https://rou7-perfumes.vercel.app/index.html?page=shop'),
+    history: { replaceState: noop },
+    localStorage: storage,
+    sessionStorage: storage,
+    crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' },
+    fetch: async url => {
+      const href = String(url);
+      if (href.includes('/rest/v1/rpc/get_public_catalog')) return Response.json([]);
+      if (href.includes('/rest/v1/rpc/get_public_config')) return Response.json({});
+      return Response.json({});
+    },
+    matchMedia: () => ({ matches: false, addEventListener: noop }),
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    Image: class { removeAttribute() {} setAttribute() {} },
+    Option: class { constructor(t, v) { this.textContent = t; this.value = v; this.dataset = {}; } },
+    requestAnimationFrame: noop,
+    setTimeout: (fn, delay) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    clearTimeout: id => {
+      if (id !== null && id !== undefined) {
+        clearedIds.push(id);
+        timers.delete(id);
+      }
+    },
+    setInterval: () => 0,
+    clearInterval: noop,
+    addEventListener: noop,
+    URL,
+    URLSearchParams,
+    AbortController,
+    Response,
+    Headers,
+    RoohMeta: { trackSearch: q => trackedSearches.push(q) },
+    console: { warn: noop, error: noop, log: noop },
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  for (const file of ['constants.js', 'customer-session.js', 'utils.js', 'privacy-utils.js', 'order-security.js', 'app.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), ctx);
+  }
+
+  const searchInput = getNode('#searchInput');
+  const searchClose = getNode('#searchClose');
+
+  // Typing schedules 800ms debounce timer; clicking #searchClose cancels it before firing
+  searchInput.value = 'royal oud';
+  await searchInput.dispatch('input', { target: searchInput });
+  assert.ok(timers.size >= 1);
+  await searchClose.dispatch('click');
+  for (const [, entry] of timers) {
+    if (entry.delay === 800) entry.fn();
+  }
+  assert.deepEqual(trackedSearches, [], '#searchClose must cancel pending 800ms metaSearchTimer');
+
+  // Flush 'royal oud' via Enter, then click #searchClose, then re-flush 'royal oud' -> must track twice because lastMetaTrackedQuery reset
+  searchInput.value = 'royal oud';
+  await searchInput.dispatch('keydown', { key: 'Enter', target: searchInput });
+  assert.deepEqual(trackedSearches, ['royal oud']);
+  await searchClose.dispatch('click');
+  searchInput.value = 'royal oud';
+  await searchInput.dispatch('keydown', { key: 'Enter', target: searchInput });
+  assert.deepEqual(trackedSearches, ['royal oud', 'royal oud'], '#searchClose must reset lastMetaTrackedQuery');
+});
+
 test('index.html & product.html match vercel.json Meta CSP symmetrically, wire storefront/admin integrations, and document setup in README.md', () => {
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
   const wildcardCsp = vercel.headers.find(h => h.source === '/(.*)')?.headers.find(h => h.key === 'Content-Security-Policy')?.value || '';
@@ -1338,7 +1717,13 @@ test('index.html & product.html match vercel.json Meta CSP symmetrically, wire s
   }
 });
 
-test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies catalog URL, translates, and resets on lock', async () => {
+function loadAdminSandbox({
+  lang = 'ar',
+  metaHandler = async () => Response.json({ enabled: true, pixelId: '987654321098765', capiEnabled: true, currency: 'EGP' }),
+  waHandler = async () => Response.json({ whatsapp: false }),
+  writeTextImpl,
+  execCommandImpl,
+} = {}) {
   const nodes = new Map();
   const innerHtmlWrites = new Map();
   const copiedValues = [];
@@ -1359,6 +1744,7 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
       disabled: false,
       checked: false,
       open: false,
+      selectCount: 0,
       style: { setProperty() {} },
       dataset: {},
       children,
@@ -1403,7 +1789,7 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
       replaceChildren: (...items) => { children.length = 0; children.push(...items); },
       insertAdjacentText() {},
       focus() {},
-      select() {},
+      select() { node.selectCount += 1; },
       scrollIntoView() {},
       close() { node.open = false; },
       showModal() { node.open = true; },
@@ -1438,7 +1824,7 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
       user: { id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } },
     }),
   });
-  const localStore = makeStorage({ 'rooh-lang': 'ar' });
+  const localStore = makeStorage({ 'rooh-lang': lang });
 
   const fetchImpl = async (url, init = {}) => {
     const href = String(url);
@@ -1448,13 +1834,13 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
       return Response.json([]);
     }
     if (href === '/api/order-notifications' && (!init.method || init.method === 'GET')) {
-      return Response.json({ whatsapp: false });
+      return waHandler(url, init);
     }
     if (href === '/api/order-notifications' && body?.action === 'settings') {
       return Response.json({ publicKey: null, telegramConfigured: false });
     }
     if (href === '/api/commerce-events' && (!init.method || init.method === 'GET')) {
-      return Response.json({ enabled: true, pixelId: '987654321098765', capiEnabled: true, currency: 'EGP' });
+      return metaHandler(url, init);
     }
     return Response.json({});
   };
@@ -1464,7 +1850,7 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
   getNode('#adminMenuDialog');
 
   const bodyEl = getNode('body');
-  const docEl = { lang: 'ar', dir: 'rtl', classList: makeNode('html').classList };
+  const docEl = { lang, dir: lang === 'en' ? 'ltr' : 'rtl', classList: makeNode('html').classList };
   const doc = {
     readyState: 'complete',
     documentElement: docEl,
@@ -1474,6 +1860,7 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
     querySelectorAll: sel => (sel === '.js-admin-logout' ? [getNode('#adminLogoutBtn')] : []),
     createElement: tag => makeNode(`created:${tag}`, tag),
     addEventListener() {},
+    ...(execCommandImpl ? { execCommand: execCommandImpl } : {}),
   };
 
   const ctx = {
@@ -1488,7 +1875,9 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
       userAgent: 'Mozilla/5.0',
       platform: 'Win32',
       maxTouchPoints: 0,
-      clipboard: { writeText: async val => { copiedValues.push(val); } },
+      clipboard: {
+        writeText: writeTextImpl || (async val => { copiedValues.push(val); }),
+      },
     },
     location: new URL('https://shop.example.test/admin.html'),
     history: { replaceState() {} },
@@ -1506,7 +1895,20 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
   for (const file of ['constants.js', 'utils.js', 'privacy-utils.js', 'perfume-i18n.js', 'admin-auth.js', 'admin-messaging-utils.js', 'admin.js']) {
     vm.runInNewContext(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), ctx);
   }
-  for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
+
+  return {
+    getNode,
+    innerHtmlWrites,
+    copiedValues,
+    async settle() {
+      for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
+    },
+  };
+}
+
+test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies catalog URL, translates, and resets on lock', async () => {
+  const { getNode, innerHtmlWrites, copiedValues, settle } = loadAdminSandbox({ lang: 'ar' });
+  await settle();
 
   const pixelPill = getNode('#metaPixelStatusPill');
   const capiPill = getNode('#metaCapiStatusPill');
@@ -1543,4 +1945,67 @@ test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies c
   assert.equal(pixelPill.textContent, 'Meta Pixel: …');
   assert.equal(pixelPill.classList.contains('is-ready'), false);
   assert.equal(getNode('#metaCatalogCopyStatus').hidden, true);
+});
+
+test('admin.js isolates partial Meta/WhatsApp status errors and never falsely marks failed clipboard copy as copied', async () => {
+  // 1) Meta 200 OK while WhatsApp 500 -> Meta stays Active, WhatsApp reports Unavailable (never Not configured)
+  const waFailAdmin = loadAdminSandbox({
+    lang: 'en',
+    metaHandler: async () => Response.json({ enabled: true, pixelId: '987654321098765', capiEnabled: true, currency: 'EGP' }),
+    waHandler: async () => new Response('WA down', { status: 500 }),
+  });
+  await waFailAdmin.settle();
+  assert.equal(waFailAdmin.getNode('#metaPixelStatusPill').textContent, 'Meta Pixel: Active (987654321098765)');
+  assert.equal(waFailAdmin.getNode('#metaPixelStatusPill').classList.contains('is-ready'), true);
+  assert.equal(waFailAdmin.getNode('#metaCapiStatusPill').textContent, 'Conversions API: Active');
+  assert.equal(waFailAdmin.getNode('#metaCapiStatusPill').classList.contains('is-ready'), true);
+  assert.equal(waFailAdmin.getNode('#metaWhatsappStatusPill').textContent, 'WhatsApp Cloud API: Unavailable');
+  assert.equal(waFailAdmin.getNode('#metaWhatsappStatusPill').classList.contains('is-ready'), false);
+  assert.equal(waFailAdmin.getNode('#metaWhatsappStatusPill').classList.contains('is-unconfigured'), true);
+
+  // 2) Meta rejects while WhatsApp 200 active -> Meta reports Unavailable, WhatsApp stays Active
+  const metaRejectAdmin = loadAdminSandbox({
+    lang: 'en',
+    metaHandler: async () => { throw new Error('Network error'); },
+    waHandler: async () => Response.json({ whatsapp: true }),
+    writeTextImpl: async () => { throw new Error('Clipboard blocked'); },
+    execCommandImpl: () => false,
+  });
+  await metaRejectAdmin.settle();
+  assert.equal(metaRejectAdmin.getNode('#metaPixelStatusPill').textContent, 'Meta Pixel: Unavailable');
+  assert.equal(metaRejectAdmin.getNode('#metaPixelStatusPill').classList.contains('is-unconfigured'), true);
+  assert.equal(metaRejectAdmin.getNode('#metaCapiStatusPill').textContent, 'Conversions API: Unavailable');
+  assert.equal(metaRejectAdmin.getNode('#metaCapiStatusPill').classList.contains('is-unconfigured'), true);
+  assert.equal(metaRejectAdmin.getNode('#metaWhatsappStatusPill').textContent, 'WhatsApp Cloud API: Active');
+  assert.equal(metaRejectAdmin.getNode('#metaWhatsappStatusPill').classList.contains('is-ready'), true);
+
+  // Switch to Arabic and verify independent localized Unavailable vs Active states
+  await metaRejectAdmin.getNode('#adminLangToggle').dispatch('click');
+  assert.equal(metaRejectAdmin.getNode('#metaPixelStatusPill').textContent, 'Meta Pixel: تعذر الفحص');
+  assert.equal(metaRejectAdmin.getNode('#metaWhatsappStatusPill').textContent, 'WhatsApp Cloud API: مفعّل');
+
+  // 3) Clipboard failure + execCommand(false) keeps input selected & shows gentle manual-copy hint (no "✓ Copied" lie)
+  await metaRejectAdmin.getNode('#adminLangToggle').dispatch('click'); // back to EN
+  await metaRejectAdmin.getNode('#copyMetaCatalogUrlBtn').dispatch('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(metaRejectAdmin.getNode('#metaCatalogFeedUrl').selectCount >= 1);
+  assert.equal(metaRejectAdmin.getNode('#copyMetaCatalogUrlBtn').textContent, 'Copy Catalog URL');
+  assert.equal(metaRejectAdmin.getNode('#metaCatalogCopyStatus').hidden, false);
+  assert.match(metaRejectAdmin.getNode('#metaCatalogCopyStatus').textContent, /Ctrl\+C/i);
+  assert.equal(metaRejectAdmin.getNode('#toast').textContent.includes('Catalog URL copied'), false);
+  await metaRejectAdmin.getNode('#adminLogoutBtn').dispatch('click');
+  assert.equal(metaRejectAdmin.getNode('#metaCatalogCopyStatus').hidden, true);
+
+  // 4) execCommand fallback returning true still marks copied cleanly
+  const execFallbackAdmin = loadAdminSandbox({
+    lang: 'en',
+    writeTextImpl: async () => { throw new Error('Clipboard API blocked'); },
+    execCommandImpl: () => true,
+  });
+  await execFallbackAdmin.settle();
+  await execFallbackAdmin.getNode('#copyMetaCatalogUrlBtn').dispatch('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(execFallbackAdmin.getNode('#copyMetaCatalogUrlBtn').textContent, '✓ Copied');
+  assert.equal(execFallbackAdmin.getNode('#metaCatalogCopyStatus').textContent, 'Catalog URL copied.');
+  await execFallbackAdmin.getNode('#adminLogoutBtn').dispatch('click');
 });

@@ -149,10 +149,12 @@ function collectImageSources(product, unpacked, rootDir) {
   for (const entry of rawEntries) {
     if (typeof entry !== 'string') continue;
     const trimmed = entry.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
+    if (!trimmed) continue;
     const resolved = resolveSafeImageSource(trimmed, rootDir);
     if (!resolved) continue;
+    const canonicalKey = resolved.kind === 'local' ? resolved.resolvedPath : resolved.url;
+    if (seen.has(canonicalKey)) continue;
+    seen.add(canonicalKey);
     sources.push(resolved);
     if (sources.length >= MAX_GALLERY_SLOTS) break;
   }
@@ -309,6 +311,7 @@ async function readBoundedBytes(response, maxBytes = MAX_IMAGE_BYTES) {
   if (rawLen !== null && rawLen !== undefined && rawLen !== '') {
     const declared = Number(rawLen);
     if (Number.isFinite(declared) && declared > maxBytes) {
+      await response.body?.cancel?.().catch(() => {});
       throw new Error('IMAGE_TOO_LARGE');
     }
   }
@@ -379,6 +382,7 @@ export function createMetaCatalogHandler({
       body: JSON.stringify(body),
     });
     if (!response?.ok) {
+      await response?.body?.cancel?.().catch(() => {});
       throw new Error(`RPC ${name} failed (${response?.status || 0})`);
     }
     return response.json();
@@ -402,6 +406,7 @@ export function createMetaCatalogHandler({
 
   async function convertToCatalogJpeg(inputBuffer) {
     return sharpImpl(inputBuffer)
+      .rotate()
       .flatten({ background: '#ffffff' })
       .resize(800, 800, { fit: 'contain', background: '#ffffff' })
       .jpeg({ quality: 88 })
@@ -429,6 +434,7 @@ export function createMetaCatalogHandler({
       signal: AbortSignal.timeout(5000),
     });
     if (!response?.ok) {
+      await response?.body?.cancel?.().catch(() => {});
       throw new Error(`Remote image failed (${response?.status || 0})`);
     }
     return readBoundedBytes(response, MAX_IMAGE_BYTES);
@@ -437,7 +443,7 @@ export function createMetaCatalogHandler({
   async function resolveImageJpeg(source) {
     if (!source) {
       const buf = await getFallbackJpegBuffer();
-      return { buffer: buf, cacheControl: IMAGE_CACHE_CONTROL };
+      return { buffer: buf, cacheControl: IMAGE_FALLBACK_CACHE_CONTROL };
     }
 
     try {
