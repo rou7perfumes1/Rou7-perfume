@@ -499,8 +499,8 @@ test('account.webmanifest and vercel.json Realtime CSP are configured cleanly', 
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.lang, 'ar');
   assert.equal(manifest.dir, 'rtl');
-  assert.equal(manifest.theme_color, '#f9f3e7');
-  assert.equal(manifest.background_color, '#faf3e6');
+  assert.equal(manifest.theme_color, '#DCE1DE');
+  assert.equal(manifest.background_color, '#DCE1DE');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0);
 
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));

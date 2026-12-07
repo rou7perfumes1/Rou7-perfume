@@ -1,0 +1,2085 @@
+/* ==========================================================================
+   ROU7 PERFUME — COOL THEME 1 (Storefront Layer: store-cool-theme.css)
+   Daylight Studio Canvas (#DCE1DE) · Frosted Shell · Matte Slate (#26302E) ·
+   Forest Teal (#135E56) · Mint Highlights (#6EE7B7)
+   ========================================================================== */
+
+:root {
+  --cool-bg: #DCE1DE;
+  --cool-bg-deep: #CFD6D2;
+  --cool-shell: rgba(246, 248, 247, 0.72);
+  --cool-surface: rgba(255, 255, 255, 0.82);
+  --cool-surface-strong: rgba(255, 255, 255, 0.94);
+  --cool-surface-subtle: rgba(240, 244, 242, 0.72);
+  --cool-dark: #26302E;
+  --cool-dark-2: #364340;
+  --cool-dark-3: #4C5B57;
+  --cool-teal: #135E56;
+  --cool-teal-hover: #0E4A43;
+  --cool-teal-soft: rgba(19, 94, 86, 0.11);
+  --cool-emerald: #6EE7B7;
+  --cool-ink: #1D2523;
+  --cool-ink-muted: #5F6D69;
+  --cool-ink-faint: #84928E;
+  --cool-border: rgba(255, 255, 255, 0.92);
+  --cool-border-outer: rgba(38, 48, 46, 0.09);
+  --cool-border-subtle: rgba(38, 48, 46, 0.08);
+  --cool-danger: #B8423A;
+  --cool-success: #16795A;
+
+  --cool-shadow-shell:
+    0 34px 84px rgba(24, 34, 31, 0.14),
+    0 8px 24px rgba(24, 34, 31, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --cool-shadow-pill:
+    0 18px 42px rgba(22, 32, 29, 0.14),
+    0 4px 12px rgba(22, 32, 29, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --cool-shadow-dock:
+    0 22px 48px rgba(17, 25, 23, 0.34),
+    0 4px 14px rgba(17, 25, 23, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --cool-shadow-card:
+    0 12px 32px rgba(24, 34, 31, 0.06),
+    0 2px 6px rgba(24, 34, 31, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --cool-shadow-card-hover:
+    0 20px 44px rgba(24, 34, 31, 0.10),
+    0 4px 12px rgba(19, 94, 86, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+
+  --cool-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cool-ease-snap: cubic-bezier(0.18, 0.89, 0.32, 1.15);
+
+  /* Remap legacy storefront variables */
+  --paper: #F4F7F5;
+  --panel: #FFFFFF;
+  --surface: rgba(255, 255, 255, 0.84);
+  --bg: var(--cool-bg);
+  --ink: var(--cool-ink);
+  --card: var(--cool-surface);
+  --line: var(--cool-border-subtle);
+  --muted: var(--cool-ink-muted);
+  --accent: var(--cool-teal);
+  --accent-deep: var(--cool-teal-hover);
+  --accent-soft: var(--cool-teal-soft);
+  --color-primary: #ECEFEA;
+  --color-primary-light: #F7F9F8;
+  --color-primary-dark: #D5DDD9;
+  --color-secondary: var(--cool-dark);
+  --color-secondary-light: var(--cool-dark-2);
+  --color-secondary-dark: #19211F;
+  --color-accent: var(--cool-teal);
+  --color-accent-light: var(--cool-emerald);
+  --color-accent-dark: var(--cool-teal-hover);
+  --rooh-bg: var(--cool-bg);
+  --rooh-bg-warm: #EEF2EF;
+  --rooh-ink: var(--cool-ink);
+  --rooh-ink-deep: var(--cool-dark);
+  --rooh-muted: var(--cool-ink-muted);
+  --rooh-accent: var(--cool-teal);
+  --rooh-accent-deep: var(--cool-teal-hover);
+  --glass-bg: var(--cool-surface);
+  --glass-bg-strong: var(--cool-surface-strong);
+  --glass-border: var(--cool-border);
+  --glass-border-outer: var(--cool-border-outer);
+  --glass-shadow: var(--cool-shadow-card);
+  --glass-shadow-hover: var(--cool-shadow-card-hover);
+  --ivory-accent-soft: rgba(19, 94, 86, 0.10);
+  --ivory-line-soft: rgba(38, 48, 46, 0.12);
+}
+
+/* ── Studio Daylight Ground + Diagonal Light Shadow ──────────────────────── */
+.rooh-ambient-mesh,
+.rooh-orb {
+  display: none !important;
+}
+
+html {
+  background-color: var(--cool-bg) !important;
+  overflow-x: clip;
+}
+
+html:lang(ar),
+html[dir="rtl"] {
+  letter-spacing: 0 !important;
+}
+
+html[dir="rtl"] :is(h1, h2, h3, h4, p, span, a, button, label, select, option) {
+  letter-spacing: 0 !important;
+}
+
+:is(button, input, select, textarea, .product-tag, .result-count, .cool-dock-item, .cool-side-trigger, .cart-item-size-badge, .qty, .qty span) {
+  font-family: "IBM Plex Sans Arabic", "DM Sans", sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
+
+body,
+body.light {
+  position: relative;
+  min-height: 100vh;
+  background-color: var(--cool-bg) !important;
+  background-image:
+    linear-gradient(128deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(30, 42, 39, 0.07) 72%, rgba(255, 255, 255, 0.25) 100%),
+    radial-gradient(ellipse 85% 65% at 15% 10%, rgba(255, 255, 255, 0.65) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 60% at 88% 85%, rgba(19, 94, 86, 0.08) 0%, transparent 62%) !important;
+  background-attachment: fixed !important;
+  color: var(--cool-ink) !important;
+  overflow-x: clip;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -15% -10%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    linear-gradient(112deg,
+      transparent 0%,
+      transparent 28%,
+      rgba(22, 32, 29, 0.045) 31%,
+      rgba(22, 32, 29, 0.06) 44%,
+      transparent 49%,
+      transparent 66%,
+      rgba(255, 255, 255, 0.26) 72%,
+      transparent 82%
+    );
+}
+
+/* Neutralize 3D card tilt glare & erratic spring jitter for precision editorial surfaces */
+:is(.product-card, .custom-perfume-card, .pdp-card)::before {
+  display: none !important;
+}
+
+:is(.product-card, .custom-perfume-card, .pdp-card) {
+  will-change: auto !important;
+}
+
+.rooh-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* Elevate structural layers above body::before */
+.site-header,
+.store-benefits,
+.store-preview-note,
+main,
+.product-page-main,
+.account-header,
+.account-page,
+.site-footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* ── Loader ──────────────────────────────────────────────────────────────── */
+.loader {
+  background: var(--cool-bg) !important;
+  color: var(--cool-dark) !important;
+}
+
+/* ── Top Announcement Banner (Product page) ──────────────────────────────── */
+.announcement {
+  position: relative;
+  z-index: 5;
+  background: var(--cool-dark) !important;
+  color: #E2E7E4 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  font-size: 12.5px;
+  padding-block: 7px;
+}
+
+/* ── Floating Pill Top Header & Morphing Side Menu Trigger ───────────────── */
+@media (min-width: 761px) {
+  body:has(.site-header) {
+    padding-top: 90px !important;
+  }
+
+  .site-header {
+    position: fixed !important;
+    top: 14px !important;
+    inset-inline: 0 !important;
+    z-index: 45 !important;
+    width: min(calc(100% - 32px), 1240px) !important;
+    margin: 0 auto !important;
+    border-radius: 32px !important;
+    background: rgba(248, 250, 249, 0.96) !important;
+    backdrop-filter: blur(24px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(155%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.98) !important;
+    box-shadow: var(--cool-shadow-pill) !important;
+    padding: 0 18px !important;
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      transform 0.48s var(--cool-ease),
+      opacity 0.34s var(--cool-ease),
+      box-shadow 0.25s ease !important;
+  }
+
+  html[dir="rtl"] .site-header {
+    transform-origin: right top;
+  }
+
+  html[dir="ltr"] .site-header {
+    transform-origin: left top;
+  }
+
+  html[dir="rtl"].cool-nav-compact .site-header {
+    opacity: 0 !important;
+    transform: translate3d(26px, -8px, 0) scale(0.84) !important;
+    pointer-events: none !important;
+  }
+
+  html[dir="ltr"].cool-nav-compact .site-header {
+    opacity: 0 !important;
+    transform: translate3d(-26px, -8px, 0) scale(0.84) !important;
+    pointer-events: none !important;
+  }
+
+  /* Compact Floating Side Menu Button when Scrolled */
+  .cool-side-trigger {
+    position: fixed;
+    top: 16px;
+    inset-inline-start: 20px;
+    z-index: 48;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: rgba(38, 48, 46, 0.96);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: var(--cool-shadow-dock);
+    color: #F6F8F7;
+    font-size: 13.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.86);
+    pointer-events: none;
+    transition:
+      transform 0.46s var(--cool-ease) 0.07s,
+      opacity 0.32s var(--cool-ease) 0.07s,
+      background-color 0.2s ease,
+      border-color 0.2s ease !important;
+  }
+
+  html.cool-nav-compact .cool-side-trigger {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    pointer-events: auto;
+  }
+
+  .cool-side-trigger:hover {
+    background: var(--cool-teal);
+    border-color: rgba(110, 231, 183, 0.45);
+    transform: translate3d(0, -1px, 0) scale(1);
+  }
+
+  .cool-side-trigger:active {
+    transform: translate3d(0, 0, 0) scale(0.97);
+  }
+
+  .cool-side-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--cool-emerald);
+    color: var(--cool-dark);
+    line-height: 1.2;
+  }
+
+  .cool-side-badge[hidden] {
+    display: none !important;
+  }
+
+  .site-header .header-inner {
+    height: 64px !important;
+    min-height: 64px !important;
+    padding: 4px 2px !important;
+    gap: 14px !important;
+    border: none !important;
+    background: transparent !important;
+  }
+
+  .site-header .brand-cinema {
+    display: none !important;
+  }
+
+  .site-header .brand,
+  .site-header .brand-logo-wrap {
+    height: 48px !important;
+    width: auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    overflow: visible !important;
+  }
+
+  .site-header .brand-logo {
+    height: 86px !important;
+    max-height: none !important;
+    max-width: 190px !important;
+    width: auto !important;
+    margin: -18px 0 !important;
+    object-fit: contain !important;
+  }
+
+  .site-header .desktop-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .site-header .desktop-nav a {
+    padding: 7px 14px !important;
+    border-radius: 999px !important;
+    color: var(--cool-ink) !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    text-decoration: none !important;
+    transition: background-color 0.22s var(--cool-ease), color 0.2s ease, transform 0.2s var(--cool-ease) !important;
+    white-space: nowrap;
+  }
+
+  .site-header .desktop-nav a::after {
+    display: none !important;
+  }
+
+  .site-header .desktop-nav a:hover {
+    background: rgba(19, 94, 86, 0.10) !important;
+    color: var(--cool-teal) !important;
+  }
+
+  .site-header .desktop-nav a.active {
+    background: var(--cool-teal) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    box-shadow: 0 6px 16px rgba(19, 94, 86, 0.25) !important;
+  }
+}
+
+/* Search Bar Drop Overlay (Crisp Cool Studio Surface, Zero Cream/Green Rect Outline) */
+.site-header .search-bar {
+  background: rgba(248, 250, 249, 0.98) !important;
+  backdrop-filter: blur(22px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+  margin-top: 8px;
+}
+
+.site-header .search-input-wrap {
+  background: #ffffff !important;
+  border: 1px solid rgba(38, 48, 46, 0.14) !important;
+  border-radius: 12px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.site-header .search-input-wrap:focus-within {
+  border-color: var(--cool-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14) !important;
+}
+
+.site-header .search-bar input:focus,
+.site-header .search-bar input:focus-visible {
+  outline: none !important;
+}
+
+.site-header .search-live-dropdown {
+  background: transparent !important;
+  border-top-color: var(--cool-border-subtle) !important;
+}
+
+.site-header .search-live-dropdown a,
+.site-header .search-footer-btn {
+  border-radius: 12px !important;
+}
+
+/* Unified Frosted Side Menu Drawer (Desktop Scrolled Trigger & Mobile) */
+dialog.store-menu {
+  width: min(360px, calc(100vw - 24px)) !important;
+  max-width: 380px !important;
+  height: calc(100dvh - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  margin: 12px !important;
+  margin-inline-end: auto !important;
+  border-radius: 24px !important;
+  background: rgba(248, 250, 249, 0.98) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+  color: var(--cool-ink) !important;
+  z-index: 105 !important;
+  padding: 18px !important;
+}
+
+dialog.store-menu::backdrop {
+  background: rgba(20, 28, 26, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+dialog.store-menu[open] {
+  animation: coolDrawerReveal 0.34s var(--cool-ease) both;
+}
+
+@keyframes coolDrawerReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html[dir="ltr"] dialog.store-menu[open] {
+  animation: coolDrawerRevealLtr 0.34s var(--cool-ease) both;
+}
+
+@keyframes coolDrawerRevealLtr {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.store-menu-close {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  background: #ffffff !important;
+  color: var(--cool-ink) !important;
+}
+
+.store-menu-links a,
+.store-menu-shortcuts a,
+.store-menu-shortcuts button {
+  border-radius: 12px !important;
+  color: var(--cool-ink) !important;
+  transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+
+.store-menu-links a:hover,
+.store-menu-shortcuts a:hover,
+.store-menu-shortcuts button:hover {
+  background: var(--cool-teal-soft) !important;
+  color: var(--cool-teal) !important;
+}
+
+@media (max-width: 760px) {
+  .cool-side-trigger {
+    display: none !important;
+  }
+
+  .site-header {
+    background: rgba(249, 250, 249, 0.97) !important;
+    backdrop-filter: blur(22px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.94) !important;
+    box-shadow: 0 12px 32px rgba(24, 34, 31, 0.10) !important;
+  }
+
+  .site-header .header-inner :is(#menuToggle, #searchToggle, #cartToggle) {
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    border-color: rgba(38, 48, 46, 0.12) !important;
+    color: var(--cool-ink) !important;
+  }
+}
+
+/* ── Store Benefits Bar (Frosted Daylight Band) ──────────────────────────── */
+.store-benefits {
+  background: rgba(249, 251, 250, 0.82) !important;
+  backdrop-filter: blur(18px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  color: var(--cool-ink) !important;
+  box-shadow: var(--cool-shadow-card) !important;
+}
+
+@media (min-width: 761px) {
+  .store-benefits {
+    width: min(calc(100% - 32px), 1240px) !important;
+    margin: 0 auto 16px !important;
+    border-radius: 999px !important;
+    padding: 8px 20px !important;
+  }
+}
+
+.store-benefits li {
+  color: var(--cool-ink) !important;
+  font-weight: 500;
+}
+
+.store-benefits svg {
+  stroke: var(--cool-teal) !important;
+  color: var(--cool-teal) !important;
+}
+
+/* ── Global Frosted & Pill Controls ──────────────────────────────────────── */
+.button,
+button.button,
+a.button {
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  transition:
+    transform 0.24s var(--cool-ease),
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    color 0.2s ease !important;
+}
+
+.button:active,
+button.button:active,
+a.button:active {
+  transform: scale(0.97) !important;
+}
+
+.button-primary,
+.button-gold {
+  background: var(--cool-teal) !important;
+  border: 1px solid var(--cool-teal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px rgba(19, 94, 86, 0.22) !important;
+}
+
+.button-primary:hover,
+.button-gold:hover {
+  background: var(--cool-teal-hover) !important;
+  border-color: var(--cool-teal-hover) !important;
+  box-shadow: 0 14px 28px rgba(19, 94, 86, 0.30) !important;
+  transform: translateY(-2px) !important;
+}
+
+.button-outline {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border: 1px solid rgba(38, 48, 46, 0.14) !important;
+  color: var(--cool-ink) !important;
+}
+
+.button-outline:hover {
+  background: #ffffff !important;
+  border-color: var(--cool-teal) !important;
+  color: var(--cool-teal) !important;
+}
+
+/* ── Hero Section: Matte Slate Anchor Card (#26302E) ─────────────────────── */
+.hero.hero-fullwidth {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: 4px auto clamp(20px, 3vw, 34px) !important;
+  padding: 0 !important;
+  background: transparent !important;
+  min-height: 0 !important;
+}
+
+.hero-editorial-stage {
+  border-radius: 30px !important;
+  background: linear-gradient(148deg, #2B3634 0%, #222B29 58%, #1A2220 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 34px 84px rgba(24, 34, 31, 0.22),
+    0 10px 26px rgba(24, 34, 31, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  overflow: hidden;
+  padding: clamp(20px, 3vw, 38px) !important;
+  color: #F6F8F7 !important;
+}
+
+.hero-editorial-stage .hstage-bg-layer {
+  opacity: 0.24 !important;
+  mix-blend-mode: soft-light;
+}
+
+.hero-editorial-stage .hstage-vignette {
+  background:
+    radial-gradient(circle at 26% 42%, rgba(19, 94, 86, 0.34) 0%, transparent 56%),
+    radial-gradient(circle at 82% 18%, rgba(110, 231, 183, 0.10) 0%, transparent 48%),
+    linear-gradient(135deg, rgba(32, 41, 39, 0.72) 0%, rgba(25, 33, 31, 0.88) 100%) !important;
+}
+
+.hero-editorial-stage #hstageEyebrowText {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(110, 231, 183, 0.14) !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+  color: var(--cool-emerald) !important;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hero-editorial-stage .hstage-counter {
+  color: rgba(255, 255, 255, 0.65) !important;
+}
+
+.hero-editorial-stage .hstage-fragrance-picker {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  color: #ffffff !important;
+  padding: 6px 14px !important;
+}
+
+.hero-editorial-stage .hstage-arrow-btn {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--cool-ease) !important;
+}
+
+.hero-editorial-stage .hstage-arrow-btn:hover {
+  background: var(--cool-teal) !important;
+  border-color: var(--cool-emerald) !important;
+}
+
+.hero-editorial-stage .hstage-title {
+  color: #F6F8F7 !important;
+  line-height: 1.3 !important;
+}
+
+.hero-editorial-stage .hstage-inspired {
+  color: rgba(226, 231, 228, 0.84) !important;
+}
+
+.hero-editorial-stage .hstage-notes > span,
+.hero-editorial-stage .hstage-note-chip,
+.hero-editorial-stage .hstage-note-pill {
+  background: rgba(255, 255, 255, 0.11) !important;
+  border: 1px solid rgba(255, 255, 255, 0.17) !important;
+  color: #F2F6F4 !important;
+  border-radius: 999px !important;
+}
+
+.hero-editorial-stage .hstage-note-tier,
+.hero-editorial-stage .hstage-size-label {
+  color: rgba(226, 231, 228, 0.84) !important;
+  font-weight: 600 !important;
+}
+
+.hero-editorial-stage .hstage-price-old {
+  color: rgba(226, 231, 228, 0.56) !important;
+}
+
+.hero-editorial-stage .hstage-price-now {
+  color: var(--cool-emerald) !important;
+  font-weight: 700 !important;
+}
+
+.hero-editorial-stage .hstage-discount-badge {
+  background: rgba(110, 231, 183, 0.18) !important;
+  color: var(--cool-emerald) !important;
+  border: 1px solid rgba(110, 231, 183, 0.30) !important;
+  border-radius: 999px !important;
+}
+
+.hero-editorial-stage .hstage-size-btn {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
+  color: #E2E7E4 !important;
+}
+
+.hero-editorial-stage .hstage-size-btn:is(.is-active, .active) {
+  background: var(--cool-teal) !important;
+  border-color: var(--cool-emerald) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 18px rgba(19, 94, 86, 0.45) !important;
+}
+
+.hero-editorial-stage .hstage-cta-primary {
+  background: var(--cool-teal) !important;
+  border: 1px solid rgba(110, 231, 183, 0.28) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  box-shadow: 0 12px 28px rgba(19, 94, 86, 0.42) !important;
+}
+
+.hero-editorial-stage .hstage-cta-primary:hover {
+  background: #177168 !important;
+  transform: translateY(-2px);
+}
+
+.hero-editorial-stage .hstage-cta-secondary {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #F6F8F7 !important;
+}
+
+.hero-editorial-stage .hstage-cta-secondary:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+.hero-editorial-stage .hstage-bottle-glow {
+  background: radial-gradient(circle, rgba(110, 231, 183, 0.20) 0%, rgba(19, 94, 86, 0.16) 45%, transparent 72%) !important;
+}
+
+.hero-editorial-stage .hstage-bottle-stage::before {
+  filter: brightness(0) invert(1) !important;
+  opacity: 0.16 !important;
+}
+
+.hero-editorial-stage .hstage-tagline {
+  color: rgba(255, 255, 255, 0.60) !important;
+}
+
+/* ── Brand Strip & Directory (Frosted Tactile Tiles) ─────────────────────── */
+.store-brand-strip,
+.store-brand-directory {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+}
+
+.store-brand-strip {
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 28px;
+  background: var(--cool-shell);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--cool-border);
+  box-shadow: var(--cool-shadow-card);
+}
+
+.store-brand-card {
+  background: var(--cool-surface-strong) !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  border-radius: 20px !important;
+  color: var(--cool-dark) !important;
+  box-shadow: var(--cool-shadow-card) !important;
+  transition: transform 0.24s var(--cool-ease), border-color 0.2s, box-shadow 0.24s var(--cool-ease) !important;
+}
+
+.store-brand-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(19, 94, 86, 0.35) !important;
+  box-shadow: var(--cool-shadow-card-hover) !important;
+}
+
+.store-brand-link {
+  color: var(--cool-teal) !important;
+  font-weight: 600;
+}
+
+/* ── On-Demand Custom Scent Request (Frosted Studio Card) ────────────────── */
+.custom-perfume-section {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: clamp(18px, 3vw, 30px) auto !important;
+  padding: 0 !important;
+}
+
+.custom-perfume-card {
+  background: var(--cool-shell) !important;
+  backdrop-filter: blur(26px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(145%) !important;
+  border: 1px solid var(--cool-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+  color: var(--cool-ink) !important;
+  padding: clamp(24px, 3.5vw, 36px) !important;
+}
+
+.custom-perfume-card .cp-ambient-aura {
+  display: none !important;
+}
+
+.custom-perfume-card .cp-main-title {
+  color: var(--cool-dark) !important;
+  font-weight: 500 !important;
+}
+
+.custom-perfume-card .cp-main-title em {
+  color: var(--cool-teal) !important;
+  font-style: normal !important;
+  font-weight: 600 !important;
+  border-bottom: none !important;
+  text-decoration: none !important;
+}
+
+.custom-perfume-card .cp-main-title em::after {
+  display: none !important;
+}
+
+.custom-perfume-card .cp-action-col {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  border-radius: 18px !important;
+  padding: 20px !important;
+}
+
+.custom-perfume-card .cp-description,
+.custom-perfume-card .cp-consult-note {
+  color: var(--cool-ink-muted) !important;
+}
+
+/* ── Collection Grid & Frosted Product Cards ─────────────────────────────── */
+.collection.section-wrap {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: clamp(18px, 3vw, 34px) auto !important;
+  padding: clamp(22px, 3.5vw, 38px) !important;
+  border-radius: 30px !important;
+  background: var(--cool-shell) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  border: 1px solid var(--cool-border) !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+}
+
+.collection .section-heading h2 {
+  color: var(--cool-dark) !important;
+}
+
+.collection .section-heading h2 em,
+.story-copy h2 em,
+.newsletter h2 em,
+.quote-band em {
+  color: var(--cool-teal) !important;
+  font-style: normal !important;
+  font-weight: 700 !important;
+}
+
+.collection .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.collection .filters .filter {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  border: 1px solid rgba(38, 48, 46, 0.11) !important;
+  color: var(--cool-ink) !important;
+  padding: 8px 16px !important;
+  font-weight: 500 !important;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s var(--cool-ease) !important;
+}
+
+.collection .filters .filter:hover {
+  border-color: rgba(19, 94, 86, 0.35) !important;
+  color: var(--cool-teal) !important;
+  background: #ffffff !important;
+}
+
+.collection .filters .filter.active {
+  background: var(--cool-teal) !important;
+  border-color: var(--cool-teal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(19, 94, 86, 0.22) !important;
+}
+
+.collection-brand-select,
+.collection-sort-select {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  border: 1px solid rgba(38, 48, 46, 0.12) !important;
+  color: var(--cool-ink) !important;
+  padding-inline: 16px !important;
+  min-height: 40px;
+}
+
+.collection-brand-select:focus,
+.collection-sort-select:focus {
+  border-color: var(--cool-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14) !important;
+  outline: none;
+}
+
+.result-count {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--cool-teal-soft);
+  color: var(--cool-teal) !important;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Individual Frosted Perfume Card (Nested Radii: 20px -> 14px -> 10px CTA) */
+.product-card {
+  background: var(--cool-surface-strong) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--cool-shadow-card) !important;
+  overflow: hidden;
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.24s var(--cool-ease), box-shadow 0.24s var(--cool-ease), border-color 0.2s !important;
+}
+
+.product-card:hover {
+  transform: translateY(-3px) !important;
+  border-color: rgba(19, 94, 86, 0.24) !important;
+  box-shadow: var(--cool-shadow-card-hover) !important;
+}
+
+.product-card .product-image {
+  border-radius: 14px !important;
+  padding: 12px 12px 56px !important;
+  background: linear-gradient(155deg, rgba(220, 225, 222, 0.56) 0%, rgba(247, 249, 248, 0.90) 100%) !important;
+  border: 1px solid rgba(38, 48, 46, 0.06) !important;
+  overflow: hidden;
+}
+
+.product-card .product-tag {
+  border-radius: 8px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  padding: 4px 10px !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: var(--cool-dark) !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  box-shadow: none !important;
+}
+
+.product-card .product-tag.tag-discount {
+  background: var(--cool-teal) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+}
+
+.product-card .quick-add {
+  opacity: 1 !important;
+  transform: none !important;
+  position: absolute !important;
+  bottom: 10px !important;
+  left: 10px !important;
+  right: 10px !important;
+  width: auto !important;
+  min-height: 40px !important;
+  padding: 8px 12px !important;
+  border-radius: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  background: rgba(38, 48, 46, 0.92) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease !important;
+}
+
+.product-card .quick-add:hover:not(:disabled) {
+  background: var(--cool-teal) !important;
+  border-color: var(--cool-teal) !important;
+  transform: none !important;
+}
+
+.product-card .product-info {
+  padding: 12px 4px 4px !important;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.product-card .card-brand-badge {
+  align-self: flex-start;
+  border-radius: 8px !important;
+  background: var(--cool-teal-soft) !important;
+  border: 1px solid rgba(19, 94, 86, 0.16) !important;
+  color: var(--cool-teal) !important;
+  padding: 4px 10px !important;
+  font-weight: 600 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.product-card .card-brand-badge img {
+  width: 16px !important;
+  height: 16px !important;
+  object-fit: contain !important;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.product-card .card-inspired-tag {
+  border-radius: 10px !important;
+  background: rgba(38, 48, 46, 0.04) !important;
+  border: 1px solid rgba(38, 48, 46, 0.08) !important;
+  padding: 6px 10px !important;
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+/* Fix tight mid-word wrapping (e.g. "Kalema / t" next to price) */
+.product-card .product-meta {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  align-items: baseline !important;
+  gap: 6px 12px !important;
+}
+
+.product-card .product-meta h3 {
+  flex: 1 1 8.5rem !important;
+  min-inline-size: 0 !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  color: var(--cool-dark) !important;
+}
+
+.product-card .product-meta .product-price-wrap,
+.product-card .product-meta > .product-price-val {
+  flex: 0 0 auto !important;
+  color: var(--cool-teal) !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+
+.product-card .card-action-links {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: auto !important;
+  padding-top: 10px !important;
+}
+
+.product-card .btn-explore-notes {
+  flex: 1 1 auto !important;
+  height: 40px !important;
+  min-block-size: 40px !important;
+  border-radius: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
+  background: rgba(38, 48, 46, 0.06) !important;
+  border: 1px solid rgba(38, 48, 46, 0.10) !important;
+  color: var(--cool-ink) !important;
+  font-weight: 600 !important;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s !important;
+}
+
+.product-card .btn-explore-notes:hover {
+  background: var(--cool-teal) !important;
+  border-color: var(--cool-teal) !important;
+  color: #ffffff !important;
+}
+
+.product-card .btn-card-quickview {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  border-radius: 12px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  border: 1px solid rgba(38, 48, 46, 0.12) !important;
+  color: var(--cool-dark) !important;
+}
+
+.product-card .btn-card-quickview:hover {
+  background: var(--cool-dark) !important;
+  color: var(--cool-emerald) !important;
+}
+
+/* ── Story Spotlight & Newsletter Studio Cards ───────────────────────────── */
+.story {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: clamp(18px, 3vw, 34px) auto !important;
+  padding: clamp(22px, 3.5vw, 38px) !important;
+  border-radius: 30px !important;
+  background: var(--cool-shell) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  border: 1px solid var(--cool-border) !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+}
+
+.story .story-art {
+  border-radius: 24px !important;
+  background: linear-gradient(155deg, #2B3634 0%, #1F2826 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: var(--cool-shadow-dock) !important;
+}
+
+.story .story-offer-badge {
+  background: rgba(110, 231, 183, 0.16) !important;
+  border: 1px solid rgba(110, 231, 183, 0.34) !important;
+  color: var(--cool-emerald) !important;
+  border-radius: 999px !important;
+}
+
+.story .story-caption {
+  color: rgba(255, 255, 255, 0.56) !important;
+}
+
+.story .story-spotlight-box {
+  background: var(--cool-surface-strong) !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--cool-shadow-card) !important;
+}
+
+.story .story-current-price {
+  color: var(--cool-teal) !important;
+}
+
+.story .story-details-btn {
+  background: rgba(38, 48, 46, 0.07) !important;
+  border: 1px solid rgba(38, 48, 46, 0.12) !important;
+  color: var(--cool-dark) !important;
+}
+
+.story .story-details-btn:hover {
+  background: var(--cool-dark) !important;
+  color: #ffffff !important;
+}
+
+.quote-band {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: clamp(18px, 3vw, 30px) auto !important;
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.62) !important;
+  border: 1px solid rgba(255, 255, 255, 0.90) !important;
+  box-shadow: var(--cool-shadow-card) !important;
+  color: var(--cool-dark) !important;
+}
+
+.newsletter {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: clamp(18px, 3vw, 34px) auto !important;
+  padding: clamp(24px, 3.5vw, 40px) !important;
+  border-radius: 30px !important;
+  background: var(--cool-shell) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+  border: 1px solid var(--cool-border) !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+}
+
+.newsletter .email-row {
+  display: flex !important;
+  align-items: center !important;
+  height: 52px !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(38, 48, 46, 0.12) !important;
+  border-radius: 999px !important;
+  padding: 4px 5px !important;
+  gap: 8px !important;
+}
+
+.newsletter .email-row input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 16px !important;
+  color: var(--cool-ink) !important;
+  box-shadow: none !important;
+}
+
+.newsletter .email-row input:focus {
+  outline: none !important;
+}
+
+.newsletter .email-row button {
+  flex: 0 0 42px !important;
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  min-height: 42px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  font-size: 16px !important;
+  background: var(--cool-teal) !important;
+  color: #ffffff !important;
+  transition: background-color 0.2s ease, transform 0.2s var(--cool-ease) !important;
+}
+
+.newsletter .email-row button:hover {
+  background: var(--cool-teal-hover) !important;
+  transform: scale(1.04);
+}
+
+/* ── Dedicated Store Pages (Shop / Brands / About / Policies / Checkout) ─── */
+[data-store-page="shop"] .store-shop-intro {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: 4px auto 20px !important;
+}
+
+.store-page-intro,
+.store-page-panel,
+.checkout-page-section {
+  background: var(--cool-shell) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  border: 1px solid var(--cool-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+  padding: clamp(20px, 3.5vw, 36px) !important;
+}
+
+.store-page-intro h1,
+.store-page-panel h2,
+.checkout-page-section h2 {
+  color: var(--cool-dark) !important;
+}
+
+/* ── Product Details Page (product.html) ─────────────────────────────────── */
+.product-page-container .prod-visual-stage {
+  background: var(--cool-surface-strong) !important;
+  border: 1px solid var(--cool-border) !important;
+  border-radius: 30px !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+}
+
+.product-page-container .prod-stage-halo {
+  border-color: rgba(19, 94, 86, 0.22) !important;
+}
+
+.product-page-container .p-float-badge {
+  background: rgba(38, 48, 46, 0.90) !important;
+  border-color: rgba(110, 231, 183, 0.26) !important;
+  color: #F6F8F7 !important;
+  box-shadow: 0 12px 26px rgba(22, 32, 29, 0.22) !important;
+}
+
+.product-page-container .prod-cat-pill,
+.product-page-container .prod-brand-pill {
+  background: var(--cool-teal-soft) !important;
+  border: 1px solid rgba(19, 94, 86, 0.18) !important;
+  color: var(--cool-teal) !important;
+  border-radius: 999px !important;
+}
+
+.product-page-container .prod-main-title {
+  color: var(--cool-dark) !important;
+}
+
+.product-page-container .prod-price-tag {
+  color: var(--cool-teal) !important;
+}
+
+.product-page-container .prod-stock-badge {
+  background: rgba(22, 121, 90, 0.12) !important;
+  border-color: rgba(22, 121, 90, 0.28) !important;
+  color: #0E6245 !important;
+}
+
+.product-page-container .pdp-size-btn {
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(38, 48, 46, 0.13) !important;
+  color: var(--cool-dark) !important;
+}
+
+.product-page-container .pdp-size-btn.active {
+  background: var(--cool-dark) !important;
+  border-color: var(--cool-teal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px rgba(24, 34, 31, 0.18) !important;
+}
+
+.product-page-container .pdp-size-btn.active small {
+  color: var(--cool-emerald) !important;
+}
+
+.product-page-container .qty-selector {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  border: 1px solid rgba(38, 48, 46, 0.12) !important;
+}
+
+.product-page-container .btn-wa-order {
+  border-radius: 999px !important;
+}
+
+.product-page-container .pdp-inspired-card,
+.product-page-container .prod-desc-block {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--cool-shadow-card) !important;
+}
+
+.product-page-container .pdp-pyramid-card,
+.product-page-container .pdp-dna-card {
+  background: var(--cool-surface-strong) !important;
+  border: 1px solid var(--cool-border) !important;
+  border-radius: 26px !important;
+  box-shadow: var(--cool-shadow-card) !important;
+}
+
+/* Signature Cool Theme 1 Dark Matte Anchor Card inside Product Analysis Grid */
+.product-page-container .pdp-perf-card {
+  background: linear-gradient(155deg, #283331 0%, #202927 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 26px !important;
+  box-shadow: var(--cool-shadow-dock) !important;
+  color: #F6F8F7 !important;
+}
+
+.product-page-container .pdp-perf-card .pdp-card-head h3 {
+  color: #ffffff !important;
+}
+
+.product-page-container .pdp-perf-card .pdp-card-head small {
+  color: rgba(255, 255, 255, 0.66) !important;
+}
+
+.product-page-container .pdp-perf-card .perf-pill-box {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.product-page-container .pdp-perf-card .ppm-tag {
+  color: rgba(255, 255, 255, 0.66) !important;
+}
+
+.product-page-container .pdp-perf-card .ppm-val {
+  color: var(--cool-emerald) !important;
+}
+
+.product-page-container .pdp-perf-card .ppm-segment {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+.product-page-container .pdp-perf-card .ppm-segment.filled {
+  background: var(--cool-emerald) !important;
+  box-shadow: 0 0 10px rgba(110, 231, 183, 0.45) !important;
+}
+
+.product-page-container .pdp-perf-card .accord-pill {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #E7ECE9 !important;
+}
+
+.product-page-container .note-pill {
+  background: rgba(255, 255, 255, 0.90) !important;
+  border-color: rgba(38, 48, 46, 0.12) !important;
+  color: var(--cool-ink) !important;
+}
+
+.product-page-container .note-pill:hover {
+  border-color: var(--cool-teal) !important;
+  background: var(--cool-teal-soft) !important;
+}
+
+/* ── Customer Account Page (account.html) ────────────────────────────────── */
+.account-header {
+  max-width: 880px;
+  margin: 16px auto 8px;
+  border-radius: 999px;
+  background: rgba(249, 250, 249, 0.88);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: var(--cool-shadow-pill);
+  padding: 10px 22px;
+}
+
+.account-panel {
+  background: var(--cool-shell) !important;
+  backdrop-filter: blur(26px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(145%) !important;
+  border: 1px solid var(--cool-border) !important;
+  border-radius: 30px !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+}
+
+.account-tabs button,
+.customer-dashboard-tabs button,
+.inbox-filters button,
+.account-google-btn,
+.account-secondary-btn {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(38, 48, 46, 0.12) !important;
+  color: var(--cool-ink) !important;
+}
+
+.account-tabs button[aria-pressed="true"],
+.customer-dashboard-tabs button[aria-selected="true"],
+.inbox-filters button[aria-pressed="true"],
+#accountSubmit,
+.account-primary-btn {
+  background: var(--cool-teal) !important;
+  border-color: var(--cool-teal) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  box-shadow: 0 8px 20px rgba(19, 94, 86, 0.22);
+}
+
+#customerSignOut {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+}
+
+.customer-profile-header {
+  background: linear-gradient(155deg, #283331 0%, #202927 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 22px !important;
+  color: #F6F8F7 !important;
+  box-shadow: var(--cool-shadow-card) !important;
+}
+
+.customer-profile-header .customer-identity-label {
+  color: rgba(255, 255, 255, 0.68) !important;
+}
+
+.customer-profile-header #customerEmail {
+  color: #ffffff !important;
+}
+
+.customer-profile-header .customer-unread-badge {
+  background: var(--cool-emerald) !important;
+  color: var(--cool-dark) !important;
+}
+
+#customerAccountForm input,
+.claim-order-form input {
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(38, 48, 46, 0.13) !important;
+}
+
+#customerAccountForm input:focus,
+.claim-order-form input:focus {
+  border-color: var(--cool-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14);
+  outline: none;
+}
+
+.order-card,
+.customer-message-card,
+.settings-card,
+.customer-empty-state {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: var(--cool-border-outer) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--cool-shadow-card);
+}
+
+/* ── Cart Drawer, Modals & Footer ────────────────────────────────────────── */
+.overlay {
+  z-index: 80 !important;
+  background: rgba(20, 28, 26, 0.42) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+.cart-drawer {
+  z-index: 95 !important;
+  background: rgba(248, 250, 249, 0.98) !important;
+  backdrop-filter: blur(24px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+  border-color: rgba(255, 255, 255, 0.96) !important;
+  color: var(--cool-ink) !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+}
+
+.cart-drawer .drawer-head button {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  background: #ffffff !important;
+  color: var(--cool-ink) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 20px !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+}
+
+.cart-row .qty {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: 8px !important;
+}
+
+.cart-row .qty button,
+.qty-selector .qty-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(38, 48, 46, 0.16) !important;
+  background: #ffffff !important;
+  color: var(--cool-ink) !important;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+
+.qty-selector .qty-btn {
+  width: 36px !important;
+  height: 36px !important;
+}
+
+.cart-row .qty button:hover,
+.qty-selector .qty-btn:hover {
+  border-color: var(--cool-teal) !important;
+  background: rgba(19, 94, 86, 0.08) !important;
+  color: var(--cool-teal) !important;
+}
+
+.cart-row .qty span {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 24px !important;
+  text-align: center !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  line-height: 1.2 !important;
+}
+
+.cart-row .remove-item {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  color: var(--cool-ink-muted) !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+}
+
+.cart-row .remove-item:hover {
+  background: rgba(184, 66, 58, 0.08) !important;
+  border-color: rgba(184, 66, 58, 0.18) !important;
+  color: var(--cool-danger) !important;
+}
+
+.cart-item-size-wrap {
+  margin: 4px 0 !important;
+}
+
+.cart-item-size-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px 10px !important;
+  border-radius: 8px !important;
+  background: var(--cool-teal-soft) !important;
+  color: var(--cool-teal) !important;
+  border: 1px solid rgba(19, 94, 86, 0.18) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+}
+
+.modal {
+  z-index: 100 !important;
+  background: rgba(20, 28, 26, 0.38) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+.modal-card {
+  background: rgba(249, 251, 250, 0.98) !important;
+  backdrop-filter: blur(26px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  border-radius: 24px !important;
+  padding: 28px !important;
+  box-shadow: var(--cool-shadow-shell) !important;
+  color: var(--cool-ink) !important;
+}
+
+.modal-close {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--cool-border-outer) !important;
+  background: #ffffff !important;
+  color: var(--cool-ink) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 20px !important;
+  line-height: 1 !important;
+}
+
+.modal-close:hover {
+  background: var(--cool-dark) !important;
+  color: #ffffff !important;
+}
+
+.modal-brand {
+  padding-bottom: 12px !important;
+  margin-bottom: 16px !important;
+  border-bottom: 1px solid var(--cool-border-subtle) !important;
+}
+
+.modal-brand .brand-logo {
+  height: 54px !important;
+  width: auto !important;
+}
+
+.modal-card :is(input, select, textarea) {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(38, 48, 46, 0.14) !important;
+  border-radius: 12px !important;
+  color: var(--cool-ink) !important;
+}
+
+.modal-card :is(input, select, textarea):focus {
+  border-color: var(--cool-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14) !important;
+  outline: none;
+}
+
+.modal-card .button {
+  border-radius: 12px !important;
+}
+
+.toast {
+  z-index: 115 !important;
+  border-radius: 12px !important;
+  background: var(--cool-dark) !important;
+  color: #ffffff !important;
+}
+
+/* Hide Fixed Dock, WhatsApp, and Side Pill Beneath Active Drawers & Modals */
+body:has(.modal.open) :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger),
+body:has(.cart-drawer.open) :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger),
+html.store-menu-open :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.site-footer {
+  width: min(calc(100% - clamp(16px, 4vw, 48px)), 1240px) !important;
+  margin: clamp(20px, 4vw, 40px) auto 0 !important;
+  border-radius: 30px 30px 0 0 !important;
+  background: linear-gradient(160deg, #283331 0%, #1C2422 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-bottom: none !important;
+  color: #E2E7E4 !important;
+  padding: clamp(26px, 4vw, 44px) clamp(20px, 4vw, 44px) 98px !important;
+  box-shadow: 0 -10px 40px rgba(24, 34, 31, 0.12) !important;
+}
+
+.site-footer .footer-brand img {
+  filter: brightness(0) invert(1) opacity(0.94);
+}
+
+.site-footer a,
+.site-footer .footer-links a {
+  color: rgba(240, 244, 242, 0.84) !important;
+}
+
+.site-footer a:hover,
+.site-footer .footer-links a:hover {
+  color: var(--cool-emerald) !important;
+}
+
+.site-footer .footer-bottom {
+  border-top-color: rgba(255, 255, 255, 0.12) !important;
+  color: rgba(240, 244, 242, 0.64) !important;
+}
+
+/* ── Floating Storefront Bottom Dock ─────────────────────────────────────── */
+.cool-store-dock {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(34, 43, 41, 0.94);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--cool-shadow-dock);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cool-store-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.cool-dock-item {
+  position: relative;
+  overflow: hidden;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.26s var(--cool-ease), color 0.2s ease, transform 0.2s var(--cool-ease);
+}
+
+.cool-dock-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.cool-dock-item.is-active {
+  background: var(--cool-teal);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(19, 94, 86, 0.42);
+}
+
+.cool-dock-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-inline: 2px;
+  flex-shrink: 0;
+}
+
+.cool-dock-bag {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.cool-dock-bag:hover {
+  background: var(--cool-teal);
+  border-color: var(--cool-emerald);
+}
+
+.cool-dock-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--cool-emerald);
+  color: var(--cool-dark);
+  line-height: 1.2;
+}
+
+/* WhatsApp Floating Action Button Clear of Centered Bottom Dock */
+.whatsapp-float {
+  bottom: 20px !important;
+  inset-inline-end: 20px !important;
+  z-index: 54 !important;
+  box-shadow: 0 14px 32px rgba(22, 32, 29, 0.22) !important;
+}
+
+@media (max-width: 760px) {
+  .whatsapp-float {
+    bottom: 76px !important;
+    inset-inline-end: 14px !important;
+  }
+
+  .cool-store-dock {
+    bottom: 10px;
+    padding: 5px;
+    gap: 2px;
+  }
+
+  .cool-dock-item {
+    padding: 6px 11px;
+    font-size: 11.5px;
+  }
+
+  /* Keep Product Page Sticky Mobile Action Bar Unobstructed */
+  html:has(.sticky-mobile-buy-bar) .cool-store-dock {
+    display: none !important;
+  }
+
+  html:has(.sticky-mobile-buy-bar) .whatsapp-float {
+    bottom: 84px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .collection.section-wrap {
+    padding: 14px !important;
+    border-radius: 22px !important;
+  }
+
+  .product-card {
+    padding: 8px !important;
+    border-radius: 18px !important;
+  }
+
+  .product-card .card-action-links {
+    gap: 6px !important;
+  }
+
+  .product-card .btn-explore-notes {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+    padding: 6px 10px !important;
+    min-block-size: 36px !important;
+  }
+
+  .product-card .btn-card-quickview {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+/* ── Choreographed Motion Classes (Arabic Word-Mask / English Char-Mask + Blur Dissolve) ── */
+.cool-title-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-block: 6px;
+  margin-block: -6px;
+}
+
+.cool-title-token {
+  display: inline-block;
+  transform: translateY(104%);
+  opacity: 0;
+  animation: coolTitleRise 0.36s var(--cool-ease) var(--cool-token-delay, 0ms) forwards;
+}
+
+@keyframes coolTitleRise {
+  0% {
+    transform: translateY(108%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.cool-view-enter {
+  animation: coolBlurDissolveIn 0.42s var(--cool-ease) both;
+}
+
+@keyframes coolBlurDissolveIn {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(10px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cool-stagger-in {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translateY(10px);
+  animation: coolCardStagger 0.44s var(--cool-ease) var(--cool-stagger, 0ms) forwards;
+}
+
+@keyframes coolCardStagger {
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.cool-ripple {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+  animation: coolRippleAnim 0.55s var(--cool-ease) forwards;
+}
+
+@keyframes coolRippleAnim {
+  to {
+    transform: translate(-50%, -50%) scale(9);
+    opacity: 0;
+  }
+}
+
+/* ── Creative Background Modes (?bg=caustics | mist | contours | aurora) ── */
+.cool-bg-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.cool-bg-canvas,
+.cool-bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 1. Daylight Studio Caustics & Soft Mist (?bg=caustics) */
+html[data-cool-bg="caustics"] body::before {
+  background:
+    linear-gradient(112deg,
+      transparent 0%,
+      transparent 20%,
+      rgba(22, 32, 29, 0.065) 26%,
+      rgba(255, 255, 255, 0.44) 36%,
+      transparent 44%,
+      rgba(19, 94, 86, 0.08) 54%,
+      rgba(255, 255, 255, 0.36) 64%,
+      rgba(22, 32, 29, 0.05) 75%,
+      transparent 86%
+    );
+  animation: coolCausticsDrift 24s ease-in-out infinite alternate;
+}
+
+html[data-cool-bg="caustics"] body::after {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 46% 38% at 18% 24%, rgba(110, 231, 183, 0.16) 0%, transparent 66%),
+    radial-gradient(ellipse 48% 42% at 84% 72%, rgba(19, 94, 86, 0.14) 0%, transparent 68%),
+    radial-gradient(ellipse 50% 34% at 54% 48%, rgba(255, 255, 255, 0.42) 0%, transparent 64%);
+  animation: coolMistSway 20s ease-in-out infinite alternate;
+}
+
+@keyframes coolCausticsDrift {
+  0% { transform: translate3d(-2%, -1%, 0) rotate(0deg); }
+  100% { transform: translate3d(2%, 1.5%, 0) rotate(1.5deg); }
+}
+
+@keyframes coolMistSway {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-2%, 2%, 0) scale(1.05); }
+}
+
+/* 2. Fine Perfume Mist Canvas (?bg=mist) */
+html[data-cool-bg="mist"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 20% 80%, rgba(19, 94, 86, 0.11) 0%, transparent 52%),
+    radial-gradient(circle at 80% 18%, rgba(255, 255, 255, 0.48) 0%, transparent 48%);
+}
+
+/* 3. Topographic Scent Diffusion Contours (?bg=contours) */
+html[data-cool-bg="contours"] .cool-bg-svg {
+  opacity: 0.92;
+  animation: coolContoursBreathe 28s ease-in-out infinite alternate;
+}
+
+@keyframes coolContoursBreathe {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.04) translate3d(-1.2%, 1%, 0); }
+}
+
+/* 4. Adaptive Emerald Aurora Mesh (?bg=aurora) */
+html[data-cool-bg="aurora"] body::after {
+  content: "";
+  position: fixed;
+  inset: -14%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 54% 44% at 14% 22%, rgba(19, 94, 86, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 48% 42% at 86% 28%, rgba(110, 231, 183, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 48% at 62% 82%, var(--cool-aurora-glow, rgba(19, 94, 86, 0.18)) 0%, transparent 64%),
+    radial-gradient(ellipse 46% 38% at 32% 68%, rgba(255, 255, 255, 0.55) 0%, transparent 62%);
+  filter: blur(28px);
+  animation: coolAuroraFlow 18s ease-in-out infinite alternate;
+}
+
+@keyframes coolAuroraFlow {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2%, -2%, 0) scale(1.04); }
+  100% { transform: translate3d(-2%, 2%, 0) scale(1.02); }
+}
+
+/* ── Reduced Motion Support ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  html[data-cool-bg="caustics"] body::before,
+  html[data-cool-bg="caustics"] body::after,
+  html[data-cool-bg="contours"] .cool-bg-svg,
+  html[data-cool-bg="aurora"] body::after,
+  .cool-title-token,
+  .cool-view-enter,
+  .cool-stagger-in,
+  .cool-ripple {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
+  .product-card,
+  .store-brand-card,
+  .button,
+  .cool-dock-item,
+  .site-header,
+  .cool-side-trigger {
+    transition: none !important;
+  }
+}

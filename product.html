@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co https://www.facebook.com https://connect.facebook.net; object-src 'none'; base-uri 'self'; form-action 'self';">
-  <meta name="theme-color" content="#E3D8C5">
+  <meta name="theme-color" content="#DCE1DE">
   <meta name="description" content="رُوح | Rou7 Perfume — اكتشف تفاصيل العطر والهرم العطري والأحجام المتاحة والأسعار في مصر.">
   <link rel="canonical" id="canonicalLink" href="https://rou7-perfumes.vercel.app/product.html">
   <meta property="og:type" content="product">
@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="visual-editor.css">
   <link rel="stylesheet" href="ivory-storefront.css">
   <link rel="stylesheet" href="store-navigation.css">
+  <link rel="stylesheet" href="store-cool-theme.css">
 </head>
 <body class="light">
   <div class="loader" id="loader" aria-label="جاري التحميل">
@@ -81,7 +82,7 @@
         </nav>
         <div class="header-actions">
           <button class="lang-toggle-btn" id="langToggle" aria-label="Switch Language" title="تغيير اللغة | Switch Language">
-            <span class="lang-globe">🌐</span>
+            <span class="lang-globe"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg></span>
             <span id="langText">EN</span>
           </button>
           <button type="button" class="icon-btn search-toggle" id="searchToggle" aria-label="بحث" data-navigation-label="search" aria-expanded="false" aria-controls="productHeaderSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
@@ -181,7 +182,7 @@
             </div>
             <button class="button button-primary btn-add-bag" id="pdpAddBagBtn">
               <span data-i18n="add_to_bag">أضف إلى السلة</span>
-              <span>＋</span>
+              <span>+</span>
             </button>
             <a class="button btn-wa-order" id="pdpWaBtn" target="_blank" rel="noopener noreferrer">
               <span data-i18n="purchase_whatsapp">اطلب عبر واتساب</span>
@@ -406,13 +407,13 @@
       </div>
     </div>
     <button type="button" class="button button-primary sm-add-btn" id="smAddBtn">
-      <span data-i18n="add_to_bag">أضف إلى السلة</span> <span>＋</span>
+      <span data-i18n="add_to_bag">أضف إلى السلة</span> <span>+</span>
     </button>
   </aside>
 
   <!-- Floating WhatsApp -->
   <a href="https://wa.me/message/2YHV6BH76ZRGO1" class="whatsapp-float" id="whatsappFloat" target="_blank" rel="noopener noreferrer" aria-label="تواصل معنا عبر واتساب">
-    <span class="whatsapp-tooltip" id="whatsappTooltip">تواصل معنا عبر واتساب 💬</span>
+    <span class="whatsapp-tooltip" id="whatsappTooltip">تواصل معنا عبر واتساب</span>
     <svg viewBox="0 0 32 32" fill="currentColor">
       <path d="M16.02 2C8.28 2 2 8.28 2 16.02c0 2.58.7 5.1 2.03 7.3L2 30l6.89-1.99a13.9 13.9 0 0 0 7.13 1.95h.01c7.74 0 14.02-6.28 14.02-14.02 0-3.75-1.46-7.27-4.11-9.92A13.95 13.95 0 0 0 16.02 2zm8.21 19.83c-.35.98-1.74 1.88-2.82 2.11-.74.16-1.71.29-4.96-1.06-4.16-1.72-6.84-5.96-7.05-6.23-.2-.28-1.7-2.26-1.7-4.31 0-2.05 1.07-3.06 1.45-3.48.38-.42.83-.53 1.1-.53.28 0 .55.01.8.02.25.01.6.09.92.77.34.72 1.15 2.8 1.25 3.01.1.21.17.46.03.73-.13.28-.21.45-.41.68-.21.24-.43.53-.62.71-.21.2-.42.42-.18.83.24.42 1.07 1.76 2.3 2.85 1.58 1.41 2.91 1.85 3.33 2.05.41.21.66.17.9-.1.25-.28 1.07-1.25 1.35-1.68.28-.42.56-.35.95-.21.38.14 2.45 1.15 2.87 1.36.42.21.7.31.8.49.1.17.1 1-.25 1.98z"/>
     </svg>
@@ -434,5 +435,6 @@
   <script src="product.js?v=size-pricing" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>
+  <script src="store-cool-theme.js" defer></script>
 </body>
 </html>

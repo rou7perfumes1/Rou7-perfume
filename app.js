@@ -74,7 +74,7 @@
       cp_feat_1: 'نوفر لك أي عطر أصلي غير متوفر بالمتجر',
       cp_feat_2: 'ضمان أعلى ثبات وجودة وأفضل سعر فوري',
       cp_feat_3: 'شحن سريع وتغليف فاخر حتى باب بيتك',
-      cp_cta: 'اطلب توفير عطرك عبر واتساب 💬',
+      cp_cta: 'اطلب توفير عطرك عبر واتساب',
       cp_consult_note: 'رد وتأكيد فوري على مدار الساعة',
       nav_custom: 'طلب توفير عطر',
       mood_nature_playing: 'همس الطبيعة: شغال 🍃',
@@ -112,14 +112,14 @@
       story_text: 'بدأت حكايتنا من إيمان بسيط: لكل شخص رائحة تشبه روحه. نمزج نفحات مختارة بعناية لنصنع عطوراً صادقة، قريبة منك، وتترك أثراً جميلاً أينما ذهبت.',
       story_signature: 'مع كل الحب، <span>فريق رُوح</span>',
       story_link: 'اكتشف فلسفة رُوح',
-      spotlight_badge_default: '✨ عطر اليوم المميز',
+      spotlight_badge_default: 'عطر اليوم المميز',
       spotlight_price_label: 'السعر بالعرض:',
       spotlight_quick_buy: 'أضف إلى السلة بالعرض',
       spotlight_explore_notes: 'تحليل النوتات',
       spotlight_save_prefix: 'وفر',
       hero_badge: 'عطر الواجهة الرئيسي · تحفة رُوح',
       hero_explore: 'استكشف العطر',
-      hero_add: '＋ أضف إلى السلة',
+      hero_add: '+ أضف إلى السلة',
       quote_text: '“بعض الحكايات لا تُروى… <em>بل تُشمّ.</em>”',
       quote_caption: 'رُوح · عطر يلامس أعماقك',
       news_title: 'خلي <em>حكايتك تكمل</em>',
@@ -172,7 +172,7 @@
       checkout_stock_error: 'بعض المنتجات أو الكميات غير متوفرة. راجع السلة قبل تأكيد الطلب.',
       checkout_stock_adjusted: 'اتحدّثت السلة حسب المخزون المتاح. راجع المنتجات والكميات قبل تأكيد الطلب.',
       checkout_rpc_error: 'تعذّر تسجيل الطلب. حاول مرة تانية.',
-      wa_tooltip: 'تواصل معنا عبر واتساب 💬',
+      wa_tooltip: 'تواصل معنا عبر واتساب',
       wa_inquiry_msg: 'مرحباً رُوح | Rou7-perfume، أود الاستفسار عن عطوركم 🌸',
       toast_added: 'اتضاف عطرك للسلة',
       toast_newsletter: 'أهلاً بك في حكاية رُوح',
@@ -252,7 +252,7 @@
       cp_feat_1: 'We source any authentic perfume not listed',
       cp_feat_2: 'Guaranteed highest longevity & best instant price',
       cp_feat_3: 'Express shipping & luxury royal packaging',
-      cp_cta: 'Request Your Perfume on WhatsApp 💬',
+      cp_cta: 'Request Your Perfume on WhatsApp',
       cp_consult_note: 'Instant 24/7 response & inquiry confirmation',
       nav_custom: 'Request a Scent',
       mood_nature_playing: 'Nature Sounds: On 🍃',
@@ -290,14 +290,14 @@
       story_text: 'Our story began with a simple belief: everyone has a scent that mirrors their soul. We blend carefully chosen notes to craft authentic, intimate perfumes that leave a memorable trace wherever you go.',
       story_signature: 'With all love, <span>Rou7 Team</span>',
       story_link: 'Discover Rou7 Philosophy',
-      spotlight_badge_default: '✨ Scent of the Day',
+      spotlight_badge_default: 'Scent of the Day',
       spotlight_price_label: 'Special Deal:',
       spotlight_quick_buy: 'Add to Bag with Offer',
       spotlight_explore_notes: 'Scent Analysis',
       spotlight_save_prefix: 'Save',
       hero_badge: 'Signature Masterpiece · Featured Fragrance',
       hero_explore: 'Explore Scent',
-      hero_add: '＋ Add to Bag',
+      hero_add: '+ Add to Bag',
       quote_text: '“Some stories aren\'t told… <em>they are smelled.</em>”',
       quote_caption: 'Rou7 · A Scent Touching Your Depths',
       news_title: 'Let your story <em>unfold</em>',
@@ -350,7 +350,7 @@
       checkout_stock_error: 'Some items or quantities are unavailable. Review your bag before confirming.',
       checkout_stock_adjusted: 'Your bag was updated to match available stock. Review the items and quantities before confirming.',
       checkout_rpc_error: 'Could not place the order. Please try again.',
-      wa_tooltip: 'Chat with us on WhatsApp 💬',
+      wa_tooltip: 'Chat with us on WhatsApp',
       wa_inquiry_msg: 'Hello Rou7-perfume, I would like to inquire about your fragrances 🌸',
       toast_added: 'Added to your shopping bag',
       toast_newsletter: 'Welcome to the story of Rou7',
@@ -688,7 +688,7 @@
   function setTheme(theme, persist = true) {
     document.body.classList.add('light');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = '#f5f0eb';
+    if (meta) meta.content = '#DCE1DE';
     $$('.brand-logo').forEach(image => {
       image.src = 'assets/branding/1.svg';
     });
@@ -3331,7 +3331,7 @@
             ? `<button class="quick-add disabled" type="button" disabled style="opacity: 0.65; cursor: not-allowed; background: rgba(0,0,0,0.6);">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'} <span>✕</span></button>`
             : d.sizes.length > 1
               ? `<a class="quick-add" href="product.html?id=${encodeURIComponent(product.id)}#pdpSizeSection">${t.variant_choose_size}</a>`
-              : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>＋</span></button>`;
+              : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>+</span></button>`;
 
           // Mood match indicator
           const moodScore = activeMood ? getProductMoodScore(product, activeMood) : 0;
@@ -3718,7 +3718,7 @@
             <div class="qty">
               <button data-cart-idx="${idx}" data-qty="${escapeHtml(row.id)}" data-step="-1" aria-label="تقليل">−</button>
               <span>${formatDigits(row.qty)}</span>
-              <button data-cart-idx="${idx}" data-qty="${escapeHtml(row.id)}" data-step="1" aria-label="زيادة">＋</button>
+              <button data-cart-idx="${idx}" data-qty="${escapeHtml(row.id)}" data-step="1" aria-label="زيادة">+</button>
             </div>
           </div>
           <button class="remove-item" data-cart-rm="${idx}" data-remove="${escapeHtml(row.id)}" aria-label="حذف">×</button>
@@ -3737,12 +3737,12 @@
         <div class="cart-thumb">${safeMediaUrl(product.image_url, '') ? `<img src="${escapeHtml(safeMediaUrl(product.image_url, ''))}" alt="" loading="lazy">` : ''}</div>
         <div>
           <h3>${escapeHtml(prodName)}</h3>
-          ${row.selectedSize ? `<div style="margin:2px 0;"><span style="display:inline-block; font-size:11px; background:rgba(140, 115, 85, 0.12); color:#8c7355; border:1px solid rgba(140, 115, 85, 0.25); padding:1px 8px; border-radius:12px; font-weight:600;">🧴 ${escapeHtml(localizeSizeLabel(row.selectedSize, currentLang))}</span></div>` : ''}
+          ${row.selectedSize ? `<div class="cart-item-size-wrap"><span class="cart-item-size-badge">${escapeHtml(localizeSizeLabel(row.selectedSize, currentLang))}</span></div>` : ''}
           <p>${priceDisplay}</p>
           <div class="qty">
             <button data-cart-idx="${idx}" data-qty="${product.id}" data-step="-1" aria-label="تقليل">−</button>
             <span>${formatDigits(row.qty)}</span>
-            <button data-cart-idx="${idx}" data-qty="${product.id}" data-step="1" aria-label="زيادة">＋</button>
+            <button data-cart-idx="${idx}" data-qty="${product.id}" data-step="1" aria-label="زيادة">+</button>
           </div>
         </div>
         <button class="remove-item" data-cart-rm="${idx}" data-remove="${product.id}" aria-label="حذف ${escapeHtml(prodName)}">×</button>

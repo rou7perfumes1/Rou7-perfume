@@ -862,13 +862,13 @@
         pdpAddBagBtn.disabled = false;
         pdpAddBagBtn.style.opacity = '';
         pdpAddBagBtn.style.cursor = '';
-        pdpAddBagBtn.innerHTML = `<span data-i18n="add_to_bag">${t.add_to_bag}</span> <span>＋</span>`;
+        pdpAddBagBtn.innerHTML = `<span data-i18n="add_to_bag">${t.add_to_bag}</span> <span>+</span>`;
       }
       if (smAddBtn) {
         smAddBtn.disabled = false;
         smAddBtn.style.opacity = '';
         smAddBtn.style.cursor = '';
-        smAddBtn.innerHTML = `<span data-i18n="add_to_bag">${t.add_to_bag}</span> <span>＋</span>`;
+        smAddBtn.innerHTML = `<span data-i18n="add_to_bag">${t.add_to_bag}</span> <span>+</span>`;
       }
     }
 
@@ -1488,7 +1488,7 @@
     document.body.classList.add('light');
     try { localStorage.setItem(THEME_KEY, 'light'); } catch (_) {}
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = '#f5f0eb';
+    if (meta) meta.content = '#DCE1DE';
     $$('.brand-logo').forEach(img => {
       img.src = 'assets/branding/1.svg';
     });

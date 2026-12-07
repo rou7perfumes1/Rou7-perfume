@@ -7,8 +7,8 @@
   "start_url": "/account.html",
   "scope": "/account.html",
   "display": "standalone",
-  "theme_color": "#f9f3e7",
-  "background_color": "#faf3e6",
+  "theme_color": "#DCE1DE",
+  "background_color": "#DCE1DE",
   "icons": [
     { "src": "/assets/branding/favicon.png", "sizes": "64x64", "type": "image/png" },
     { "src": "/assets/branding/1.svg", "sizes": "any", "type": "image/svg+xml" }
