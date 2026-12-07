@@ -10,14 +10,7 @@
     window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const DOCK_COPY = {
-    home: { ar: 'الرئيسية', en: 'Home' },
-    shop: { ar: 'العطور', en: 'Shop' },
-    custom: { ar: 'توفير عطر', en: 'Custom' },
-    track: { ar: 'تتبع طلبك', en: 'Track' },
-    bag: { ar: 'السلة', en: 'Bag' },
-    menu: { ar: 'القائمة', en: 'Menu' },
-  };
+  const MENU_COPY = { ar: 'القائمة', en: 'Menu' };
 
   let heroObserver = null;
   let gridObserver = null;
@@ -40,24 +33,6 @@
 
   function getLang() {
     return document.documentElement.lang === 'en' ? 'en' : 'ar';
-  }
-
-  function resolveHref(href) {
-    const layout = window.Rou7StoreLayout;
-    let nextHref = href;
-    if (layout && typeof layout.previewHref === 'function' && typeof layout.preview === 'function') {
-      nextHref = layout.previewHref(href, layout.preview()) || href;
-    }
-    if (activeBgMode) {
-      try {
-        const parsed = new URL(nextHref, window.location.origin);
-        if (!parsed.searchParams.has('bg')) {
-          parsed.searchParams.set('bg', activeBgMode);
-          return parsed.pathname.replace(/^\//, '') + parsed.search + parsed.hash;
-        }
-      } catch (_) {}
-    }
-    return nextHref;
   }
 
   function mountCreativeBackground() {
@@ -241,29 +216,7 @@
     }
   }
 
-  function createBagSvg() {
-    const svgNs = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '15');
-    svg.setAttribute('height', '15');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.9');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('aria-hidden', 'true');
-
-    const bodyPath = document.createElementNS(svgNs, 'path');
-    bodyPath.setAttribute('d', 'M5 8h14l-1.2 12H6.2L5 8Z');
-    const handlePath = document.createElementNS(svgNs, 'path');
-    handlePath.setAttribute('d', 'M9 9V6.5a3 3 0 0 1 6 0V9');
-    svg.appendChild(bodyPath);
-    svg.appendChild(handlePath);
-    return svg;
-  }
-
-  function createMenuSvg() {
+  function createMenuSvg(paths = ['M4 7h16', 'M4 12h16', 'M4 17h11'], className = 'cool-trigger-menu') {
     const svgNs = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNs, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -274,8 +227,9 @@
     svg.setAttribute('stroke-width', '1.8');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', className);
 
-    ['M4 7h16', 'M4 12h16', 'M4 17h11'].forEach(d => {
+    paths.forEach(d => {
       const p = document.createElementNS(svgNs, 'path');
       p.setAttribute('d', d);
       svg.appendChild(p);
@@ -283,50 +237,113 @@
     return svg;
   }
 
-  // ── Morph Top Header to Floating Side Menu Trigger on Scroll ──────────────
-  function mountScrollSideTrigger() {
+  // ── Morph Top Header into a Vertical Side Rail on Scroll ─────────────────
+  // The rail mirrors the header: "Menu" on top, then the header's own icons stacked below.
+  // Each rail icon forwards its click to the real header control, so behavior stays in one place.
+  // On mobile the rail becomes a floating button that unfolds these icons upward.
+  const RAIL_ITEMS = [
+    { key: 'menu', selector: '#menuToggle' }, // mobile only: desktop already has the "Menu" trigger
+    { key: 'search', selector: '#searchToggle' },
+    { key: 'cart', selector: '#cartToggle' },
+    { key: 'account', selector: '.account-header-link' },
+    { key: 'lang', selector: '#langToggle' },
+  ];
+
+  function mountSideRail() {
     const menuToggle = document.getElementById('menuToggle');
     const siteHeader = document.querySelector('.site-header');
-    if (!menuToggle || !siteHeader || document.getElementById('coolSideTrigger')) return;
+    if (!menuToggle || !siteHeader || document.getElementById('coolSideRail')) return;
+
+    const rail = document.createElement('nav');
+    rail.id = 'coolSideRail';
+    rail.className = 'cool-side-rail';
+    rail.setAttribute('aria-label', MENU_COPY[getLang()]);
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'coolSideTrigger';
     btn.className = 'cool-side-trigger';
-    btn.setAttribute('aria-label', DOCK_COPY.menu[getLang()]);
+    btn.setAttribute('aria-label', MENU_COPY[getLang()]);
     btn.setAttribute('aria-controls', 'mobileMenu');
     btn.setAttribute('aria-haspopup', 'dialog');
-
     btn.appendChild(createMenuSvg());
-
+    btn.appendChild(createMenuSvg(['M7 7h.01', 'M17 7h.01', 'M7 17h.01', 'M17 17h.01'], 'cool-trigger-dots'));
+    btn.appendChild(createMenuSvg(['M6 6l12 12', 'M18 6 6 18'], 'cool-trigger-close'));
     const labelSpan = document.createElement('span');
     labelSpan.id = 'coolSideTriggerLabel';
-    labelSpan.textContent = DOCK_COPY.menu[getLang()];
+    labelSpan.textContent = MENU_COPY[getLang()];
     btn.appendChild(labelSpan);
 
-    const badge = document.createElement('span');
-    badge.id = 'coolSideBadge';
-    badge.className = 'cool-side-badge';
-    btn.appendChild(badge);
-
+    const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
+    const setOpen = open => {
+      rail.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
     btn.addEventListener('click', event => {
       spawnRipple(btn, event);
-      menuToggle.click();
+      if (isMobile()) setOpen(!rail.classList.contains('is-open'));
+      else menuToggle.click();
     });
+    document.addEventListener('click', event => {
+      if (!rail.contains(event.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') setOpen(false);
+    });
+    rail.appendChild(btn);
 
-    document.body.appendChild(btn);
+    const icons = document.createElement('div');
+    icons.className = 'cool-rail-icons';
+    RAIL_ITEMS.forEach(({ key, selector }, idx) => {
+      const source = siteHeader.querySelector(selector);
+      const svg = source && source.querySelector('svg');
+      if (!svg) return;
+      const isLink = source.tagName === 'A';
+      const item = document.createElement(isLink ? 'a' : 'button');
+      if (isLink) item.href = source.getAttribute('href');
+      else item.type = 'button';
+      item.className = 'cool-rail-item';
+      item.dataset.railKey = key;
+      item.style.setProperty('--cool-rail-i', String(idx + 1));
+      item.setAttribute('aria-label', source.getAttribute('aria-label') || key);
+      const icon = svg.cloneNode(true);
+      icon.setAttribute('aria-hidden', 'true');
+      icon.removeAttribute('width');
+      icon.removeAttribute('height');
+      item.appendChild(icon);
+      if (key === 'cart') {
+        const badge = document.createElement('span');
+        badge.id = 'coolSideBadge';
+        badge.className = 'cool-side-badge';
+        item.appendChild(badge);
+      }
+      if (!isLink) {
+        item.addEventListener('click', event => {
+          // Stop here so outside-click handlers don't instantly close what the header control opens
+          event.stopPropagation();
+          spawnRipple(item, event);
+          setOpen(false);
+          // Mobile header scrolls with the page, so bring it into view before opening its search bar
+          if (key === 'search' && isMobile()) window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+          source.click();
+        });
+      }
+      icons.appendChild(item);
+    });
+    rail.appendChild(icons);
+    document.body.appendChild(rail);
 
     let ticking = false;
     let isCompact = false;
     const syncNavScrollState = () => {
       ticking = false;
-      const searchBar = document.getElementById('searchBar');
-      const searchOpen = Boolean(searchBar && searchBar.classList.contains('open'));
+      const searchOpen = Boolean(document.querySelector('#searchBar.open, #productHeaderSearch.open'));
       const y = window.scrollY || window.pageYOffset || 0;
       const nextCompact = searchOpen ? false : (isCompact ? y > 24 : y > 76);
       if (nextCompact !== isCompact) {
         isCompact = nextCompact;
         document.documentElement.classList.toggle('cool-nav-compact', isCompact);
+        if (!isCompact) setOpen(false);
       }
     };
 
@@ -343,145 +360,38 @@
     syncNavScrollState();
   }
 
-  // ── Floating Bottom Capsule Dock (Matching Cool Theme 1 Workspace Dock) ──
-  function mountFloatingDock() {
-    const cartToggle = document.getElementById('cartToggle');
-    if (!cartToggle || document.getElementById('coolStoreDock')) return;
-
-    const dock = document.createElement('nav');
-    dock.id = 'coolStoreDock';
-    dock.className = 'cool-store-dock';
-    dock.setAttribute('aria-label', getLang() === 'en' ? 'Quick store navigation' : 'شريط التنقل السريع');
-
-    const path = window.location.pathname.toLowerCase();
-    const searchParams = new URLSearchParams(window.location.search);
-    const storePage = searchParams.get('page') || '';
-    const isProductPage = path.endsWith('/product.html') || path.endsWith('product.html');
-    const isShopActive = !isProductPage && (storePage === 'shop' || storePage === 'brands');
-    const isHomeActive = !isProductPage && !storePage;
-
-    function makeDockLink(key, href, isActive, onClickHandler) {
-      const a = document.createElement('a');
-      a.className = `cool-dock-item${isActive ? ' is-active' : ''}`;
-      a.dataset.coolDockKey = key;
-      a.href = resolveHref(href);
-
-      const labelSpan = document.createElement('span');
-      labelSpan.dataset.coolDockLabel = key;
-      labelSpan.textContent = DOCK_COPY[key][getLang()];
-      a.appendChild(labelSpan);
-
-      a.addEventListener('click', event => {
-        spawnRipple(a, event);
-        if (typeof onClickHandler === 'function') {
-          onClickHandler(event);
-        }
-      });
-      return a;
-    }
-
-    const homeLink = makeDockLink('home', 'index.html', isHomeActive, null);
-    const shopLink = makeDockLink('shop', 'index.html?page=shop#collection', isShopActive, null);
-
-    const customLink = makeDockLink('custom', 'index.html#customPerfumeSection', false, event => {
-      const target = document.getElementById('customPerfumeSection');
-      if (target && !isProductPage) {
-        event.preventDefault();
-        target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
-      }
-    });
-
-    const trackBtn = document.createElement('button');
-    trackBtn.type = 'button';
-    trackBtn.className = 'cool-dock-item';
-    trackBtn.dataset.coolDockKey = 'track';
-    const trackLabel = document.createElement('span');
-    trackLabel.dataset.coolDockLabel = 'track';
-    trackLabel.textContent = DOCK_COPY.track[getLang()];
-    trackBtn.appendChild(trackLabel);
-    trackBtn.addEventListener('click', event => {
-      spawnRipple(trackBtn, event);
-      const nativeTrackLink = document.getElementById('trackingLink');
-      if (nativeTrackLink) {
-        nativeTrackLink.click();
-      } else {
-        window.location.assign(resolveHref('index.html#tracking'));
-      }
-    });
-
-    const divider = document.createElement('span');
-    divider.className = 'cool-dock-divider';
-    divider.setAttribute('aria-hidden', 'true');
-
-    const bagBtn = document.createElement('button');
-    bagBtn.type = 'button';
-    bagBtn.className = 'cool-dock-item cool-dock-bag';
-    bagBtn.dataset.coolDockKey = 'bag';
-    bagBtn.appendChild(createBagSvg());
-
-    const bagLabel = document.createElement('span');
-    bagLabel.dataset.coolDockLabel = 'bag';
-    bagLabel.textContent = DOCK_COPY.bag[getLang()];
-    bagBtn.appendChild(bagLabel);
-
-    const bagBadge = document.createElement('span');
-    bagBadge.id = 'coolDockBagCount';
-    bagBadge.className = 'cool-dock-badge';
-    bagBtn.appendChild(bagBadge);
-
-    bagBtn.addEventListener('click', event => {
-      spawnRipple(bagBtn, event);
-      cartToggle.click();
-    });
-
-    dock.appendChild(homeLink);
-    dock.appendChild(shopLink);
-    dock.appendChild(customLink);
-    dock.appendChild(trackBtn);
-    dock.appendChild(divider);
-    dock.appendChild(bagBtn);
-    document.body.appendChild(dock);
-  }
-
-  // One observer mirrors #cartCount into both the side-trigger badge and the dock badge
-  function syncCartBadges() {
+  function syncCartBadge() {
     const sourceCountEl = document.getElementById('cartCount');
     const val = sourceCountEl ? String(sourceCountEl.textContent || '0').trim() : '0';
-    const sideBadge = document.getElementById('coolSideBadge');
-    const dockBadge = document.getElementById('coolDockBagCount');
-    if (sideBadge) {
-      sideBadge.textContent = val;
-      sideBadge.hidden = val === '0' || val === '٠' || val === '';
-    }
-    if (dockBadge) dockBadge.textContent = val || '0';
+    const badge = document.getElementById('coolSideBadge');
+    if (!badge) return;
+    badge.textContent = val;
+    badge.hidden = val === '0' || val === '٠' || val === '';
   }
 
   function observeCartCount() {
-    syncCartBadges();
+    syncCartBadge();
     const sourceCountEl = document.getElementById('cartCount');
     if (!sourceCountEl) return;
-    cartObserver = new MutationObserver(syncCartBadges);
+    cartObserver = new MutationObserver(syncCartBadge);
     cartObserver.observe(sourceCountEl, { characterData: true, childList: true, subtree: true });
   }
 
-  function syncDockLanguage() {
+  function syncRailLanguage() {
     const lang = getLang();
-    const dock = document.getElementById('coolStoreDock');
-    if (dock) {
-      dock.setAttribute('aria-label', lang === 'en' ? 'Quick store navigation' : 'شريط التنقل السريع');
-      dock.querySelectorAll('[data-cool-dock-label]').forEach(el => {
-        const key = el.dataset.coolDockLabel;
-        if (DOCK_COPY[key]) {
-          el.textContent = DOCK_COPY[key][lang];
-        }
-      });
-    }
-    const sideBtn = document.getElementById('coolSideTrigger');
-    const sideLabel = document.getElementById('coolSideTriggerLabel');
-    if (sideBtn && sideLabel) {
-      sideBtn.setAttribute('aria-label', DOCK_COPY.menu[lang]);
-      sideLabel.textContent = DOCK_COPY.menu[lang];
-    }
+    const rail = document.getElementById('coolSideRail');
+    if (!rail) return;
+    rail.setAttribute('aria-label', MENU_COPY[lang]);
+    document.getElementById('coolSideTrigger')?.setAttribute('aria-label', MENU_COPY[lang]);
+    const label = document.getElementById('coolSideTriggerLabel');
+    if (label) label.textContent = MENU_COPY[lang];
+    // Header controls get relabelled by the app on language change; copy their labels over
+    const header = document.querySelector('.site-header');
+    rail.querySelectorAll('.cool-rail-item').forEach(item => {
+      const def = RAIL_ITEMS.find(entry => entry.key === item.dataset.railKey);
+      const source = def && header && header.querySelector(def.selector);
+      if (source && source.getAttribute('aria-label')) item.setAttribute('aria-label', source.getAttribute('aria-label'));
+    });
   }
 
   function observeStoreDynamicRegions() {
@@ -544,9 +454,9 @@
       });
     });
 
-    // 5. Sync language changes across floating dock & re-mask PDP/hero titles smoothly
+    // 5. Sync language changes into the side rail
     langObserver = new MutationObserver(() => {
-      syncDockLanguage();
+      syncRailLanguage();
     });
     langObserver.observe(document.documentElement, {
       attributes: true,
@@ -556,8 +466,7 @@
 
   function init() {
     mountCreativeBackground();
-    mountScrollSideTrigger();
-    mountFloatingDock();
+    mountSideRail();
     observeCartCount();
     observeStoreDynamicRegions();
   }

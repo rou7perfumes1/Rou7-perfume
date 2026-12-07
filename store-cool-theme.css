@@ -109,7 +109,7 @@ html[dir="rtl"] :is(h1, h2, h3, h4, p, span, a, button, label, select, option) {
   letter-spacing: 0 !important;
 }
 
-:is(button, input, select, textarea, .product-tag, .result-count, .cool-dock-item, .cool-side-trigger, .cart-item-size-badge, .qty, .qty span) {
+:is(button, input, select, textarea, .product-tag, .result-count, .cool-side-trigger, .cart-item-size-badge, .qty, .qty span) {
   font-family: "IBM Plex Sans Arabic", "DM Sans", sans-serif !important;
   font-variant-numeric: tabular-nums;
 }
@@ -119,32 +119,71 @@ body.light {
   position: relative;
   min-height: 100vh;
   background-color: var(--cool-bg) !important;
+  /* Emerald Silk ground: static fine grain over a pearl wash (grain stays still so it never shimmers) */
   background-image:
-    linear-gradient(128deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(30, 42, 39, 0.07) 72%, rgba(255, 255, 255, 0.25) 100%),
-    radial-gradient(ellipse 85% 65% at 15% 10%, rgba(255, 255, 255, 0.65) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 60% at 88% 85%, rgba(19, 94, 86, 0.08) 0%, transparent 62%) !important;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .11 0 0 0 0 .16 0 0 0 0 .14 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(160deg, #EEF1EE 0%, #E2E7E3 34%, #D6DDD9 68%, #CDD6D1 100%) !important;
   background-attachment: fixed !important;
   color: var(--cool-ink) !important;
   overflow-x: clip;
 }
 
+/* Silk folds: long diagonal bands of pearl light, emerald shade and a thread of champagne gold */
 body::before {
   content: "";
   position: fixed;
-  inset: -15% -10%;
+  inset: -20% -15%;
   pointer-events: none;
   z-index: 0;
   background:
-    linear-gradient(112deg,
+    linear-gradient(118deg,
       transparent 0%,
-      transparent 28%,
-      rgba(22, 32, 29, 0.045) 31%,
-      rgba(22, 32, 29, 0.06) 44%,
-      transparent 49%,
-      transparent 66%,
-      rgba(255, 255, 255, 0.26) 72%,
-      transparent 82%
+      rgba(255, 255, 255, 0.62) 14%,
+      transparent 24%,
+      rgba(19, 70, 63, 0.12) 33%,
+      transparent 41%,
+      rgba(201, 169, 110, 0.22) 47%,
+      rgba(255, 255, 255, 0.55) 52%,
+      transparent 60%,
+      rgba(19, 70, 63, 0.14) 70%,
+      transparent 79%,
+      rgba(255, 255, 255, 0.4) 88%,
+      transparent 100%
+    ),
+    linear-gradient(64deg,
+      transparent 0%,
+      transparent 38%,
+      rgba(255, 255, 255, 0.3) 46%,
+      transparent 56%,
+      transparent 100%
     );
+  animation: coolSilkDrift 46s ease-in-out infinite alternate;
+}
+
+/* Light pools: emerald depth low, mint lift high, champagne glint in the corner */
+body::after {
+  content: "";
+  position: fixed;
+  inset: -10%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 52% 46% at 88% 92%, rgba(19, 94, 86, 0.36) 0%, transparent 68%),
+    radial-gradient(ellipse 44% 40% at 8% 12%, rgba(110, 231, 183, 0.24) 0%, transparent 66%),
+    radial-gradient(ellipse 34% 30% at 94% 6%, rgba(201, 169, 110, 0.32) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 34% at 18% 86%, rgba(201, 169, 110, 0.18) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 46% 44%, rgba(255, 255, 255, 0.38) 0%, transparent 70%);
+  animation: coolSilkGlow 38s ease-in-out infinite alternate;
+}
+
+@keyframes coolSilkDrift {
+  0% { transform: translate3d(-3%, -1.5%, 0) rotate(-0.6deg); }
+  100% { transform: translate3d(3%, 2%, 0) rotate(0.8deg); }
+}
+
+@keyframes coolSilkGlow {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+  100% { transform: translate3d(-2.5%, 1.5%, 0) scale(1.06); opacity: 1; }
 }
 
 /* Neutralize 3D card tilt glare & erratic spring jitter for precision editorial surfaces */
@@ -192,6 +231,13 @@ main,
 }
 
 /* ── Floating Pill Top Header & Morphing Side Menu Trigger ───────────────── */
+/* Rail icon variants: desktop shows the hamburger + label, mobile shows dots/close; the menu item is mobile-only */
+.cool-trigger-dots,
+.cool-trigger-close,
+.cool-rail-item[data-rail-key="menu"] {
+  display: none;
+}
+
 @media (min-width: 761px) {
   body:has(.site-header) {
     padding-top: 90px !important;
@@ -239,61 +285,145 @@ main,
     pointer-events: none !important;
   }
 
-  /* Compact Floating Side Menu Button when Scrolled */
-  .cool-side-trigger {
+  /* The menu <dialog> lives inside the hidden header; without this it inherits pointer-events: none */
+  html.cool-nav-compact .site-header #mobileMenu {
+    pointer-events: auto !important;
+  }
+
+  /* Vertical Side Rail when Scrolled: the header folds into the side, "Menu" on top, icons below */
+  .cool-side-rail {
     position: fixed;
     top: 16px;
     inset-inline-start: 20px;
     z-index: 48;
-    height: 44px;
-    padding: 0 16px;
-    border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 28px;
     background: rgba(38, 48, 46, 0.96);
     backdrop-filter: blur(18px) saturate(145%);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: var(--cool-shadow-dock);
     color: #F6F8F7;
-    font-size: 13.5px;
-    font-weight: 500;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
     opacity: 0;
     transform: translate3d(0, -10px, 0) scale(0.86);
     pointer-events: none;
     transition:
       transform 0.46s var(--cool-ease) 0.07s,
-      opacity 0.32s var(--cool-ease) 0.07s,
-      background-color 0.2s ease,
-      border-color 0.2s ease !important;
+      opacity 0.32s var(--cool-ease) 0.07s !important;
   }
 
-  html.cool-nav-compact .cool-side-trigger {
+  html[dir="rtl"] .cool-side-rail {
+    transform-origin: right top;
+  }
+
+  html[dir="ltr"] .cool-side-rail {
+    transform-origin: left top;
+  }
+
+  html.cool-nav-compact .cool-side-rail {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
     pointer-events: auto;
   }
 
-  .cool-side-trigger:hover {
-    background: var(--cool-teal);
-    border-color: rgba(110, 231, 183, 0.45);
-    transform: translate3d(0, -1px, 0) scale(1);
+  .cool-side-trigger {
+    position: relative;
+    overflow: hidden;
+    height: 40px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s var(--cool-ease);
   }
 
-  .cool-side-trigger:active {
-    transform: translate3d(0, 0, 0) scale(0.97);
+  .cool-side-trigger:hover {
+    background: var(--cool-teal);
+  }
+
+  .cool-side-trigger:active,
+  .cool-rail-item:active {
+    transform: scale(0.95);
+  }
+
+  .cool-rail-icons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .cool-rail-item {
+    position: relative;
+    overflow: hidden;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.8);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+    transition:
+      opacity 0.3s var(--cool-ease),
+      transform 0.38s var(--cool-ease),
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  html.cool-nav-compact .cool-rail-item {
+    opacity: 1;
+    transform: none;
+    transition-delay: calc(var(--cool-rail-i, 1) * 45ms + 140ms), calc(var(--cool-rail-i, 1) * 45ms + 140ms), 0s, 0s;
+  }
+
+  .cool-rail-item:hover,
+  .cool-rail-item:focus-visible {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+
+  .cool-rail-item svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .cool-side-badge {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
+    position: absolute;
+    top: 1px;
+    inset-inline-end: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
     border-radius: 999px;
     background: var(--cool-emerald);
     color: var(--cool-dark);
-    line-height: 1.2;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
   }
 
   .cool-side-badge[hidden] {
@@ -483,7 +613,169 @@ html[dir="ltr"] dialog.store-menu[open] {
 }
 
 @media (max-width: 760px) {
+  /* Mobile: on scroll the header slides away and folds into a floating button (opposite WhatsApp)
+     that unfolds the header icons upward when tapped */
+  .site-header {
+    /* Above #storeBenefits (z-index 2) so the header's search dropdown isn't hidden behind it */
+    z-index: 40 !important;
+    transition: transform 0.45s var(--cool-ease), opacity 0.3s ease !important;
+  }
+
+  html.cool-nav-compact .site-header {
+    transform: translate3d(0, -110%, 0) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  html.cool-nav-compact .site-header #mobileMenu {
+    pointer-events: auto !important;
+  }
+
+  .cool-side-rail {
+    position: fixed;
+    bottom: 18px;
+    inset-inline-start: 14px;
+    z-index: 56;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    padding: 4px;
+    border-radius: 30px;
+    background: rgba(38, 48, 46, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: var(--cool-shadow-dock);
+    color: #F6F8F7;
+    transform-origin: center bottom;
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.5);
+    pointer-events: none;
+    transition: transform 0.5s var(--cool-ease-snap), opacity 0.3s ease;
+  }
+
+  html.cool-nav-compact .cool-side-rail {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  html:has(.sticky-mobile-buy-bar) .cool-side-rail {
+    bottom: 104px;
+  }
+
   .cool-side-trigger {
+    position: relative;
+    overflow: hidden;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .cool-side-trigger svg {
+    width: 21px;
+    height: 21px;
+    transition: transform 0.35s var(--cool-ease);
+  }
+
+  #coolSideTriggerLabel,
+  .cool-side-trigger .cool-trigger-menu {
+    display: none;
+  }
+
+  .cool-side-trigger .cool-trigger-dots {
+    display: block;
+    stroke-width: 3.4;
+  }
+
+  .cool-side-rail.is-open .cool-trigger-dots {
+    display: none;
+  }
+
+  .cool-side-rail.is-open .cool-trigger-close {
+    display: block;
+    transform: rotate(90deg);
+  }
+
+  .cool-rail-icons {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 2px;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.42s var(--cool-ease), padding 0.3s ease;
+  }
+
+  .cool-side-rail.is-open .cool-rail-icons {
+    max-height: 280px;
+    padding-bottom: 6px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .cool-rail-item {
+    position: relative;
+    overflow: hidden;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.86);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.7);
+    transition: opacity 0.25s ease, transform 0.4s var(--cool-ease-snap);
+  }
+
+  html .cool-rail-item[data-rail-key="menu"] {
+    display: grid;
+  }
+
+  .cool-side-rail.is-open .cool-rail-item {
+    opacity: 1;
+    transform: none;
+    transition-delay: calc(var(--cool-rail-i, 1) * 40ms);
+  }
+
+  .cool-rail-item:active {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .cool-rail-item svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .cool-side-badge {
+    position: absolute;
+    top: 3px;
+    inset-inline-end: 2px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--cool-emerald);
+    color: var(--cool-dark);
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+  }
+
+  .cool-side-badge[hidden] {
     display: none !important;
   }
 
@@ -1684,10 +1976,10 @@ a.button:active {
   color: #ffffff !important;
 }
 
-/* Hide Fixed Dock, WhatsApp, and Side Pill Beneath Active Drawers & Modals */
-body:has(.modal.open) :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger),
-body:has(.cart-drawer.open) :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger),
-html.store-menu-open :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger) {
+/* Hide WhatsApp and Side Rail Beneath Active Drawers & Modals */
+body:has(.modal.open) :is(.whatsapp-float, .cool-side-rail),
+body:has(.cart-drawer.open) :is(.whatsapp-float, .cool-side-rail),
+html.store-menu-open :is(.whatsapp-float, .cool-side-rail) {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -1700,7 +1992,7 @@ html.store-menu-open :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger) 
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-bottom: none !important;
   color: #E2E7E4 !important;
-  padding: clamp(26px, 4vw, 44px) clamp(20px, 4vw, 44px) 98px !important;
+  padding: clamp(26px, 4vw, 44px) clamp(20px, 4vw, 44px) clamp(22px, 3vw, 34px) !important;
   box-shadow: 0 -10px 40px rgba(24, 34, 31, 0.12) !important;
 }
 
@@ -1723,96 +2015,7 @@ html.store-menu-open :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger) 
   color: rgba(240, 244, 242, 0.64) !important;
 }
 
-/* ── Floating Storefront Bottom Dock ─────────────────────────────────────── */
-.cool-store-dock {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 55;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 999px;
-  background: rgba(34, 43, 41, 0.94);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: var(--cool-shadow-dock);
-  max-width: calc(100vw - 24px);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.cool-store-dock::-webkit-scrollbar {
-  display: none;
-}
-
-.cool-dock-item {
-  position: relative;
-  overflow: hidden;
-  min-height: 38px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.78);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 0.26s var(--cool-ease), color 0.2s ease, transform 0.2s var(--cool-ease);
-}
-
-.cool-dock-item:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.10);
-}
-
-.cool-dock-item.is-active {
-  background: var(--cool-teal);
-  color: #ffffff;
-  font-weight: 600;
-  box-shadow: 0 6px 18px rgba(19, 94, 86, 0.42);
-}
-
-.cool-dock-divider {
-  width: 1px;
-  height: 20px;
-  background: rgba(255, 255, 255, 0.14);
-  margin-inline: 2px;
-  flex-shrink: 0;
-}
-
-.cool-dock-bag {
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-}
-
-.cool-dock-bag:hover {
-  background: var(--cool-teal);
-  border-color: var(--cool-emerald);
-}
-
-.cool-dock-badge {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--cool-emerald);
-  color: var(--cool-dark);
-  line-height: 1.2;
-}
-
-/* WhatsApp Floating Action Button Clear of Centered Bottom Dock */
+/* WhatsApp Floating Action Button */
 .whatsapp-float {
   bottom: 20px !important;
   inset-inline-end: 20px !important;
@@ -1822,28 +2025,12 @@ html.store-menu-open :is(.cool-store-dock, .whatsapp-float, .cool-side-trigger) 
 
 @media (max-width: 760px) {
   .whatsapp-float {
-    bottom: 76px !important;
+    bottom: 18px !important;
     inset-inline-end: 14px !important;
   }
 
-  .cool-store-dock {
-    bottom: 10px;
-    padding: 5px;
-    gap: 2px;
-  }
-
-  .cool-dock-item {
-    padding: 6px 11px;
-    font-size: 11.5px;
-  }
-
-  /* Keep Product Page Sticky Mobile Action Bar Unobstructed */
-  html:has(.sticky-mobile-buy-bar) .cool-store-dock {
-    display: none !important;
-  }
-
   html:has(.sticky-mobile-buy-bar) .whatsapp-float {
-    bottom: 84px !important;
+    bottom: 104px !important;
   }
 }
 
@@ -2023,6 +2210,7 @@ html[data-cool-bg="mist"] body::after {
   background:
     radial-gradient(circle at 20% 80%, rgba(19, 94, 86, 0.11) 0%, transparent 52%),
     radial-gradient(circle at 80% 18%, rgba(255, 255, 255, 0.48) 0%, transparent 48%);
+  animation: none;
 }
 
 /* 3. Topographic Scent Diffusion Contours (?bg=contours) */
@@ -2060,6 +2248,8 @@ html[data-cool-bg="aurora"] body::after {
 
 /* ── Reduced Motion Support ──────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after,
   html[data-cool-bg="caustics"] body::before,
   html[data-cool-bg="caustics"] body::after,
   html[data-cool-bg="contours"] .cool-bg-svg,
@@ -2077,9 +2267,9 @@ html[data-cool-bg="aurora"] body::after {
   .product-card,
   .store-brand-card,
   .button,
-  .cool-dock-item,
   .site-header,
-  .cool-side-trigger {
+  .cool-side-rail,
+  .cool-rail-item {
     transition: none !important;
   }
 }
