@@ -825,6 +825,10 @@
       renderCustomerMessagesPanelCopy();
     }
     updateAuthGateLanguage();
+    if (document.body?.classList?.contains('admin-authenticated')) {
+      switchAdminView();
+    }
+    syncAdminTesselState();
   }
 
   function updateAuthGateLanguage() {
@@ -965,6 +969,7 @@
     });
     select.innerHTML = opts.join('');
     showCampaignPreview();
+    syncAdminTesselState();
   }
 
   function populateCampaignInputs(data) {
@@ -1005,6 +1010,7 @@
     if ($('#valItem4')) $('#valItem4').value = t4;
 
     showCampaignPreview();
+    syncAdminTesselState();
   }
 
   // Fetch latest campaign settings (triggered only after verified admin login)
@@ -1208,6 +1214,7 @@
     if (!count) {
       $('#ordersTable').innerHTML = `<tr><td colspan="7" class="empty-table">${adminLang === 'ar' ? 'لا توجد طلبات مسجلة بعد. ستظهر الطلبات الجديدة هنا فور تسجيلها.' : 'No orders recorded yet. New orders will appear here automatically.'}</td></tr>`;
       calculateSalesAnalytics();
+      syncAdminTesselState();
       return;
     }
 
@@ -1277,6 +1284,7 @@
     }).join('');
 
     calculateSalesAnalytics();
+    syncAdminTesselState();
   }
 
   function reportMetric(ar, en, value) {
@@ -1693,6 +1701,7 @@
         </td>
       </tr>`;
     }).join('');
+    syncAdminTesselState();
   }
 
   function loadProducts(isManual = false) {
@@ -4412,6 +4421,7 @@
   $('#refreshSalesBtn')?.addEventListener('click', () => {
     loadOrders(true);
     calculateSalesAnalytics();
+    syncAdminTesselState();
   });
   $('#printSalesReportBtn')?.addEventListener('click', () => window.print());
   $('#statProfitCard')?.addEventListener('click', () => {
@@ -4446,6 +4456,21 @@
   // ── Admin Views & Tab Routing Engine (صفحات الداشبورد المستقلة) ────────────
   const ADMIN_PANEL_IDS = ['products-panel', 'brands-panel', 'campaign', 'homepage-panel', 'orders', 'customer-messages-panel', 'inventory-panel', 'sales-panel', 'traffic-panel'];
 
+  function syncAdminTesselState() {
+    const snapshot = {
+      orders: typeof currentOrders !== 'undefined' ? currentOrders : [],
+      products: typeof currentProducts !== 'undefined' ? currentProducts : [],
+      customers: typeof currentCustomers !== 'undefined' ? currentCustomers : [],
+      messages: typeof currentCustomerMessages !== 'undefined' ? currentCustomerMessages : [],
+      campaign: typeof campaignRaw !== 'undefined' ? campaignRaw : {},
+      lang: adminLang,
+      authenticated: Boolean(document.body?.classList?.contains('admin-authenticated')),
+      unpackDetailsFn: typeof unpackProductDetails === 'function' ? unpackProductDetails : null,
+    };
+    window.__roohAdminTesselSnapshot = snapshot;
+    window.RoohAdminTessel?.syncState?.(snapshot);
+  }
+
   function switchAdminView(targetHash) {
     const rawHash = (targetHash !== undefined ? targetHash : (window.location.hash || '#overview')).trim();
     const cleanHash = (rawHash.startsWith('#') ? rawHash.slice(1) : rawHash).toLowerCase() || 'overview';
@@ -4461,6 +4486,8 @@
 
     const welcomeEl = document.querySelector('.welcome');
     const statsGrid = document.querySelector('.stats-grid');
+    const overviewStage = document.getElementById('tesselOverviewStage');
+    const bottomBento = document.getElementById('tesselBottomBento');
     const topTitle = document.getElementById('adminTopTitle');
 
     const TITLES_MAP = {
@@ -4480,14 +4507,18 @@
     if (cleanHash === 'overview') {
       if (welcomeEl) welcomeEl.style.display = '';
       if (statsGrid) statsGrid.style.display = '';
+      if (overviewStage) overviewStage.style.display = '';
+      if (bottomBento) bottomBento.style.display = '';
       ADMIN_PANEL_IDS.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.style.display = id === 'homepage-panel' ? 'none' : '';
+        if (el) el.style.display = overviewStage ? 'none' : (id === 'homepage-panel' ? 'none' : '');
       });
     } else {
       // In dedicated view (e.g. Sales Page, Orders, Products, Brands, Campaign, Inventory)
       if (welcomeEl) welcomeEl.style.display = 'none';
       if (statsGrid) statsGrid.style.display = 'none';
+      if (overviewStage) overviewStage.style.display = 'none';
+      if (bottomBento) bottomBento.style.display = 'none';
       ADMIN_PANEL_IDS.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
@@ -4502,6 +4533,8 @@
         renderInventoryPanel();
       }
     }
+
+    window.RoohAdminTessel?.onViewChange?.(cleanHash);
   }
 
   let adminDashboardInitialized = false;
@@ -4672,6 +4705,7 @@
 
     document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
     showAdminAuthError(getAuthReasonMessage(reason));
+    syncAdminTesselState();
     $('#adminLoginEmail')?.focus();
   }
 
@@ -4711,6 +4745,7 @@
     loadBrandsFromSupa();
     loadCustomerMessagingData();
     startAdminRealtimeWhenReady();
+    syncAdminTesselState();
   }
 
   // ── Realtime Setup via Supabase Client (Authenticated Only) ────────────────
@@ -5838,6 +5873,7 @@
     }).join('');
 
     updateInventorySelectionBar();
+    syncAdminTesselState();
   }
 
   // Inventory Event Handlers
@@ -5967,6 +6003,7 @@
     document.querySelectorAll('.inv-row-check').forEach(c => c.checked = false);
     document.querySelectorAll('.inv-selected-row').forEach(r => r.classList.remove('inv-selected-row'));
     updateInventorySelectionBar();
+    syncAdminTesselState();
   });
 
   // Export Inventory CSV
@@ -6228,6 +6265,7 @@
       emptyCell.setAttribute('colspan', '6');
       emptyRow.appendChild(emptyCell);
       replaceDomChildren(tbody, [emptyRow]);
+      syncAdminTesselState();
       return;
     }
 
@@ -6297,6 +6335,7 @@
     });
 
     replaceDomChildren(tbody, rows);
+    syncAdminTesselState();
   }
 
   function renderCustomerMessagesPanelCopy() {

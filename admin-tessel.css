@@ -1,0 +1,1868 @@
+/* ==========================================================================
+   ROU7 PERFUME — TESSEL ADMIN WORKSPACE DESIGN SYSTEM (admin-tessel.css)
+   Editorial Daylight Frosted Glass + Matte Slate (#26302E) + Forest Teal (#135E56)
+   Scoped exclusively to Admin (admin.html); storefront styling stays untouched.
+   ========================================================================== */
+
+:root {
+  --tessel-bg: #DCE1DE;
+  --tessel-bg-deep: #CFD6D2;
+  --tessel-shell: rgba(246, 248, 247, 0.72);
+  --tessel-surface: rgba(255, 255, 255, 0.78);
+  --tessel-surface-strong: rgba(255, 255, 255, 0.92);
+  --tessel-surface-subtle: rgba(240, 244, 242, 0.68);
+  --tessel-dark: #26302E;
+  --tessel-dark-2: #364340;
+  --tessel-dark-3: #51605D;
+  --tessel-teal: #135E56;
+  --tessel-teal-hover: #0E4A43;
+  --tessel-teal-soft: rgba(19, 94, 86, 0.11);
+  --tessel-ink: #1D2523;
+  --tessel-ink-muted: #62706C;
+  --tessel-ink-faint: #879490;
+  --tessel-border: rgba(255, 255, 255, 0.88);
+  --tessel-border-outer: rgba(38, 48, 46, 0.09);
+  --tessel-border-subtle: rgba(38, 48, 46, 0.08);
+  --tessel-danger: #B8423A;
+  --tessel-warn: #B26A18;
+  --tessel-success: #16795A;
+
+  --tessel-shadow-shell:
+    0 34px 84px rgba(24, 34, 31, 0.14),
+    0 8px 24px rgba(24, 34, 31, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --tessel-shadow-pill:
+    0 18px 42px rgba(22, 32, 29, 0.14),
+    0 4px 12px rgba(22, 32, 29, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --tessel-shadow-dock:
+    0 22px 48px rgba(17, 25, 23, 0.34),
+    0 4px 14px rgba(17, 25, 23, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --tessel-shadow-card:
+    0 12px 32px rgba(24, 34, 31, 0.06),
+    0 2px 6px rgba(24, 34, 31, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --tessel-shadow-card-hover:
+    0 20px 44px rgba(24, 34, 31, 0.10),
+    0 4px 12px rgba(19, 94, 86, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+
+  --tessel-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tessel-ease-snap: cubic-bezier(0.18, 0.89, 0.32, 1.15);
+
+  /* Remap legacy admin & store-editor variables to Tessel tokens */
+  --color-primary: #ECEFEA;
+  --color-primary-light: #F7F9F8;
+  --color-primary-dark: #DDE2DF;
+  --color-secondary: #26302E;
+  --color-secondary-light: #364340;
+  --color-secondary-dark: #19211F;
+  --color-accent: #135E56;
+  --color-accent-light: #1D7A70;
+  --color-accent-dark: #0E4A43;
+  --bg: var(--tessel-bg);
+  --ink: var(--tessel-ink);
+  --card: var(--tessel-surface);
+  --surface: rgba(255, 255, 255, 0.82);
+  --line: var(--tessel-border-subtle);
+  --muted: var(--tessel-ink-muted);
+  --admin-bg: var(--tessel-bg);
+  --admin-surface: rgba(255, 255, 255, 0.88);
+  --admin-ink: var(--tessel-ink);
+  --admin-muted: var(--tessel-ink-muted);
+  --admin-line: var(--tessel-border-subtle);
+  --admin-accent: var(--tessel-teal);
+  --rooh-bg: var(--tessel-bg);
+  --rooh-ink: var(--tessel-ink);
+  --rooh-ink-deep: var(--tessel-dark);
+  --rooh-muted: var(--tessel-ink-muted);
+  --rooh-accent: var(--tessel-teal);
+  --rooh-accent-deep: var(--tessel-teal-hover);
+  --glass-bg: var(--tessel-surface);
+  --glass-bg-strong: var(--tessel-surface-strong);
+  --glass-border: var(--tessel-border);
+  --glass-shadow: var(--tessel-shadow-card);
+  --glass-shadow-hover: var(--tessel-shadow-card-hover);
+}
+
+/* Neutralize warm amber mesh orbs inside admin and replace with daylight studio shadow */
+html:has(.admin-main) .rooh-ambient-mesh {
+  display: none !important;
+}
+
+html:has(.admin-main) body,
+html:has(.admin-main) body.light {
+  background-color: var(--tessel-bg) !important;
+  background-image:
+    linear-gradient(128deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(30, 42, 39, 0.07) 72%, rgba(255, 255, 255, 0.25) 100%),
+    radial-gradient(ellipse 85% 65% at 15% 10%, rgba(255, 255, 255, 0.65) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 60% at 88% 85%, rgba(19, 94, 86, 0.08) 0%, transparent 62%) !important;
+  background-attachment: fixed !important;
+  color: var(--tessel-ink) !important;
+  min-height: 100vh;
+}
+
+/* Studio diagonal window shadow accent */
+html:has(.admin-main) body::before {
+  content: "";
+  position: fixed;
+  inset: -15% -10%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    linear-gradient(112deg,
+      transparent 0%,
+      transparent 28%,
+      rgba(22, 32, 29, 0.045) 31%,
+      rgba(22, 32, 29, 0.06) 44%,
+      transparent 49%,
+      transparent 66%,
+      rgba(255, 255, 255, 0.26) 72%,
+      transparent 82%
+    );
+}
+
+/* Neutralize legacy 3D tilt inside Admin cards for steady editorial precision */
+html:has(.admin-main) :is(.stat-card, .inventory-kpi-card, .sales-kpi-card, .source-card) {
+  will-change: auto;
+}
+html:has(.admin-main) :is(.stat-card, .inventory-kpi-card, .sales-kpi-card, .source-card)::before {
+  display: none !important;
+}
+
+/* ── Auth Gate (Tessel Studio Sign-In Card) ──────────────────────────────── */
+.admin-auth-gate {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  padding: 28px 20px;
+  background: transparent !important;
+}
+
+.admin-auth-topbar {
+  max-width: 520px;
+  margin: 0 auto 16px;
+}
+
+.admin-auth-card {
+  max-width: 520px !important;
+  background: rgba(250, 252, 251, 0.82) !important;
+  backdrop-filter: blur(26px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(145%) !important;
+  border: 1px solid var(--tessel-border) !important;
+  border-radius: 30px !important;
+  box-shadow: var(--tessel-shadow-shell) !important;
+  padding: 36px 34px !important;
+  color: var(--tessel-ink) !important;
+}
+
+.admin-auth-brand img {
+  width: 132px !important;
+  height: 70px !important;
+}
+
+.admin-auth-card .admin-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--tessel-teal-soft);
+  color: var(--tessel-teal);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-auth-card h1 {
+  color: var(--tessel-dark) !important;
+  font-weight: 500;
+}
+
+.admin-auth-card h1 em {
+  color: var(--tessel-teal) !important;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.admin-auth-field input {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid rgba(38, 48, 46, 0.13) !important;
+  border-radius: 14px !important;
+  color: var(--tessel-ink) !important;
+  min-height: 46px;
+}
+
+.admin-auth-field input:focus {
+  border-color: var(--tessel-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14) !important;
+  outline: none;
+}
+
+.admin-auth-card .button-primary,
+.admin-auth-submit {
+  background: var(--tessel-teal) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 999px !important;
+  box-shadow: 0 12px 26px rgba(19, 94, 86, 0.24) !important;
+}
+
+.admin-auth-card .button-primary:hover {
+  background: var(--tessel-teal-hover) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ── Global Button & Form Tokens in Tessel Language ──────────────────────── */
+.admin-main .button,
+.modal .button {
+  border-radius: 999px !important;
+  font-weight: 600;
+  font-size: 12.5px;
+  min-height: 38px;
+  padding: 8px 16px;
+  transition:
+    transform 0.22s var(--tessel-ease),
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease !important;
+}
+
+.admin-main .button:active,
+.modal .button:active {
+  transform: scale(0.97) !important;
+}
+
+.admin-main .button-primary,
+.modal .button-primary,
+.admin-main .button-gold,
+.modal .button-gold {
+  background: var(--tessel-teal) !important;
+  border: 1px solid var(--tessel-teal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px rgba(19, 94, 86, 0.20) !important;
+}
+
+.admin-main .button-primary:hover,
+.modal .button-primary:hover,
+.admin-main .button-gold:hover,
+.modal .button-gold:hover {
+  background: var(--tessel-teal-hover) !important;
+  border-color: var(--tessel-teal-hover) !important;
+  box-shadow: 0 12px 24px rgba(19, 94, 86, 0.28) !important;
+  transform: translateY(-1px) !important;
+}
+
+.admin-main .button-outline,
+.modal .button-outline,
+.admin-auth-gate .view-store,
+.admin-auth-gate .admin-lang-toggle {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid rgba(38, 48, 46, 0.13) !important;
+  color: var(--tessel-ink) !important;
+  box-shadow: 0 2px 8px rgba(24, 34, 31, 0.04);
+}
+
+.admin-main .button-outline:hover,
+.modal .button-outline:hover {
+  background: #ffffff !important;
+  border-color: rgba(19, 94, 86, 0.34) !important;
+  color: var(--tessel-teal) !important;
+}
+
+/* Search & Filter Inputs (Tessel Pill Bar Style) */
+.admin-main .admin-search-input,
+.admin-main .admin-filter-select,
+.admin-main .inv-source-select {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border: 1px solid rgba(38, 48, 46, 0.11) !important;
+  border-radius: 999px !important;
+  padding-inline: 16px !important;
+  min-height: 40px;
+  color: var(--tessel-ink) !important;
+  box-shadow: 0 2px 8px rgba(24, 34, 31, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.admin-main .admin-search-input:focus,
+.admin-main .admin-filter-select:focus,
+.admin-main .inv-source-select:focus {
+  border-color: var(--tessel-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14) !important;
+  outline: none;
+}
+
+/* ── Desktop Tessel Framed Workspace Shell ────────────────────────────────── */
+@media (min-width: 851px) {
+  body.admin-authenticated {
+    padding: 46px 28px 94px;
+    padding-inline-start: 84px;
+  }
+
+  /* Main frosted canvas shell */
+  body.admin-authenticated .admin-main {
+    position: relative;
+    z-index: 2;
+    max-width: 1260px;
+    margin: 0 auto !important;
+    padding: 44px 32px 56px !important;
+    min-height: calc(100vh - 140px);
+    background: var(--tessel-shell) !important;
+    backdrop-filter: blur(28px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(150%) !important;
+    border: 1px solid var(--tessel-border) !important;
+    border-radius: 30px !important;
+    box-shadow: var(--tessel-shadow-shell) !important;
+  }
+
+  /* Top Floating Capsule Pill overlapping the upper border cleanly (single-row 58px pill) */
+  body.admin-authenticated .admin-topbar {
+    position: sticky;
+    top: 10px;
+    z-index: 40;
+    margin: -74px auto 22px !important;
+    max-width: 1120px;
+    min-height: 58px;
+    padding: 8px 18px !important;
+    background: rgba(249, 250, 249, 0.90) !important;
+    backdrop-filter: blur(26px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.96) !important;
+    border-radius: 999px !important;
+    box-shadow: var(--tessel-shadow-pill) !important;
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Left/Right Vertical Dark Rail overlapping inline-start edge of shell */
+  body.admin-authenticated .admin-sidebar {
+    position: fixed !important;
+    top: 50% !important;
+    bottom: auto !important;
+    inset-block: auto !important;
+    inset-block-start: 50% !important;
+    inset-block-end: auto !important;
+    inset-inline-start: 16px !important;
+    inset-inline-end: auto !important;
+    transform: translateY(-50%) !important;
+    width: 60px !important;
+    max-height: calc(100vh - 48px);
+    padding: 10px 8px !important;
+    border-radius: 999px !important;
+    background: var(--tessel-dark) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: var(--tessel-shadow-dock) !important;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 50 !important;
+    transition: width 0.34s var(--tessel-ease), border-radius 0.34s var(--tessel-ease), padding 0.34s var(--tessel-ease);
+    overflow: visible !important;
+  }
+
+  body.admin-authenticated.tessel-rail-expanded .admin-sidebar {
+    width: 224px !important;
+    border-radius: 26px !important;
+    padding: 14px 12px !important;
+    align-items: stretch;
+  }
+
+  body.admin-authenticated .admin-sidebar .admin-logo,
+  body.admin-authenticated .admin-sidebar .side-label,
+  body.admin-authenticated .admin-sidebar .sidebar-bottom {
+    display: none !important;
+  }
+
+  body.admin-authenticated.tessel-rail-expanded .admin-sidebar .side-label {
+    display: block !important;
+    color: rgba(255, 255, 255, 0.45) !important;
+    font-size: 10px;
+    padding: 6px 10px 4px;
+  }
+
+  body.admin-authenticated .admin-sidebar .tessel-rail-expand-btn {
+    width: 34px;
+    height: 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.72);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-bottom: 2px;
+    align-self: center;
+    transition: background-color 0.2s, color 0.2s, transform 0.25s var(--tessel-ease);
+  }
+
+  body.admin-authenticated .admin-sidebar .tessel-rail-expand-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+  }
+
+  body.admin-authenticated.tessel-rail-expanded .admin-sidebar .tessel-rail-expand-btn {
+    align-self: flex-end;
+    transform: rotate(180deg);
+  }
+
+  body.admin-authenticated .admin-sidebar .side-link {
+    position: relative;
+    width: 44px;
+    min-height: 42px;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.68) !important;
+    font-size: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    transition:
+      background-color 0.26s var(--tessel-ease),
+      color 0.26s var(--tessel-ease),
+      transform 0.24s var(--tessel-ease),
+      box-shadow 0.26s var(--tessel-ease) !important;
+  }
+
+  body.admin-authenticated.tessel-rail-expanded .admin-sidebar .side-link {
+    width: 100%;
+    padding: 0 12px !important;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 12.5px !important;
+    font-weight: 500;
+    border-radius: 14px !important;
+  }
+
+  body.admin-authenticated .admin-sidebar .side-link > span {
+    width: 20px;
+    height: 20px;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    color: inherit !important;
+    flex-shrink: 0;
+  }
+
+  body.admin-authenticated .admin-sidebar .side-link > b {
+    position: absolute;
+    top: 4px;
+    inset-inline-end: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--tessel-teal) !important;
+    color: #ffffff !important;
+    font-size: 9px !important;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--tessel-dark);
+  }
+
+  body.admin-authenticated.tessel-rail-expanded .admin-sidebar .side-link > b {
+    position: static;
+    margin-inline-start: auto;
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.16) !important;
+  }
+
+  body.admin-authenticated .admin-sidebar .side-link:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    transform: none !important;
+  }
+
+  /* Tessel signature active state: crisp white circular pill in dark rail */
+  body.admin-authenticated .admin-sidebar .side-link.selected {
+    background: #ffffff !important;
+    color: var(--tessel-dark) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24) !important;
+    font-weight: 700;
+  }
+
+  body.admin-authenticated .admin-sidebar .side-link.selected > b {
+    background: var(--tessel-dark) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 0 2px #ffffff;
+  }
+
+  body.admin-authenticated.tessel-rail-expanded .admin-sidebar .side-link.selected > b {
+    background: var(--tessel-teal) !important;
+    box-shadow: none;
+  }
+
+  /* Hover/focus floating tooltip pill for collapsed rail */
+  body.admin-authenticated:not(.tessel-rail-expanded) .admin-sidebar .side-link[data-tessel-label]::after {
+    content: attr(data-tessel-label);
+    position: absolute;
+    inset-inline-start: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%) translateX(6px);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--tessel-dark);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 10px 24px rgba(17, 25, 23, 0.26);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: opacity 0.2s var(--tessel-ease), transform 0.2s var(--tessel-ease);
+    z-index: 80;
+  }
+
+  html[dir="ltr"] body.admin-authenticated:not(.tessel-rail-expanded) .admin-sidebar .side-link[data-tessel-label]::after {
+    transform: translateY(-50%) translateX(-6px);
+  }
+
+  body.admin-authenticated:not(.tessel-rail-expanded) .admin-sidebar .side-link[data-tessel-label]:hover::after,
+  body.admin-authenticated:not(.tessel-rail-expanded) .admin-sidebar .side-link[data-tessel-label]:focus-visible::after {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+/* ── Topbar Content & Animated Display Heading ───────────────────────────── */
+.tessel-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tessel-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--tessel-dark);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.tessel-brand-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--tessel-teal);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 6px 14px rgba(19, 94, 86, 0.24);
+  flex-shrink: 0;
+}
+
+.tessel-brand-text {
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.admin-topbar-title {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.admin-topbar-title .crumb {
+  display: none;
+}
+
+/* Centered Display Title matching Tessel's "Studio / Clients / Billing / Process" */
+#adminTopTitle {
+  display: inline-block;
+  font-size: clamp(19px, 2.2vw, 27px) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--tessel-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+html:lang(ar) #adminTopTitle {
+  font-weight: 600 !important;
+  letter-spacing: 0;
+}
+
+/* Masked Stagger Reveal Tokens */
+.tessel-title-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-block-end: 2px;
+}
+
+.tessel-title-token {
+  display: inline-block;
+  transform: translateY(108%);
+  opacity: 0;
+  animation: tesselTitleRise 0.48s var(--tessel-ease) var(--tessel-char-delay, 0ms) forwards;
+}
+
+@keyframes tesselTitleRise {
+  0% {
+    transform: translateY(108%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.admin-topbar .top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) and (min-width: 851px) {
+  .admin-topbar .date-badge {
+    display: none !important;
+  }
+}
+
+.tessel-circle-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(38, 48, 46, 0.09) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: var(--tessel-ink) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.22s var(--tessel-ease), background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.tessel-circle-btn:hover {
+  background: #ffffff !important;
+  color: var(--tessel-teal) !important;
+  border-color: rgba(19, 94, 86, 0.3) !important;
+  transform: translateY(-1px);
+}
+
+.admin-topbar .admin-lang-toggle,
+.admin-topbar .view-store,
+.admin-topbar .date-badge,
+.admin-topbar .btn-admin-logout-top {
+  height: 34px;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  border: 1px solid rgba(38, 48, 46, 0.10) !important;
+  color: var(--tessel-ink) !important;
+  font-size: 11.5px !important;
+  padding: 0 12px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 6px rgba(24, 34, 31, 0.03);
+}
+
+.admin-topbar .admin-lang-toggle:hover,
+.admin-topbar .view-store:hover,
+.admin-topbar .btn-admin-logout-top:hover {
+  background: #ffffff !important;
+  border-color: rgba(19, 94, 86, 0.30) !important;
+  color: var(--tessel-teal) !important;
+}
+
+.admin-topbar .date-badge {
+  color: var(--tessel-ink-muted) !important;
+  cursor: default;
+}
+
+.tessel-top-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--tessel-dark), var(--tessel-teal));
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(24, 34, 31, 0.16);
+  flex-shrink: 0;
+}
+
+/* ── Bottom Floating Dark Dock (Tessel Primary Nav) ──────────────────────── */
+body:not(.admin-authenticated) .tessel-bottom-dock {
+  display: none !important;
+}
+
+.tessel-bottom-dock {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(34, 43, 41, 0.94);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--tessel-shadow-dock);
+  max-width: calc(100vw - 24px);
+}
+
+.tessel-dock-item {
+  position: relative;
+  overflow: hidden;
+  min-height: 38px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.76);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.28s var(--tessel-ease),
+    color 0.22s ease,
+    transform 0.2s var(--tessel-ease);
+}
+
+.tessel-dock-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.tessel-dock-item.is-active {
+  background: var(--tessel-teal);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(19, 94, 86, 0.42);
+}
+
+.tessel-dock-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.tessel-dock-item.is-active .tessel-dock-badge {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.tessel-dock-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-inline: 2px;
+  flex-shrink: 0;
+}
+
+.tessel-dock-add {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.22s, transform 0.25s var(--tessel-ease-snap);
+}
+
+.tessel-dock-add:hover {
+  background: #ffffff;
+  color: var(--tessel-dark);
+  transform: scale(1.06) rotate(90deg);
+}
+
+/* Radial click ripple inside dock items */
+.tessel-ripple {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+  animation: tesselRipple 0.55s var(--tessel-ease) forwards;
+}
+
+@keyframes tesselRipple {
+  to {
+    transform: translate(-50%, -50%) scale(9);
+    opacity: 0;
+  }
+}
+
+/* ── Studio Welcome Subheader & Overview Bento ───────────────────────────── */
+.admin-main .welcome {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 4px 12px !important;
+  margin-bottom: 4px !important;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-main .welcome .admin-kicker {
+  color: var(--tessel-ink-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  letter-spacing: 0 !important;
+  margin: 0 0 4px;
+}
+
+.admin-main .welcome h1 {
+  font-size: clamp(19px, 2vw, 24px) !important;
+  font-weight: 500 !important;
+  color: var(--tessel-ink) !important;
+  margin: 0 0 4px !important;
+}
+
+.admin-main .welcome h1 em {
+  color: var(--tessel-teal) !important;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.admin-main .welcome > div > p:last-child {
+  color: var(--tessel-ink-muted) !important;
+  font-size: 13px !important;
+  margin: 0;
+}
+
+.admin-main .welcome .welcome-flower {
+  display: none !important;
+}
+
+.tessel-welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Hero 3-Column Bento Grid matching Tessel Studio */
+.tessel-overview-stage {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.tessel-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.92fr) minmax(0, 1.18fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.tessel-bento-card {
+  position: relative;
+  border-radius: 24px;
+  padding: 18px 20px;
+  background: var(--tessel-surface);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--tessel-border);
+  box-shadow: var(--tessel-shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  transition: transform 0.3s var(--tessel-ease), box-shadow 0.3s var(--tessel-ease), border-color 0.25s;
+}
+
+.tessel-bento-card:hover {
+  box-shadow: var(--tessel-shadow-card-hover);
+  border-color: rgba(19, 94, 86, 0.22);
+}
+
+.tessel-bento-card.is-dark {
+  background: linear-gradient(155deg, #2B3633 0%, #202927 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #F4F7F6 !important;
+  box-shadow: 0 20px 44px rgba(17, 24, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+}
+
+.tessel-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tessel-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.tessel-card-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--tessel-ink-muted);
+}
+
+.tessel-bento-card.is-dark .tessel-card-sub {
+  color: rgba(244, 247, 246, 0.65);
+}
+
+.tessel-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(38, 48, 46, 0.06);
+  border: 1px solid rgba(38, 48, 46, 0.06);
+  flex-shrink: 0;
+}
+
+.tessel-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--tessel-ink-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.tessel-seg-btn.is-active {
+  background: #ffffff;
+  color: var(--tessel-dark);
+  box-shadow: 0 2px 8px rgba(24, 34, 31, 0.08);
+}
+
+/* Lollipop Workload Chart (Tessel Signature) */
+.tessel-lollipop-wrap {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  height: 138px;
+  padding-top: 26px;
+}
+
+.tessel-lollipop-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 8px;
+  position: relative;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+}
+
+.tessel-lollipop-track {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.tessel-lollipop-stem {
+  position: relative;
+  width: 2px;
+  height: var(--stem-h, 12%);
+  min-height: 8px;
+  background: rgba(38, 48, 46, 0.18);
+  border-radius: 999px;
+  transition: height 0.65s var(--tessel-ease), background-color 0.25s;
+}
+
+.tessel-lollipop-dot {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--tessel-dark);
+  transition: transform 0.24s var(--tessel-ease-snap), background-color 0.24s, box-shadow 0.24s;
+}
+
+.tessel-lollipop-col.is-peak .tessel-lollipop-stem,
+.tessel-lollipop-col:hover .tessel-lollipop-stem {
+  width: 2.5px;
+  background: var(--tessel-dark);
+}
+
+.tessel-lollipop-col.is-peak .tessel-lollipop-dot,
+.tessel-lollipop-col:hover .tessel-lollipop-dot {
+  background: var(--tessel-dark);
+  transform: translateX(-50%) scale(1.18);
+  box-shadow: 0 0 0 6px rgba(38, 48, 46, 0.12);
+}
+
+.tessel-lollipop-tip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--tessel-dark);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 14px rgba(17, 25, 23, 0.22);
+  transition: opacity 0.2s, transform 0.2s var(--tessel-ease);
+}
+
+.tessel-lollipop-col.is-peak .tessel-lollipop-tip,
+.tessel-lollipop-col:hover .tessel-lollipop-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.tessel-lollipop-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tessel-ink-muted);
+}
+
+.tessel-lollipop-col.is-peak .tessel-lollipop-lbl {
+  color: var(--tessel-dark);
+  font-weight: 700;
+}
+
+/* Dark Spotlight Hero Card (Tessel Center Dark Anchor) */
+.tessel-jump-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--tessel-dark);
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.25s var(--tessel-ease-snap), background-color 0.2s;
+}
+
+.tessel-jump-circle:hover {
+  transform: scale(1.08) translateY(-1px);
+  background: #EAF2F0;
+}
+
+.tessel-spotlight-visual {
+  position: relative;
+  height: 108px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 70%);
+  overflow: hidden;
+}
+
+.tessel-spotlight-img {
+  max-height: 106px;
+  max-width: 80%;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45));
+  transition: transform 0.45s var(--tessel-ease);
+}
+
+.tessel-bento-card.is-dark:hover .tessel-spotlight-img {
+  transform: scale(1.05) translateY(-3px);
+}
+
+.tessel-dark-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.tessel-dark-metric strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tessel-dark-metric span {
+  display: block;
+  font-size: 10.5px;
+  color: rgba(244, 247, 246, 0.62);
+}
+
+/* Store Pulse Card: Connected Pipeline + Dual SVG Donut Rings */
+.tessel-pipeline {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.tessel-pipeline::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 50%;
+  height: 2px;
+  background: var(--tessel-dark);
+  opacity: 0.45;
+  z-index: 0;
+}
+
+.tessel-pipe-pill {
+  position: relative;
+  z-index: 1;
+  border-radius: 16px;
+  padding: 11px 12px;
+  color: #ffffff;
+  text-decoration: none;
+  display: block;
+  transition: transform 0.25s var(--tessel-ease), box-shadow 0.25s;
+}
+
+.tessel-pipe-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(24, 34, 31, 0.18);
+}
+
+.tessel-pipe-pill.step-1 { background: #36413E; }
+.tessel-pipe-pill.step-2 { background: #5B6663; }
+.tessel-pipe-pill.step-3 { background: #7D8884; }
+
+.tessel-pipe-pill strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tessel-pipe-pill span {
+  display: block;
+  font-size: 10.5px;
+  opacity: 0.88;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tessel-rings-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.tessel-ring-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tessel-ring-svg-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.tessel-ring-svg {
+  width: 68px;
+  height: 68px;
+  transform: rotate(-90deg);
+}
+
+.tessel-ring-track {
+  fill: none;
+  stroke: rgba(38, 48, 46, 0.09);
+  stroke-width: 6;
+}
+
+.tessel-ring-fill {
+  fill: none;
+  stroke: var(--tessel-teal);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.9s var(--tessel-ease);
+}
+
+.tessel-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tessel-ring-center strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--tessel-dark);
+}
+
+.tessel-ring-center span {
+  font-size: 9px;
+  color: var(--tessel-ink-muted);
+}
+
+.tessel-ring-copy strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tessel-ink);
+}
+
+.tessel-ring-copy small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--tessel-ink-muted);
+}
+
+/* Bottom 2-Column Studio Bento Pair */
+.tessel-bottom-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.tessel-mini-orders {
+  display: grid;
+  gap: 8px;
+}
+
+.tessel-mini-order-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(38, 48, 46, 0.06);
+  font-size: 12px;
+}
+
+.tessel-mini-order-row:hover {
+  background: #ffffff;
+  border-color: rgba(19, 94, 86, 0.22);
+}
+
+.tessel-mini-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--tessel-teal-soft);
+  color: var(--tessel-teal);
+}
+
+.tessel-mini-pill.is-pending {
+  background: rgba(178, 106, 24, 0.12);
+  color: var(--tessel-warn);
+}
+
+.tessel-mini-pill.is-cancelled {
+  background: rgba(184, 66, 58, 0.12);
+  color: var(--tessel-danger);
+}
+
+.tessel-dark-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-block: 6px 8px;
+}
+
+.tessel-dark-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1E9E89 0%, #6EE7B7 100%);
+  transition: width 0.8s var(--tessel-ease);
+}
+
+.tessel-dark-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  flex-wrap: wrap;
+}
+
+.tessel-dark-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.tessel-dark-pill-link:hover {
+  background: rgba(255, 255, 255, 0.20);
+  transform: translateY(-1px);
+}
+
+/* Compact 4-Card Stats Grid */
+.admin-main .stats-grid {
+  gap: 14px !important;
+  margin-bottom: 18px !important;
+}
+
+.admin-main .stat-card,
+.admin-main .inventory-kpi-card,
+.admin-main .sales-kpi-card,
+.admin-main .source-card {
+  background: var(--tessel-surface) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid var(--tessel-border) !important;
+  border-radius: 20px !important;
+  padding: 14px 18px !important;
+  box-shadow: var(--tessel-shadow-card) !important;
+  color: var(--tessel-ink) !important;
+}
+
+.admin-main .stat-card:hover,
+.admin-main .inventory-kpi-card:hover,
+.admin-main .sales-kpi-card:hover,
+.admin-main .source-card:hover {
+  transform: translateY(-2px) !important;
+  border-color: rgba(19, 94, 86, 0.25) !important;
+  box-shadow: var(--tessel-shadow-card-hover) !important;
+}
+
+.admin-main .stat-card span,
+.admin-main .sales-kpi-card .kpi-title,
+.admin-main .inventory-kpi-card .inv-kpi-title {
+  color: var(--tessel-ink-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500;
+}
+
+.admin-main .stat-card strong,
+.admin-main .sales-kpi-card .kpi-value,
+.admin-main .inventory-kpi-card .inv-kpi-value {
+  color: var(--tessel-dark) !important;
+  font-weight: 700 !important;
+}
+
+/* Tessel signature dark contrast KPI card on Billing/Sales + Overview Profit */
+.admin-main #statProfitCard,
+.admin-main .sales-kpi-card.highlight-profit {
+  background: linear-gradient(155deg, #2B3633 0%, #202927 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+.admin-main #statProfitCard span,
+.admin-main #statProfitCard small,
+.admin-main .sales-kpi-card.highlight-profit .kpi-title,
+.admin-main .sales-kpi-card.highlight-profit .kpi-sub {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.admin-main #statProfitCard strong,
+.admin-main .sales-kpi-card.highlight-profit .kpi-value {
+  color: #6EE7B7 !important;
+}
+
+/* ── Secondary Workspace Panels (Tables, Forms, Modals, Store Editor) ────── */
+.admin-main :is(
+  .products-panel,
+  .brands-panel,
+  .campaign-panel,
+  .homepage-panel,
+  .orders-panel,
+  .inventory-panel,
+  .sales-panel,
+  .traffic-panel,
+  .analytics-box,
+  .store-editor,
+  .customer-composer-card,
+  .customer-log-card
+) {
+  background: var(--tessel-surface) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid var(--tessel-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--tessel-shadow-card) !important;
+  margin-top: 0 !important;
+  padding: 24px !important;
+  color: var(--tessel-ink) !important;
+}
+
+.admin-main .analytics-box,
+.admin-main .customer-composer-card,
+.admin-main .customer-log-card {
+  padding: 20px !important;
+  border-radius: 20px !important;
+}
+
+.admin-main .panel-heading {
+  border-bottom: 1px solid var(--tessel-border-subtle);
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+}
+
+.admin-main .panel-heading .admin-kicker {
+  color: var(--tessel-teal) !important;
+  font-weight: 600;
+}
+
+.admin-main .panel-heading h2 {
+  color: var(--tessel-dark) !important;
+  font-weight: 600;
+}
+
+/* Filter Pills & Time Filter Bars */
+.admin-main .sales-time-filters,
+.admin-main .traffic-time-filters {
+  background: rgba(38, 48, 46, 0.06) !important;
+  border: 1px solid rgba(38, 48, 46, 0.06) !important;
+  border-radius: 999px !important;
+  padding: 3px !important;
+}
+
+.admin-main .btn-time-filter,
+.admin-main .btn-solar-quickfilter {
+  border-radius: 999px !important;
+  font-size: 11.5px;
+  color: var(--tessel-ink-muted) !important;
+}
+
+.admin-main .btn-time-filter.active,
+.admin-main .btn-solar-quickfilter.active {
+  background: var(--tessel-teal) !important;
+  color: #ffffff !important;
+  border-color: var(--tessel-teal) !important;
+}
+
+/* Tables inside Tessel Panels */
+.admin-main .table-wrap {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(38, 48, 46, 0.06);
+  overflow-x: auto;
+}
+
+.admin-main .admin-card-table th {
+  color: var(--tessel-ink-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  background: rgba(242, 245, 243, 0.72) !important;
+  border-bottom: 1px solid rgba(38, 48, 46, 0.07) !important;
+  padding: 11px 10px !important;
+}
+
+.admin-main .admin-card-table td {
+  border-bottom: 1px solid rgba(38, 48, 46, 0.05) !important;
+  padding: 11px 10px !important;
+  color: var(--tessel-ink) !important;
+}
+
+.admin-main .admin-products-table td:nth-child(6) {
+  max-width: 230px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.admin-main .admin-products-table .action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 175px;
+}
+
+.admin-main .admin-card-table tbody tr {
+  transition: background-color 0.2s ease;
+}
+
+.admin-main .admin-card-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.78) !important;
+}
+
+.admin-main .btn-action {
+  border-radius: 999px !important;
+  background: rgba(38, 48, 46, 0.06) !important;
+  border: 1px solid rgba(38, 48, 46, 0.10) !important;
+  color: var(--tessel-ink) !important;
+  padding: 5px 11px !important;
+}
+
+.admin-main .btn-action:hover {
+  background: var(--tessel-teal) !important;
+  border-color: var(--tessel-teal) !important;
+  color: #ffffff !important;
+}
+
+.admin-main .btn-action.btn-delete:hover {
+  background: var(--tessel-danger) !important;
+  border-color: var(--tessel-danger) !important;
+}
+
+/* Status pills & badges */
+.admin-main .local-label,
+.admin-main .order-num-pill,
+.admin-main .order-account-pill {
+  border-radius: 999px !important;
+  background: var(--tessel-teal-soft) !important;
+  color: var(--tessel-teal) !important;
+  border: 1px solid rgba(19, 94, 86, 0.18) !important;
+}
+
+/* Campaign & Store Editor Tessel Harmony */
+.admin-main .store-editor {
+  --editor-line: rgba(38, 48, 46, 0.12);
+  --editor-ink: #1D2523;
+  --editor-paper: rgba(255, 255, 255, 0.80);
+}
+
+.admin-main .store-editor .editor-primary {
+  background: var(--tessel-teal) !important;
+  border-color: var(--tessel-teal) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+}
+
+.admin-main .store-editor-row {
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+}
+
+.admin-main .store-editor-row.is-selected {
+  border-color: var(--tessel-teal) !important;
+  background: rgba(19, 94, 86, 0.08) !important;
+}
+
+/* Modals (Product, Brand, Order Invoice) */
+.modal {
+  background: rgba(22, 30, 28, 0.36) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+.modal-card {
+  background: rgba(250, 252, 251, 0.94) !important;
+  backdrop-filter: blur(26px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  border-radius: 28px !important;
+  box-shadow: var(--tessel-shadow-shell) !important;
+  color: var(--tessel-ink) !important;
+}
+
+.modal-card :is(input, select, textarea) {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid rgba(38, 48, 46, 0.12) !important;
+  border-radius: 12px !important;
+  color: var(--tessel-ink) !important;
+}
+
+.modal-card :is(input, select, textarea):focus {
+  border-color: var(--tessel-teal) !important;
+  box-shadow: 0 0 0 3px rgba(19, 94, 86, 0.14) !important;
+  outline: none;
+}
+
+/* Footer inside shell */
+.admin-footer {
+  border-top: 1px solid var(--tessel-border-subtle);
+  color: var(--tessel-ink-muted);
+  margin-top: 28px;
+  padding-top: 16px;
+}
+
+/* ── Blur-Dissolve Route Transition & Card Stagger ───────────────────────── */
+.tessel-view-enter {
+  animation: tesselBlurDissolveIn 0.42s var(--tessel-ease) both;
+}
+
+@keyframes tesselBlurDissolveIn {
+  0% {
+    opacity: 0;
+    filter: blur(9px);
+    transform: translateY(10px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tessel-stagger-in {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translateY(10px);
+  animation: tesselCardStagger 0.44s var(--tessel-ease) var(--tessel-stagger, 0ms) forwards;
+}
+
+@keyframes tesselCardStagger {
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+/* ── Responsive Tablet & Mobile Layout ───────────────────────────────────── */
+@media (max-width: 1120px) {
+  .tessel-hero-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tessel-hero-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+  .tessel-bottom-bento {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 850px) {
+  body.admin-authenticated {
+    padding: 12px 12px 94px !important;
+  }
+
+  body.admin-authenticated .admin-main {
+    padding: 16px 14px 32px !important;
+    border-radius: 24px !important;
+    background: var(--tessel-shell) !important;
+    backdrop-filter: blur(22px) !important;
+    -webkit-backdrop-filter: blur(22px) !important;
+    border: 1px solid var(--tessel-border) !important;
+    box-shadow: var(--tessel-shadow-shell) !important;
+  }
+
+  body.admin-authenticated .admin-main .admin-topbar {
+    position: sticky;
+    top: 8px;
+    inset-block-start: 8px;
+    border-radius: 22px !important;
+    padding: 10px 14px !important;
+    margin: 0 0 16px !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(249, 250, 249, 0.90) !important;
+    border: 1px solid rgba(255, 255, 255, 0.95) !important;
+    box-shadow: var(--tessel-shadow-pill) !important;
+  }
+
+  .admin-main .admin-topbar .admin-menu-toggle {
+    display: inline-flex !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(38, 48, 46, 0.12) !important;
+    color: var(--tessel-dark) !important;
+    min-height: 38px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+  }
+
+  .tessel-brand-link,
+  .tessel-brand-text,
+  #tesselQuickSearchBtn {
+    display: none !important;
+  }
+
+  .tessel-rail-expand-btn {
+    display: none !important;
+  }
+
+  .admin-topbar-title {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Restore crisp full-label styling inside Mobile #adminMenuDialog sheet */
+  .admin-menu-dialog {
+    background: rgba(249, 250, 249, 0.97) !important;
+    backdrop-filter: blur(24px) !important;
+    -webkit-backdrop-filter: blur(24px) !important;
+    border: 1px solid var(--tessel-border) !important;
+    border-radius: 0 24px 24px 0 !important;
+  }
+
+  html[dir="rtl"] .admin-menu-dialog {
+    border-radius: 24px 0 0 24px !important;
+  }
+
+  .admin-menu-dialog .admin-sidebar {
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 12px !important;
+  }
+
+  .admin-menu-dialog .side-link {
+    width: 100% !important;
+    font-size: 13.5px !important;
+    color: var(--tessel-ink) !important;
+    border-radius: 14px !important;
+    padding: 10px 14px !important;
+    justify-content: flex-start !important;
+    border: none !important;
+  }
+
+  .admin-menu-dialog .side-link > span {
+    color: var(--tessel-teal) !important;
+  }
+
+  .admin-menu-dialog .side-link.selected {
+    background: var(--tessel-teal) !important;
+    color: #ffffff !important;
+    box-shadow: 0 8px 18px rgba(19, 94, 86, 0.24) !important;
+  }
+
+  .admin-menu-dialog .side-link.selected > span {
+    color: #ffffff !important;
+  }
+
+  .admin-menu-dialog .side-link::after {
+    display: none !important;
+  }
+
+  .tessel-hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tessel-bottom-dock {
+    bottom: 10px;
+    padding: 5px;
+    gap: 2px;
+  }
+
+  .tessel-dock-item {
+    padding: 6px 11px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 560px) {
+  .tessel-pipeline {
+    grid-template-columns: 1fr;
+  }
+  .tessel-pipeline::before {
+    display: none;
+  }
+  .tessel-rings-pair {
+    grid-template-columns: 1fr;
+  }
+  .tessel-mini-order-row {
+    grid-template-columns: 1fr auto;
+  }
+  .tessel-dock-badge {
+    display: none;
+  }
+}
+
+/* ── Reduced Motion Support ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .tessel-title-token,
+  .tessel-view-enter,
+  .tessel-stagger-in,
+  .tessel-ripple {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
+  .tessel-lollipop-stem,
+  .tessel-ring-fill,
+  .tessel-bento-card,
+  .tessel-dock-item,
+  .admin-sidebar {
+    transition: none !important;
+  }
+}
