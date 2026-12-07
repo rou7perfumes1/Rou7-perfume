@@ -156,6 +156,13 @@ body::before {
       rgba(255, 255, 255, 0.3) 46%,
       transparent 56%,
       transparent 100%
+    ),
+    /* Fine silk threads: give the liquid glass lens something to bend */
+    repeating-linear-gradient(118deg,
+      transparent 0 22px,
+      rgba(255, 255, 255, 0.5) 22px 23.5px,
+      transparent 23.5px 41px,
+      rgba(19, 70, 63, 0.09) 41px 42.5px
     );
   animation: coolSilkDrift 46s ease-in-out infinite alternate;
 }
@@ -2379,5 +2386,70 @@ html[data-cool-bg="aurora"] body::after {
   .cool-side-rail,
   .cool-rail-item {
     transition: none !important;
+  }
+}
+
+/* ── Glass material system ───────────────────────────────────────────────────
+   Liquid glass (store-cool-theme.js mounts a refraction lens, html.cool-liquid,
+   Chromium only) on floating chrome; frosted glass stays on content surfaces.
+   Clear liquid: header, desktop rail, hero. Thick liquid (lens + frost for
+   long text): cart drawer, menu, product buy bar. Dark liquid: rail buttons. */
+/* Each surface gets its own lens; non-inheriting so the menu dialog inside the header doesn't reuse the header's */
+@property --cool-lens { syntax: '*'; inherits: false; }
+
+:root {
+  --cool-glass-rim:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 22px rgba(255, 255, 255, 0.32);
+  --cool-glass-sheen: linear-gradient(140deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 28%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 255, 255, 0.2) 100%);
+  --cool-glass-sheen-dark: linear-gradient(140deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 30%, transparent 70%, rgba(255, 255, 255, 0.1) 100%);
+}
+
+html.cool-liquid .site-header,
+html.cool-liquid .hero-editorial-stage {
+  background: var(--cool-glass-sheen), rgba(246, 248, 247, 0.24) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(4px) saturate(170%) brightness(1.04) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(4px) saturate(170%) brightness(1.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  box-shadow: var(--cool-glass-rim), 0 18px 40px rgba(22, 51, 43, 0.14) !important;
+}
+
+/* The hero carries long text: a touch more frost and tint than the header */
+html.cool-liquid .hero-editorial-stage {
+  background: var(--cool-glass-sheen), rgba(246, 248, 247, 0.3) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(7px) saturate(170%) brightness(1.04) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(7px) saturate(170%) brightness(1.04) !important;
+  box-shadow: var(--cool-glass-rim), 0 30px 70px rgba(22, 51, 43, 0.16) !important;
+}
+
+html.cool-liquid .hero-editorial-stage::after {
+  opacity: 0.6;
+}
+
+html.cool-liquid :is(.cart-drawer, dialog.store-menu, .sticky-mobile-buy-bar) {
+  background: var(--cool-glass-sheen), rgba(246, 248, 247, 0.64) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(16px) saturate(165%) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(16px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  box-shadow: var(--cool-glass-rim), var(--cool-shadow-shell) !important;
+}
+
+html.cool-liquid .cool-side-rail {
+  background: var(--cool-glass-sheen-dark), rgba(30, 40, 38, 0.58) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(150%) brightness(0.92) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(150%) brightness(0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.35),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.12),
+    var(--cool-shadow-dock) !important;
+}
+
+@media (max-width: 760px) {
+  /* Mobile header is a full-width bar over the page: keep more tint for the logo and icons */
+  html.cool-liquid .site-header {
+    background: var(--cool-glass-sheen), rgba(246, 248, 247, 0.5) !important;
+    border-width: 0 0 1px !important;
   }
 }
