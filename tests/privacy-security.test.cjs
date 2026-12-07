@@ -196,3 +196,15 @@ test('WhatsApp confirmation contains the order reference for each language', () 
   assert.equal(buildWhatsAppConfirmation('RO-123456', 'en'), 'Hello Rou7, I would like to confirm order #RO-123456.');
   assert.equal(buildWhatsAppConfirmation('RO-123456', 'ar'), 'مرحباً رُوح، أود تأكيد طلبي رقم #RO-123456.');
 });
+
+test('supabase/traffic-events.sql defines all storefront and admin analytics columns with anon insert-only RLS', () => {
+  const path = require('node:path');
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'traffic-events.sql'), 'utf8');
+  for (const col of ['event_type', 'session_id', '"timestamp"', 'path', 'product_id', 'product_name', 'product_price', 'price', 'quantity', 'cart_value', 'item_count', 'order_value', 'items']) {
+    assert.ok(sql.includes(col), `traffic-events.sql must include ${col}`);
+  }
+  assert.match(sql, /enable row level security/i);
+  assert.match(sql, /grant insert\s*\([\s\S]*?\)\s*on public\.traffic_events to anon/i);
+  assert.doesNotMatch(sql, /grant\s+select\b[^;]*to\s+anon/i);
+  assert.match(sql, /public\.is_rooh_admin\(\)/);
+});
