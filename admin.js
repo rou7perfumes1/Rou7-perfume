@@ -1565,10 +1565,19 @@
     // Update Brand Filter dropdown options
     populateBrandSelects();
 
-    // Featured Hero count badge
+    // Featured Hero count badge & quick clear visibility
     const featuredCount = currentProducts.filter(p => Boolean(p.is_featured)).length;
     const featuredBadge = $('#featuredCountBadge') || $('#solarCountBadge');
     if (featuredBadge) featuredBadge.textContent = arabicNum(featuredCount);
+    const featuredFilterLabel = $('#featuredQuickFilterLabel');
+    if (featuredFilterLabel) {
+      featuredFilterLabel.textContent = adminLang === 'ar' ? 'عطور الهيرو' : 'Hero Picks';
+    }
+    const clearHeroBtn = $('#btnClearHeroSelection');
+    if (clearHeroBtn) {
+      clearHeroBtn.hidden = featuredCount === 0;
+      clearHeroBtn.textContent = adminLang === 'ar' ? 'مسح اختيارات الهيرو' : 'Clear Hero Picks';
+    }
 
     const searchQuery = ($('#adminProdSearch')?.value || '').trim().toLowerCase();
     const catFilterVal = $('#adminCatFilter')?.value || 'all';
@@ -1686,14 +1695,14 @@
                   : (adminLang === 'ar' ? 'متوفر ✓' : 'In Stock ✓'))
               : (adminLang === 'ar' ? 'نفد من المخزون (0)' : 'Out of Stock (0)')}
           </span>
-          ${p.is_featured ? `<span class="featured-mark" title="${adminLang === 'ar' ? 'معروض في الأكثر مبيعاً بالواجهة 3D ⭐' : 'In 3D Best Sellers Hero ⭐'}">⭐ ${adminLang === 'ar' ? 'الأكثر مبيعاً' : 'Best Seller'}</span>` : ''}
+          ${p.is_featured ? `<span class="featured-mark" title="${adminLang === 'ar' ? 'معروض في الهيرو الرئيسي' : 'In Hero Showcase'}">${adminLang === 'ar' ? 'في الهيرو' : 'In Hero'}</span>` : ''}
           ${p.tag ? `<span class="tag-badge">${escapeHtml(p.tag)}</span>` : ''}
         </td>
         <td class="admin-card-actions" role="cell">
           <div class="action-btns">
             <button class="btn-action btn-edit" data-edit="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'تعديل' : 'Edit'}">${adminLang === 'ar' ? 'تعديل ✎' : 'Edit ✎'}</button>
-            <button class="btn-action btn-hero-toggle ${p.is_featured ? 'in-hero' : ''}" data-toggle-hero="${escapeHtml(p.id)}" title="${p.is_featured ? (adminLang === 'ar' ? 'معروض في الأكثر مبيعاً بالواجهة 3D (انقر للإزالة)' : 'In 3D Best Sellers Hero (click to remove)') : (adminLang === 'ar' ? 'إضافة إلى الأكثر مبيعاً بالواجهة 3D' : 'Add to 3D Best Sellers Hero')}">
-              ${p.is_featured ? (adminLang === 'ar' ? '⭐ بيست سيلر' : '⭐ Best Seller') : (adminLang === 'ar' ? '＋ بيست سيلر' : '＋ Best Seller')}
+            <button class="btn-action btn-hero-toggle ${p.is_featured ? 'in-hero' : ''}" data-toggle-hero="${escapeHtml(p.id)}" title="${p.is_featured ? (adminLang === 'ar' ? 'معروض في الهيرو الرئيسي (انقر للإزالة)' : 'In Hero Showcase (click to remove)') : (adminLang === 'ar' ? 'إضافة إلى الهيرو الرئيسي' : 'Add to Hero Showcase')}">
+              ${p.is_featured ? (adminLang === 'ar' ? 'في الهيرو ✓' : 'In Hero ✓') : (adminLang === 'ar' ? '+ للهيرو' : '+ Hero')}
             </button>
             <button class="btn-action btn-duplicate" data-duplicate="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'نسخ هذا العطر كمنتج جديد' : 'Duplicate Product'}">${adminLang === 'ar' ? 'نسخ ⧉' : 'Duplicate ⧉'}</button>
             <button class="btn-action btn-delete" data-del="${escapeHtml(p.id)}" title="${adminLang === 'ar' ? 'حذف' : 'Delete'}">${adminLang === 'ar' ? 'حذف 🗑' : 'Delete 🗑'}</button>
@@ -3198,7 +3207,7 @@
       if (!targetProduct) return;
       const willBeFeatured = !targetProduct.is_featured;
 
-      // Multi-select Best Sellers for the 3D Hero Carousel
+      // Manual selection for Hero Showcase
       targetProduct.is_featured = willBeFeatured;
 
       renderProductsTable();
@@ -3209,6 +3218,7 @@
           filters: `&id=eq.${encodeURIComponent(id)}`,
           body: { is_featured: willBeFeatured }
         });
+        window.RoohPrivacy?.publishCatalogChanges?.([targetProduct]);
       } catch (err) {
         console.warn('Could not sync hero status to remote database:', err);
       }
@@ -4442,6 +4452,32 @@
     const catSel = $('#adminCatFilter');
     if (catSel) catSel.value = isHeroQuickActive ? '__featured__' : 'all';
     renderProductsTable();
+  });
+
+  $('#btnClearHeroSelection')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    const previousFeatured = currentProducts.filter(p => Boolean(p.is_featured));
+    if (!previousFeatured.length) return;
+    btn.disabled = true;
+    try {
+      await supaFetch('products', {
+        method: 'PATCH',
+        filters: '&is_featured=eq.true',
+        body: { is_featured: false }
+      });
+      previousFeatured.forEach(p => { p.is_featured = false; });
+      isHeroQuickActive = false;
+      const quickBtn = $('#btnFeaturedQuickFilter') || $('#btnSolarQuickFilter');
+      quickBtn?.classList.remove('active');
+      const catSel = $('#adminCatFilter');
+      if (catSel && catSel.value === '__featured__') catSel.value = 'all';
+      renderProductsTable();
+      window.RoohPrivacy?.publishCatalogChanges?.(previousFeatured);
+    } catch (err) {
+      console.warn('Could not clear hero selections:', err);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   // ── Sales Time Filter Buttons Listener ────────────────────────────────────

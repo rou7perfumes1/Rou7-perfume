@@ -2205,7 +2205,17 @@
     return norm.trim();
   }
 
-  function getHeroBestSellers(candidates, fillShowcase = true) {
+  function getHeroSelectedProducts(candidates) {
+    if (window.RoohUtils && typeof window.RoohUtils.resolveHeroProducts === 'function') {
+      return window.RoohUtils.resolveHeroProducts(candidates);
+    }
+    const available = Array.isArray(candidates) ? candidates.filter(p => p && p.in_stock !== false) : [];
+    if (!available.length) return [];
+    const selected = available.filter(p => Boolean(p.is_featured));
+    return selected.length ? selected : [available[0]];
+  }
+
+  function getBestSellerProducts(candidates) {
     const list = [];
     const seen = new Set();
     const pushUnique = p => {
@@ -2216,19 +2226,13 @@
       list.push(p);
     };
 
-    // 1. Admin-picked Best Sellers (is_featured)
-    candidates.filter(p => Boolean(p.is_featured)).forEach(pushUnique);
-    // 2. Explicit best-seller flag or tag
     candidates.filter(p =>
       Boolean(p.is_best_seller) ||
       /best|الأكثر|مبيع|بيست/i.test(String(p.tag || ''))
     ).forEach(pushUnique);
-    // 3. Ensure the Best Sellers showcase always has multiple items to flip between
-    if (fillShowcase && list.length < 2) {
-      candidates.slice(0, 5).forEach(pushUnique);
+    if (!list.length) {
+      candidates.filter(p => Boolean(p.is_featured)).forEach(pushUnique);
     }
-
-    // Theme extraction & image loading occur lazily per active slide in renderHeroProduct()
     return list;
   }
 
@@ -2303,7 +2307,7 @@
 
         <div class="hstage-topbar">
           <div class="hstage-brand-cue">
-            <span id="hstageEyebrowText">الأكثر مبيعاً</span>
+            <span id="hstageEyebrowText">مختارات الواجهة</span>
             <span class="hstage-counter" id="hstageCounter"></span>
           </div>
           <select class="hstage-fragrance-picker" id="hstageFragrancePicker"></select>
@@ -2464,7 +2468,7 @@
       return;
     }
 
-    heroSlidesList = getHeroBestSellers(candidates);
+    heroSlidesList = getHeroSelectedProducts(candidates);
     heroSlideThemes = resolveHeroSlideThemes(heroSlidesList);
     const totalSlides = heroSlidesList.length;
     heroSlideIndex = ((heroSlideIndex % totalSlides) + totalSlides) % totalSlides;
@@ -2504,10 +2508,10 @@
     const eyebrow = stage.querySelector('#hstageEyebrowText');
     const counter = stage.querySelector('#hstageCounter');
     const picker = stage.querySelector('#hstageFragrancePicker');
-    eyebrow.textContent = isAr ? 'الأكثر مبيعًا' : 'Best sellers';
+    eyebrow.textContent = isAr ? 'مختارات الواجهة' : 'Curated Picks';
     counter.textContent = totalSlides > 1 ? formatDigits(heroSlideIndex + 1) + ' / ' + formatDigits(totalSlides) : '';
     picker.hidden = totalSlides <= 1;
-    picker.setAttribute('aria-label', isAr ? 'اختر عطرًا مميزًا' : 'Choose a featured fragrance');
+    picker.setAttribute('aria-label', isAr ? 'اختر عطرًا من الواجهة' : 'Choose a featured fragrance');
     picker.replaceChildren(...heroSlidesList.map((item, index) => {
       const name = window.PerfumeI18n?.getLocalizedProduct(item, currentLang)?.name
         || (isAr ? item.name : (item.latin || item.name));
@@ -2519,8 +2523,8 @@
     const prevBtn = stage.querySelector('#hstagePrevBtn');
     const nextBtn = stage.querySelector('#hstageNextBtn');
     if (arrowsRow) arrowsRow.hidden = totalSlides <= 1;
-    if (prevBtn) prevBtn.setAttribute('aria-label', isAr ? 'العطر السابق' : 'Previous Best Seller');
-    if (nextBtn) nextBtn.setAttribute('aria-label', isAr ? 'العطر التالي' : 'Next Best Seller');
+    if (prevBtn) prevBtn.setAttribute('aria-label', isAr ? 'العطر السابق' : 'Previous Featured');
+    if (nextBtn) nextBtn.setAttribute('aria-label', isAr ? 'العطر التالي' : 'Next Featured');
 
     // Left/Start Editorial Copy & CTAs
     const titleEl = stage.querySelector('#hstageTitle');
@@ -3284,7 +3288,7 @@
       if (sortMode === 'newest') {
         visible.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
       } else if (sortMode === 'bestsellers') {
-        visible = getHeroBestSellers(visible, false);
+        visible = getBestSellerProducts(visible);
       } else if (sortMode === 'price-asc' || sortMode === 'price-desc') {
         const prices = new Map(visible.map(product => [product, computeProductPrice(product).price]));
         const direction = sortMode === 'price-asc' ? 1 : -1;

@@ -480,6 +480,27 @@ function resolveSpotlightTargetId(productsList, campaignData) {
   return String(available[0].id);
 }
 
+/**
+ * Resolves the Hero Showcase slides strictly from admin-selected (is_featured)
+ * in-stock products. Ignores Best Seller tags/flags so only chosen scents display.
+ */
+function resolveHeroProducts(productsList) {
+  const candidates = Array.isArray(productsList)
+    ? productsList.filter(p =>
+        p &&
+        typeof p === 'object' &&
+        p.name !== '__system_announcements__' &&
+        p.name !== '__system_brands__' &&
+        p.name !== '__system_orders_meta__' &&
+        p.in_stock !== false
+      )
+    : [];
+  if (!candidates.length) return [];
+
+  const selected = candidates.filter(p => Boolean(p.is_featured));
+  return selected.length ? selected : [candidates[0]];
+}
+
 function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar', options = {}) {
   if (!p) return { price: 0, originalPrice: 0, hasDiscount: false, discountPercent: 0, discountBadge: '', savedAmount: 0, selectedSize: null };
   const d = unpackProduct(p);
@@ -672,6 +693,7 @@ if (typeof window !== 'undefined') {
     getAccordMeta,
     parseSeasons,
     resolveSpotlightTargetId,
+    resolveHeroProducts,
     computeProductPrice,
     buildProductPricing,
     getPriceMargin,
@@ -690,6 +712,7 @@ if (typeof module !== 'undefined' && module.exports) {
     sanitizeCsvCell,
     unpackProduct,
     resolveSpotlightTargetId,
+    resolveHeroProducts,
     validateProductVariants,
     computeProductPrice,
     buildProductPricing,

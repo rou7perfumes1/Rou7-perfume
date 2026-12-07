@@ -306,14 +306,15 @@
           <option value="men">رجالي</option>
           <option value="unisex" data-unisex-label>للجنسين</option>
           <option value="gifts">🎁 بوكسات وهدايا</option>
-          <option value="__featured__">⭐ الأكثر مبيعاً (الواجهة)</option>
+          <option value="__featured__">عطور الهيرو (الواجهة)</option>
         </select>
         <select id="adminBrandFilter" class="admin-filter-select" aria-label="تصفية البراند">
           <option value="all">كل البراندات</option>
         </select>
-        <button type="button" class="btn-solar-quickfilter" id="btnFeaturedQuickFilter" title="تصفية عطور الأكثر مبيعاً بالواجهة 3D">
-          <span>⭐</span> <span id="featuredQuickFilterLabel">الأكثر مبيعاً (الواجهة)</span> (<span id="featuredCountBadge">0</span>)
+        <button type="button" class="btn-solar-quickfilter" id="btnFeaturedQuickFilter" title="عرض العطور المعروضة في الهيرو الرئيسي">
+          <span id="featuredQuickFilterLabel">عطور الهيرو</span> (<span id="featuredCountBadge">0</span>)
         </button>
+        <button type="button" class="button button-outline" id="btnClearHeroSelection" hidden title="إلغاء تحديد كل عطور الهيرو لاختيار عطور جديدة">مسح اختيارات الهيرو</button>
       </div>
       <div class="table-wrap">
         <table class="admin-card-table admin-products-table" role="table">
@@ -1491,7 +1492,7 @@
           <div class="form-checks" style="margin-top: 6px; display: flex; flex-direction: column; gap: 8px;">
             <label class="check-label" style="display: flex; align-items: center; gap: 8px;">
               <input id="prodFeatured" name="is_featured" type="checkbox">
-              <span style="font-weight: 700; color: var(--admin-accent);">⭐ إضافة إلى الأكثر مبيعاً بالواجهة 3D (Best Sellers Carousel)</span>
+              <span style="font-weight: 700; color: var(--admin-accent);">عرض هذا العطر في الهيرو الرئيسي (اختيار يدوي)</span>
             </label>
           </div>
           </div>

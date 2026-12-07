@@ -7,6 +7,7 @@ const {
   getPriceMargin,
   unpackProduct,
   resolveSpotlightTargetId,
+  resolveHeroProducts,
 } = require('../utils.js');
 const { sanitizePublicCatalog } = require('../privacy-utils.js');
 
@@ -151,4 +152,34 @@ test('computeProductPrice applies Daily Spotlight price to size index 0 or null 
   assert.equal(computeProductPrice(product, { ...campaign, spotlight_active: false }, 0, 'ar', { spotlightTargetId: 'p-spot' }).price, 1800);
   assert.equal(computeProductPrice(product, campaign, 0, 'ar', { spotlightTargetId: 'other-id' }).price, 1800);
   assert.equal(computeProductPrice(product, { ...campaign, spotlight_price: 2200 }, 0, 'ar', { spotlightTargetId: 'p-spot' }).price, 1800);
+});
+
+test('resolveHeroProducts renders strictly manually selected is_featured products and ignores best-seller tags', () => {
+  const catalog = [
+    { id: 'sys-1', name: '__system_announcements__', in_stock: false, is_featured: true },
+    { id: 'out-1', name: 'Sold Out Hero', in_stock: false, is_featured: true },
+    { id: 'bs-1', name: 'Best Seller Only', in_stock: true, is_featured: false, is_best_seller: true, tag: 'الأكثر مبيعاً' },
+    { id: 'bs-2', name: 'Tag Best Only', in_stock: true, is_featured: false, tag: 'Best Seller' },
+    { id: 'hero-1', name: 'Chosen Hero One', in_stock: true, is_featured: true },
+  ];
+
+  // Selecting 1 hero perfume yields only that 1 slide (no padding to 5 and no best-seller injection)
+  const oneSelected = resolveHeroProducts(catalog);
+  assert.deepEqual(oneSelected.map(p => p.id), ['hero-1']);
+
+  // Multiple selected yields exact selected order without best-seller items
+  const twoSelected = resolveHeroProducts([
+    ...catalog,
+    { id: 'hero-2', name: 'Chosen Hero Two', in_stock: true, is_featured: true },
+  ]);
+  assert.deepEqual(twoSelected.map(p => p.id), ['hero-1', 'hero-2']);
+
+  // When 0 products are marked is_featured, gracefully falls back to a single in-stock product instead of pulling best sellers
+  const noneSelected = resolveHeroProducts([
+    { id: 'out-1', name: 'Sold Out', in_stock: false },
+    { id: 'a-1', name: 'First Available', in_stock: true, is_featured: false },
+    { id: 'bs-1', name: 'Best Seller', in_stock: true, is_featured: false, is_best_seller: true, tag: 'الأكثر مبيعاً' },
+  ]);
+  assert.deepEqual(noneSelected.map(p => p.id), ['a-1']);
+  assert.deepEqual(resolveHeroProducts([]), []);
 });
