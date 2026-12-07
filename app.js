@@ -2168,12 +2168,11 @@
 
     if (!tiers.length) return '';
 
+    // Tiers render as a glass pyramid: narrow top, wide base (widths in store-cool-theme.css)
     return tiers.map(t => `
-      <div class="hstage-notes-row">
+      <div class="hstage-notes-row hstage-pyramid-tier">
         <span class="hstage-note-tier">${escapeHtml(t.label)}</span>
-        <div class="hstage-note-chips">
-          ${t.notes.map(n => `<span class="hstage-note-chip">${escapeHtml(n)}</span>`).join('')}
-        </div>
+        <span class="hstage-note-list">${t.notes.map(n => escapeHtml(n)).join(' · ')}</span>
       </div>
     `).join('');
   }
