@@ -77,11 +77,11 @@
       pyramid_subtitle: 'اختار نوتة عشان تعرف عنها أكتر.',
       pyramid_empty: 'النوتات العطرية غير متاحة لهذا العطر.',
       top_title: 'قمة العطر',
-      top_time: 'أول 15 دقيقة',
+      top_time: 'أول ١٥ دقيقة',
       heart_title: 'قلب العطر',
-      heart_time: '15 دقيقة إلى 3 ساعات',
+      heart_time: '١٥ دقيقة إلى ٣ ساعات',
       base_title: 'قاعدة العطر',
-      base_time: 'بعد 3 ساعات وأكثر',
+      base_time: 'بعد ٣ ساعات وأكثر',
       dna_title: 'Scent DNA',
       dna_subtitle: 'مركب من أبرز العناصر والأكوردات',
       dna_main_label: 'العنصر الأساسي',
@@ -544,10 +544,77 @@
     });
   }
 
+  function toAbsoluteStoreUrl(rawPath, fallbackPath = 'assets/branding/og-cover.jpg') {
+    const cleaned = safeMediaUrl(rawPath, '') || fallbackPath;
+    try {
+      return new URL(cleaned, 'https://rou7-perfumes.vercel.app/').href;
+    } catch (_) {
+      return 'https://rou7-perfumes.vercel.app/assets/branding/og-cover.jpg';
+    }
+  }
+
+  function updateProductSeo(p, priceVal) {
+    if (!p) return;
+    const d = unpackProduct(p);
+    const t = I18N[currentLang];
+    const localized = window.PerfumeI18n?.getLocalizedProduct(p, currentLang);
+    const prodName = currentLang === 'en' ? (p.latin || p.name) : p.name;
+    const canonicalUrl = p.id != null
+      ? `https://rou7-perfumes.vercel.app/product.html?id=${encodeURIComponent(String(p.id))}`
+      : 'https://rou7-perfumes.vercel.app/product.html';
+    const imageUrl = toAbsoluteStoreUrl(p.image_url);
+    const description = String(localized?.desc || d.desc || d.notes || '').replace(/\s+/g, ' ').trim()
+      || (currentLang === 'ar' ? `${prodName} من متجر رُوح للعطور الأصلية.` : `${prodName} from Rou7 Perfume.`);
+    const bObj = findBrand(d.brand || p.brand);
+    const brandName = bObj
+      ? (currentLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en))
+      : (d.brand || p.brand || 'رُوح');
+    const isOutOfStock = (p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity, 10) <= 0);
+    const fullTitle = `${prodName} — ${t.site_title}`;
+
+    const canonicalEl = $('#canonicalLink') || document.querySelector('link[rel="canonical"]');
+    if (canonicalEl) canonicalEl.href = canonicalUrl;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) descEl.content = description;
+
+    for (const [attr, key, val] of [
+      ['property', 'og:title', fullTitle],
+      ['property', 'og:description', description],
+      ['property', 'og:image', imageUrl],
+      ['property', 'og:url', canonicalUrl],
+      ['name', 'twitter:title', fullTitle],
+      ['name', 'twitter:description', description],
+      ['name', 'twitter:image', imageUrl],
+    ]) {
+      const el = document.querySelector(`meta[${attr}="${key}"]`);
+      if (el) el.content = val;
+    }
+
+    const ldEl = $('#productJsonLd');
+    if (ldEl) {
+      ldEl.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: prodName,
+        image: [imageUrl],
+        description,
+        brand: { '@type': 'Brand', name: String(brandName || 'رُوح').trim() },
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'EGP',
+          price: String(Number(priceVal || 0)),
+          availability: isOutOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+          url: canonicalUrl,
+        },
+      });
+    }
+  }
+
   function updatePdpPricing() {
     if (!currentProduct) return;
     const pricing = computeProductPrice(currentProduct, campaignSettings, currentSelectedSizeIndex);
     syncMetaActiveProduct(currentProduct, pricing.price);
+    updateProductSeo(currentProduct, pricing.price);
     const prodPriceTag = $('#prodPriceTag');
     const prodOldPrice = $('#prodOldPrice');
     const prodDiscountPill = $('#prodDiscountPill');
@@ -561,7 +628,10 @@
         prodOldPrice.style.display = 'inline-block';
       }
       if (prodDiscountPill) {
-        prodDiscountPill.textContent = currentLang === 'ar' ? `وفر ${money(pricing.savedAmount)} (${pricing.discountBadge})` : `Save ${money(pricing.savedAmount)} (${pricing.discountBadge})`;
+        const localizedBadge = currentLang === 'ar'
+          ? arabicDigits(String(pricing.discountBadge)).replace(/%/g, '٪')
+          : pricing.discountBadge;
+        prodDiscountPill.textContent = currentLang === 'ar' ? `وفر ${money(pricing.savedAmount)} (${localizedBadge})` : `Save ${money(pricing.savedAmount)} (${localizedBadge})`;
         prodDiscountPill.style.display = 'inline-flex';
       }
     } else {
@@ -649,7 +719,7 @@
     const d = unpackProduct(p);
     const t = I18N[currentLang];
     const prodName = currentLang === 'en' ? (p.latin || p.name) : p.name;
-    const prodSub  = currentLang === 'en' ? (p.latin ? p.name : '') : (p.latin || '');
+    const prodSub  = currentLang === 'en' ? '' : (p.latin || '');
 
     const activePricing = computeProductPrice(p, campaignSettings, currentSelectedSizeIndex);
     syncMetaActiveProduct(p, activePricing.price);
@@ -1068,10 +1138,10 @@
 
     // Longevity text
     if (longVal) {
-      if (longRating >= 5) longVal.textContent = currentLang === 'ar' ? '10-12 ساعة+' : '10-12hrs+';
-      else if (longRating === 4) longVal.textContent = currentLang === 'ar' ? '8-10 ساعات' : '8-10hrs';
-      else if (longRating === 3) longVal.textContent = currentLang === 'ar' ? '6-8 ساعات' : '6-8hrs';
-      else longVal.textContent = currentLang === 'ar' ? '4-6 ساعات' : '4-6hrs';
+      if (longRating >= 5) longVal.textContent = currentLang === 'ar' ? '١٠-١٢ ساعة+' : '10-12hrs+';
+      else if (longRating === 4) longVal.textContent = currentLang === 'ar' ? '٨-١٠ ساعات' : '8-10hrs';
+      else if (longRating === 3) longVal.textContent = currentLang === 'ar' ? '٦-٨ ساعات' : '6-8hrs';
+      else longVal.textContent = currentLang === 'ar' ? '٤-٦ ساعات' : '4-6hrs';
     }
 
     // Longevity 5-segment indicator
@@ -1083,8 +1153,8 @@
 
     // Sillage text
     if (silVal) {
-      if (silRating >= 4) silVal.textContent = currentLang === 'ar' ? '2-3 ساعات (قوي)' : '2-3hrs (Strong)';
-      else if (silRating === 3) silVal.textContent = currentLang === 'ar' ? '1-2 ساعة (ملحوظ)' : '1-2hrs';
+      if (silRating >= 4) silVal.textContent = currentLang === 'ar' ? '٢-٣ ساعات (قوي)' : '2-3hrs (Strong)';
+      else if (silRating === 3) silVal.textContent = currentLang === 'ar' ? '١-٢ ساعة (ملحوظ)' : '1-2hrs';
       else silVal.textContent = currentLang === 'ar' ? 'هادئ وقريب' : 'Intimate';
     }
 
@@ -1176,7 +1246,7 @@
 
     grid.innerHTML = related.map(p => {
       const name = currentLang === 'en' ? (p.latin || p.name) : p.name;
-      const sub  = currentLang === 'en' ? (p.latin ? p.name : '') : (p.latin || '');
+      const sub  = currentLang === 'en' ? '' : (p.latin || '');
       const relPricing = computeProductPrice(p, campaignSettings, 0);
       const relPriceHtml = relPricing.hasDiscount
         ? `<div class="live-price-group"><span class="rel-price" style="color:var(--pink);">${money(relPricing.price)}</span> <del class="live-old-price">${money(relPricing.originalPrice)}</del></div>`
@@ -1436,7 +1506,7 @@
       campaignSettings = data;
       const topBar = document.querySelector('.announcement');
       if (topBar) {
-        if (data.top_bar_active === false) {
+        if (data.top_bar_active === false || !String(data.top_bar || '').trim()) {
           topBar.style.display = 'none';
         } else {
           topBar.style.display = '';

@@ -363,7 +363,7 @@ body.light .pdp-inspired-card {
 .pdp-size-section {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px 14px;
   margin-bottom: 26px;
   flex-wrap: wrap;
 }
@@ -375,13 +375,19 @@ body.light .pdp-inspired-card {
   color: var(--color-accent);
   letter-spacing: 0.5px;
   user-select: none;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  white-space: nowrap;
 }
 
 .pdp-size-options {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pdp-size-btn {

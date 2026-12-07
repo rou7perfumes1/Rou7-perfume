@@ -237,7 +237,14 @@ const MASTER_SEASONS = [
 const DEFAULT_BRANDS = [
   { id: 'rou7', name_ar: 'رُوح', name_en: 'Rou7', logo_url: '', description: 'ماركة رُوح الرسمية للعطور الفاخرة' },
   { id: 'matiere-premiere', name_ar: 'ماتيير بريمير', name_en: 'Matière Première', logo_url: '', description: '' },
-  { id: 'ibraq', name_ar: 'إبراق', name_en: 'Ibraq', logo_url: '', description: '' }
+  { id: 'ibraq', name_ar: 'إبراق', name_en: 'Ibraq', logo_url: '', description: '' },
+  { id: 'afnan', name_ar: 'أفنان', name_en: 'Afnan', logo_url: '', description: '' },
+  { id: 'assaf', name_ar: 'عساف', name_en: 'Assaf', logo_url: '', description: '' },
+  { id: 'le-bonheur', name_ar: 'لابونير', name_en: 'Le Bonheur', logo_url: '', description: '' },
+  { id: 'laverne', name_ar: 'لافيرن', name_en: 'Laverne', logo_url: '', description: '' },
+  { id: 'dkhoni', name_ar: 'دخوني', name_en: 'Dkhoni', logo_url: '', description: '' },
+  { id: 'nautica', name_ar: 'نوتكا', name_en: 'Nautica', logo_url: '', description: '' },
+  { id: 'arabian-oud', name_ar: 'العربية للعود', name_en: 'Arabian Oud', logo_url: '', description: '' }
 ];
 
 // ──────────────────────────────────────────────

@@ -538,22 +538,113 @@
       : (product.latin || (known ? known.name_en : product.name));
     const sub = isAr
       ? (product.latin || (known ? known.name_en : ''))
-      : (product.name || (known ? known.name_ar : ''));
+      : '';
 
-    const savedDescription = String(meta.desc ?? (packedNotes ? '' : notes)).trim();
-    const localizedDescription = meta[`desc_${targetLang}`];
-    const desc = savedDescription && matchesDescriptionLanguage(savedDescription, targetLang)
-      ? savedDescription
-      : (localizedDescription || (savedDescription ? translateDesc(savedDescription, targetLang) : known?.[`desc_${targetLang}`]));
+    const MIXED_AR_NOTE_FIXES = {
+      'لافندر': 'Lavender',
+      'لافندر (خزامى)': 'Lavender',
+      'لافندر خزامى': 'Lavender',
+      'خزامى': 'Lavender',
+      'سيترون': 'Citron',
+      'برتقال صقلي': 'Sicilian Orange',
+      'ليمون صقلي': 'Sicilian Lemon',
+      'برغموت كالابريا': 'Calabrian Bergamot',
+      'برغموت منعش': 'Fresh Bergamot',
+      'لبان': 'Frankincense',
+      'لبان الذكر': 'Frankincense',
+      'لبان شرقي': 'Oriental Frankincense',
+      'بخور فاخر': 'Incense',
+      'زهور بيضاء': 'White Floral',
+      'توابل دافئة': 'Warm Spices',
+      'توابل عطرية': 'Aromatic Spices',
+      'توابل منعشة': 'Fresh Spices',
+      'أخشاب عطرية': 'Aromatic Woods',
+      'عنبر دافئ': 'Warm Amber',
+      'عنبر الحوت': 'Ambergris',
+      'مسك فاخر': 'Fine Musk',
+      'مسك أبيض': 'White Musk',
+      'فانيليا ناعمة': 'Vanilla',
+      'جلود فاخرة': 'Leather',
+      'عود ملكي': 'Royal Oud',
+      'خشب الصندل': 'Sandalwood',
+      'خشب الأرز': 'Cedarwood',
+      'خشب الغاياك': 'Guaiac Wood',
+      'خشب العنبر': 'Amberwood',
+      'خشب البتولا': 'Birchwood',
+      'زهر البرتقال': 'Orange Blossom',
+      'زهر الكرز': 'Cherry Blossom',
+      'زهر الكرز (ساكورا)': 'Cherry Blossom',
+      'زهر الكرز ساكورا': 'Cherry Blossom',
+      'شجر التنوب': 'Fir',
+      'فلفل وردي': 'Pink Pepper',
+      'تبغ فاخر': 'Tobacco',
+      'تبغ يوناني': 'Greek Tobacco',
+      'تبغ إسباني': 'Spanish Tobacco',
+      'طحلب السنديان': 'Oakmoss',
+      'طحلب السنديان (أوكموس)': 'Oakmoss',
+      'نوتات بحرية': 'Marine Notes',
+      'نوتات مائية': 'Aquatic Notes',
+      'حمضيات منعشة': 'Fresh Citruses',
+      'حبوب التونكا': 'Tonka Bean',
+      'كشمش أسود': 'Black Currant',
+      'ورد تركي': 'Turkish Rose',
+      'كرز حلو': 'Sweet Cherry',
+      'سكر مكرمل': 'Caramelized Sugar',
+      'دخان معتق': 'Aged Smoke',
+      'جلد سويدي مخملي': 'Suede',
+      'روم فاخر': 'Rum',
+      'نجيل الهند (فيتيفر)': 'Vetiver',
+    };
+
+    function sanitizeLocalizedNotesStr(str) {
+      if (!str || isAr || !/[\u0600-\u06FF]/.test(str)) return str;
+      return String(str)
+        .split(/\s*[,،/؛|]+\s*/)
+        .filter(Boolean)
+        .map(token => {
+          const clean = token.trim();
+          const lower = clean.toLowerCase();
+          if (MIXED_AR_NOTE_FIXES[lower]) return MIXED_AR_NOTE_FIXES[lower];
+          if (MIXED_AR_NOTE_FIXES[clean]) return MIXED_AR_NOTE_FIXES[clean];
+          const translated = translateNotes(clean, 'en');
+          if (!/[\u0600-\u06FF]/.test(translated)) return translated;
+          const noParen = clean.replace(/\s*\([^)]*\)/g, '').trim();
+          if (MIXED_AR_NOTE_FIXES[noParen]) return MIXED_AR_NOTE_FIXES[noParen];
+          return translateNotes(noParen, 'en');
+        })
+        .join(', ');
+    }
 
     function localizedNotes(key) {
       const raw = product[key] ?? meta[key];
       const storedTranslation = meta[`${key}_${targetLang}`];
       if (raw) {
-        return raw === meta[key] && storedTranslation ? storedTranslation : translateNotes(raw, targetLang);
+        const res = raw === meta[key] && storedTranslation ? storedTranslation : translateNotes(raw, targetLang);
+        return sanitizeLocalizedNotesStr(res);
       }
       if (typeof raw === 'string' || Object.hasOwn(meta, key)) return '';
-      return storedTranslation || known?.[`${key}_${targetLang}`] || '';
+      return sanitizeLocalizedNotesStr(storedTranslation || known?.[`${key}_${targetLang}`] || '');
+    }
+
+    const savedDescription = String(meta.desc ?? (packedNotes ? '' : notes)).trim();
+    const localizedDescription = meta[`desc_${targetLang}`];
+    const validLocalizedDesc = localizedDescription && matchesDescriptionLanguage(localizedDescription, targetLang)
+      ? localizedDescription
+      : '';
+    let desc = savedDescription && matchesDescriptionLanguage(savedDescription, targetLang)
+      ? savedDescription
+      : (validLocalizedDesc || (savedDescription ? translateDesc(savedDescription, targetLang) : known?.[`desc_${targetLang}`]));
+    if (!isAr && (!desc || /[\u0600-\u06FF]/.test(desc))) {
+      const topEn = localizedNotes('top_notes');
+      const midEn = localizedNotes('middle_notes');
+      const baseEn = localizedNotes('base_notes');
+      const parts = [];
+      if (topEn) parts.push(`opening with ${topEn}`);
+      if (midEn) parts.push(`unfolding into ${midEn}`);
+      if (baseEn) parts.push(`resting on ${baseEn}`);
+      desc = parts.length
+        ? `An exquisite luxury fragrance ${parts.join(', ')}.`
+        : (known?.desc_en || 'An exquisite luxury fragrance crafted to leave a lasting impression.');
     }
 
     // 4. Accords

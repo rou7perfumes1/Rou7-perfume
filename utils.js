@@ -496,7 +496,7 @@ function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar',
   let hasDiscount = Boolean(useGlobal || hasCustomSale);
   let savedAmount = originalPrice - price;
   let discountPercent = useGlobal ? globalPct : hasCustomSale ? Math.round(savedAmount / originalPrice * 100) : 0;
-  const defaultBadge = lang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`;
+  const defaultBadge = lang === 'ar' ? `خصم ${arabicDigits(discountPercent)}٪` : `${discountPercent}% OFF`;
   let discountBadge = hasDiscount ? (useGlobal ? camp.storewide_discount_badge : d.discount_badge) || defaultBadge : '';
 
   const opts = options && typeof options === 'object' ? options : {};
@@ -513,7 +513,7 @@ function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar',
     hasDiscount = true;
     savedAmount = originalPrice - price;
     discountPercent = originalPrice > 0 ? Math.round((savedAmount / originalPrice) * 100) : 0;
-    discountBadge = lang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`;
+    discountBadge = lang === 'ar' ? `خصم ${arabicDigits(discountPercent)}٪` : `${discountPercent}% OFF`;
   }
 
   return {

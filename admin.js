@@ -940,7 +940,7 @@
     const t2 = $('#tickerItem2')?.value.trim() || $('#valItem2')?.value.trim() || 'خامات مختارة بعناية';
     const t3 = $('#tickerItem3')?.value.trim() || $('#valItem3')?.value.trim() || 'تركيبات غنية تدوم طويلاً';
     const t4 = $('#tickerItem4')?.value.trim() || $('#valItem4')?.value.trim() || 'هدية تحكي عنك';
-    const t5 = $('#tickerItem5')?.value.trim() || 'لو في عطر مش موجود ومحتاجه نقدر نوفرهولك';
+    const t5 = $('#tickerItem5')?.value.trim() || 'لو في عطر مش موجود ومحتاجه نقدر نوفّره لك';
     const tickerPrev = $('#tickerPreviewText');
     if (tickerPrev) {
       tickerPrev.textContent = `✳ ${t1} · ✳ ${t2} · ✳ ${t3} · ✳ ${t4} · ✦ ${t5}`;
@@ -987,11 +987,11 @@
 
     // Values & Ticker fields
     const vs = Array.isArray(data.values_strip) ? data.values_strip : [];
-    const t1 = data.ticker_item_1 || vs[0] || 'صُنع بحب في مصر';
-    const t2 = data.ticker_item_2 || vs[1] || 'خامات مختارة بعناية';
-    const t3 = data.ticker_item_3 || vs[2] || 'تركيبات غنية تدوم طويلاً';
-    const t4 = data.ticker_item_4 || vs[3] || 'هدية تحكي عنك';
-    const t5 = data.ticker_item_5 || vs[4] || 'لو في عطر مش موجود ومحتاجه نقدر نوفرهولك';
+    const t1 = typeof data.ticker_item_1 === 'string' ? data.ticker_item_1 : (vs[0] || '');
+    const t2 = typeof data.ticker_item_2 === 'string' ? data.ticker_item_2 : (vs[1] || 'خامات مختارة بعناية');
+    const t3 = typeof data.ticker_item_3 === 'string' ? data.ticker_item_3 : (vs[2] || 'تركيبات غنية تدوم طويلاً');
+    const t4 = typeof data.ticker_item_4 === 'string' ? data.ticker_item_4 : (vs[3] || 'هدية تحكي عنك');
+    const t5 = typeof data.ticker_item_5 === 'string' ? data.ticker_item_5 : (vs[4] || 'لو في عطر مش موجود ومحتاجه نقدر نوفّره لك');
 
     if ($('#tickerItem1')) $('#tickerItem1').value = t1;
     if ($('#tickerItem2')) $('#tickerItem2').value = t2;
@@ -1098,18 +1098,18 @@
         storewide_discount_percent: $('#storewideDiscountPercent')?.value ? Number($('#storewideDiscountPercent').value) : '',
         storewide_discount_scope: $('#storewideDiscountScope')?.value || 'only_no_custom',
         storewide_discount_badge: $('#storewideDiscountBadge')?.value.trim() || '',
-        ticker_item_1: $('#tickerItem1')?.value.trim() || $('#valItem3')?.value.trim() || 'صُنع بحب في مصر',
+        ticker_item_1: $('#tickerItem1')?.value.trim() || $('#valItem3')?.value.trim() || '',
         ticker_item_2: $('#tickerItem2')?.value.trim() || $('#valItem2')?.value.trim() || 'خامات مختارة بعناية',
         ticker_item_3: $('#tickerItem3')?.value.trim() || $('#valItem1')?.value.trim() || 'تركيبات غنية تدوم طويلاً',
         ticker_item_4: $('#tickerItem4')?.value.trim() || $('#valItem4')?.value.trim() || 'هدية تحكي عنك',
-        ticker_item_5: $('#tickerItem5')?.value.trim() || 'لو في عطر مش موجود ومحتاجه نقدر نوفرهولك',
+        ticker_item_5: $('#tickerItem5')?.value.trim() || 'لو في عطر مش موجود ومحتاجه نقدر نوفّره لك',
         values_strip: [
-          $('#tickerItem1')?.value.trim() || $('#valItem3')?.value.trim() || 'صُنع بحب في مصر',
+          $('#tickerItem1')?.value.trim() || $('#valItem3')?.value.trim() || '',
           $('#tickerItem2')?.value.trim() || $('#valItem2')?.value.trim() || 'خامات مختارة بعناية',
           $('#tickerItem3')?.value.trim() || $('#valItem1')?.value.trim() || 'تركيبات غنية تدوم طويلاً',
           $('#tickerItem4')?.value.trim() || $('#valItem4')?.value.trim() || 'هدية تحكي عنك',
-          $('#tickerItem5')?.value.trim() || 'لو في عطر مش موجود ومحتاجه نقدر نوفرهولك'
-        ]
+          $('#tickerItem5')?.value.trim() || 'لو في عطر مش موجود ومحتاجه نقدر نوفّره لك'
+        ].filter(Boolean)
       };
 
       const submit = $('#saveCampaignBtn');

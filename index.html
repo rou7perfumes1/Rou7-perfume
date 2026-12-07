@@ -8,6 +8,19 @@
   <meta name="theme-color" content="#E3D8C5">
   <meta name="description" content="رُوح | Rou7 Perfume — اكتشف عطرك، واترك أثراً لا يُنسى.">
   <meta name="facebook-domain-verification" content="s35opzonkyooipe10r8liayyivs3mz" />
+  <link rel="canonical" id="canonicalLink" href="https://rou7-perfumes.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="رُوح | Rou7 Perfume">
+  <meta property="og:title" content="رُوح | Rou7 Perfume — عطر يلامس أعماقك">
+  <meta property="og:description" content="عطور أصلية فاخرة من أبرز الدور العالمية والعربية مع شحن سريع لجميع محافظات مصر.">
+  <meta property="og:image" content="https://rou7-perfumes.vercel.app/assets/branding/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:url" content="https://rou7-perfumes.vercel.app/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="رُوح | Rou7 Perfume — عطر يلامس أعماقك">
+  <meta name="twitter:description" content="عطور أصلية فاخرة من أبرز الدور العالمية والعربية مع شحن سريع لجميع محافظات مصر.">
+  <meta name="twitter:image" content="https://rou7-perfumes.vercel.app/assets/branding/og-cover.jpg">
   <title>رُوح | Rou7 Perfume — عطر يلامس أعماقك</title>
   <link rel="icon" type="image/png" href="assets/branding/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -191,17 +204,17 @@
       <ul class="store-brand-list store-brand-rail" id="brandStripList" role="list"></ul>
     </section>
 
-    <!-- On-Demand Scent Request Card (لو في عطر مش موجود ومحتاجه نقدر نوفرهولك) -->
+    <!-- On-Demand Scent Request Card (لو في عطر مش موجود ومحتاجه نقدر نوفّره لك) -->
     <section class="custom-perfume-section" id="customPerfumeSection" data-store-section="customPerfumeSection">
       <div class="custom-perfume-card">
         <div class="cp-ambient-aura" aria-hidden="true"></div>
         <div class="cp-layout">
           <div class="cp-info">
             <h2 class="cp-main-title" data-i18n-html="cp_title">
-              لو في عطر مش موجود ومحتاجه… <em>نقدر نوفرهولك</em>
+              لو في عطر مش موجود ومحتاجه… <em>نقدر نوفّره لك</em>
             </h2>
             <p class="cp-description" data-i18n="cp_desc">
-              بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفرهولك فوراً بأفضل سعر وأعلى جودة وأصلية مضمونة 100%.
+              بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفّرها لك فوراً بأفضل سعر، وأصلية مضمونة ١٠٠٪.
             </p>
           </div>
           <div class="cp-action-col">
@@ -283,7 +296,7 @@
           </div>
           <div class="story-actions-row">
             <button class="button button-primary story-quick-buy" id="storyQuickAddBtn" type="button">
-              <span id="storyQuickAddText" data-i18n="spotlight_quick_buy">أضف للسلة بالعرض</span> <span class="arrow-icon">←</span>
+              <span id="storyQuickAddText" data-i18n="spotlight_quick_buy">أضف إلى السلة بالعرض</span> <span class="arrow-icon">←</span>
             </button>
             <button class="button story-details-btn" id="storyDetailsBtn" type="button">
               <span data-i18n="spotlight_explore_notes">تحليل النوتات</span> <span style="font-size: 13px;">🔍</span>
@@ -303,7 +316,7 @@
 
     <section class="newsletter" id="newsletterSection" data-store-section="newsletterSection">
       <div>
-        <h2 data-i18n-html="news_title">خلي لحكايتك <em>امتداد</em></h2>
+        <h2 data-i18n-html="news_title">خلي <em>حكايتك تكمل</em></h2>
         <p data-i18n="news_text">اشترك لتصلك أخبار مجموعاتنا الجديدة ولمسات صغيرة من عالم العطور.</p>
       </div>
       <form id="newsletterForm">
@@ -516,7 +529,7 @@
         <p class="checkout-total" data-i18n="track_subtext">أدخل رقم الطلب الذي وصلك بعد إتمام الشراء.</p>
         <form id="trackingForm">
           <label><span data-i18n="track_label">رقم الطلب</span><input id="trackingInput" required placeholder="RO-123456" dir="ltr"></label>
-          <label><span data-i18n="track_phone_label">آخر ٤ أرقام من رقم الهاتف</span><input id="trackingPhoneLast4" required maxlength="4" inputmode="numeric" placeholder="3308" dir="ltr" aria-describedby="trackingResult"></label>
+          <label><span data-i18n="track_phone_label">آخر ٤ أرقام من رقم الهاتف</span><input id="trackingPhoneLast4" required maxlength="4" inputmode="numeric" placeholder="مثال: 1234" data-i18n-ph="track_phone_ph" dir="ltr" aria-describedby="trackingResult"></label>
           <button class="button button-primary" type="submit"><span data-i18n="track_submit">عرض حالة الطلب</span> <span class="arrow-icon">←</span></button>
         </form>
         <p id="trackingResult" class="tracking-result" aria-live="polite"></p>

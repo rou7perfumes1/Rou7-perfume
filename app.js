@@ -68,9 +68,9 @@
       val_2: 'خامات مختارة بعناية',
       val_3: 'صُنع بحب في مصر',
       val_4: 'هدية تحكي عنك',
-      val_custom: 'لو في عطر مش موجود ومحتاجه نقدر نوفرهولك',
-      cp_title: 'لو في عطر مش موجود ومحتاجه… <em>نقدر نوفرهولك</em>',
-      cp_desc: 'بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفرهولك فوراً بأفضل سعر وأعلى جودة وأصلية مضمونة 100%.',
+      val_custom: 'لو في عطر مش موجود ومحتاجه نقدر نوفّره لك',
+      cp_title: 'لو في عطر مش موجود ومحتاجه… <em>نقدر نوفّره لك</em>',
+      cp_desc: 'بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفّرها لك فوراً بأفضل سعر، وأصلية مضمونة ١٠٠٪.',
       cp_feat_1: 'نوفر لك أي عطر أصلي غير متوفر بالمتجر',
       cp_feat_2: 'ضمان أعلى ثبات وجودة وأفضل سعر فوري',
       cp_feat_3: 'شحن سريع وتغليف فاخر حتى باب بيتك',
@@ -114,15 +114,15 @@
       story_link: 'اكتشف فلسفة رُوح',
       spotlight_badge_default: '✨ عطر اليوم المميز',
       spotlight_price_label: 'السعر بالعرض:',
-      spotlight_quick_buy: 'أضف للسلة بالعرض',
+      spotlight_quick_buy: 'أضف إلى السلة بالعرض',
       spotlight_explore_notes: 'تحليل النوتات',
       spotlight_save_prefix: 'وفر',
       hero_badge: 'عطر الواجهة الرئيسي · تحفة رُوح',
       hero_explore: 'استكشف العطر',
-      hero_add: '＋ أضف للسلة',
+      hero_add: '＋ أضف إلى السلة',
       quote_text: '“بعض الحكايات لا تُروى… <em>بل تُشمّ.</em>”',
       quote_caption: 'رُوح · عطر يلامس أعماقك',
-      news_title: 'خلي لحكايتك <em>امتداد</em>',
+      news_title: 'خلي <em>حكايتك تكمل</em>',
       news_text: 'اشترك لتصلك أخبار مجموعاتنا الجديدة ولمسات صغيرة من عالم العطور.',
       news_label: 'بريدك الإلكتروني',
       news_placeholder: 'name@example.com',
@@ -158,6 +158,7 @@
       track_subtext: 'أدخل رقم الطلب وآخر ٤ أرقام من رقم الهاتف الذي سجّلت به الطلب.',
       track_label: 'رقم الطلب',
       track_phone_label: 'آخر ٤ أرقام من رقم الهاتف',
+      track_phone_ph: 'مثال: 1234',
       track_invalid_phone: 'يرجى إدخال آخر ٤ أرقام من رقم الهاتف بشكل صحيح.',
       track_submit: 'عرض حالة الطلب',
       track_searching: 'جاري البحث…',
@@ -335,6 +336,7 @@
       track_subtext: 'Enter your order number and the last 4 digits of the order phone number.',
       track_label: 'Order Number',
       track_phone_label: 'Last 4 Digits of Phone',
+      track_phone_ph: 'e.g. 1234',
       track_invalid_phone: 'Please enter the last 4 digits of your phone number.',
       track_submit: 'Check Status',
       track_searching: 'Searching…',
@@ -558,7 +560,7 @@
         brand: 'رُوح',
         brand_ar: 'روح رُوح rou7',
         desc: 'بوكس إهداء فاخر مخملي من دار رُوح يحتوي على عطرين من اختيارك (٥٠ مل) بتغليف ملكي مع كارت إهداء خاص وريبون ذهبي راقٍ.',
-        box_items: '٢ عطر فاخر ٥٠ مل من اختيارك + كارت إهداء وتغليف ملكي',
+        box_items: 'عطرين فاخرين ٥٠ مل من اختيارك + كارت إهداء وتغليف ملكي',
         is_custom_box: true,
         extra_item_price: 1200,
         max_box_items: 4,
@@ -655,6 +657,25 @@
     return String(value ?? '').trim().toLowerCase();
   }
 
+  const BRAND_AR_FALLBACKS = {
+    'rou7': 'رُوح',
+    'matiere premiere': 'ماتيير بريمير',
+    'matière première': 'ماتيير بريمير',
+    'matiere-premiere': 'ماتيير بريمير',
+    'ibraq': 'إبراق',
+    'ابراق': 'إبراق',
+    'afnan': 'أفنان',
+    'افنان': 'أفنان',
+    'assaf': 'عساف',
+    'le bonheur': 'لابونير',
+    'le-bonheur': 'لابونير',
+    'laverne': 'لافيرن',
+    'dkhoni': 'دخوني',
+    'nautica': 'نوتكا',
+    'arabian oud': 'العربية للعود',
+    'arabian-oud': 'العربية للعود'
+  };
+
   function findBrand(val) {
     const key = brandKey(val);
     if (!key) return null;
@@ -687,6 +708,12 @@
     document.title = t.site_title;
     const descMeta = document.querySelector('meta[name="description"]');
     if (descMeta) descMeta.content = t.site_desc;
+    const canonPath = storePage && storePage !== 'home' ? `index.html?page=${encodeURIComponent(storePage)}` : '';
+    const canonUrl = `https://rou7-perfumes.vercel.app/${canonPath}`;
+    const canonEl = document.getElementById('canonicalLink') || document.querySelector('link[rel="canonical"]');
+    if (canonEl) canonEl.href = canonUrl;
+    const ogUrlEl = document.querySelector('meta[property="og:url"]');
+    if (ogUrlEl) ogUrlEl.content = canonUrl;
 
     // Apply translations across all tagged elements
     $$('[data-i18n]').forEach(el => {
@@ -1344,7 +1371,7 @@
           hasDiscount = true;
           savedAmount = originalPrice - customSpotlightPrice;
           const pct = Math.round((savedAmount / originalPrice) * 100);
-          discountBadge = currentLang === 'ar' ? `خصم ${arabicDigits(pct)}%` : `${pct}% OFF`;
+          discountBadge = currentLang === 'ar' ? `خصم ${arabicDigits(pct)}٪` : `${pct}% OFF`;
         }
 
         if (priceLabel) {
@@ -1394,8 +1421,8 @@
 
         if (quickAddText) {
           quickAddText.textContent = hasDiscount
-            ? (I18N[currentLang].spotlight_quick_buy || (currentLang === 'ar' ? 'أضف للسلة بالعرض' : 'Add to Bag with Offer'))
-            : (I18N[currentLang].add_to_bag || (currentLang === 'ar' ? 'أضف للسلة' : 'Add to Bag'));
+            ? (I18N[currentLang].spotlight_quick_buy || (currentLang === 'ar' ? 'أضف إلى السلة بالعرض' : 'Add to Bag with Offer'))
+            : (I18N[currentLang].add_to_bag || (currentLang === 'ar' ? 'أضف إلى السلة' : 'Add to Bag'));
         }
 
         // Action Buttons
@@ -1503,7 +1530,7 @@
     // 1. Top Announcement Bar
     const topBar = document.querySelector('.announcement') || $('#topAnnouncement');
     if (topBar) {
-      if (data.top_bar_active === false) {
+      if (data.top_bar_active === false || !String(data.top_bar || '').trim()) {
         topBar.style.display = 'none';
       } else {
         topBar.style.display = '';
@@ -1543,13 +1570,16 @@
     // 4. Values & Marquee Strip Customization
     if (currentLang === 'ar') {
       const stripEls = document.querySelectorAll('.values-strip > div > span[data-i18n], .values > div > span[data-i18n]');
-      const items = Array.isArray(data.values_strip) && data.values_strip.length
+      const rawItems = Array.isArray(data.values_strip) && data.values_strip.length
         ? data.values_strip
-        : [data.ticker_item_3, data.ticker_item_2, data.ticker_item_1, data.ticker_item_4, data.ticker_item_5].filter(Boolean);
+        : [data.ticker_item_3, data.ticker_item_2, data.ticker_item_1, data.ticker_item_4, data.ticker_item_5];
+      const items = rawItems
+        .map(v => String(v || '').trim())
+        .filter(v => v && v !== '\u0647\u0639\u0639');
       if (items.length) {
         stripEls.forEach((el, idx) => {
-          if (items[idx] && String(items[idx]).trim()) {
-            el.textContent = String(items[idx]).trim();
+          if (items[idx]) {
+            el.textContent = items[idx];
           }
         });
       }
@@ -2309,7 +2339,7 @@
               </div>
               <div class="hstage-cta-row">
                 <button type="button" class="hstage-cta-primary" id="hstageAddBtn" data-add="" data-price="" data-size="">
-                  <span class="hstage-cta-label" id="hstageAddLabel">أضف للسلة</span>
+                  <span class="hstage-cta-label" id="hstageAddLabel">أضف إلى السلة</span>
                   <span class="hstage-cta-chevron" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
                   </span>
@@ -2519,7 +2549,7 @@
       notesEl.hidden = !notesHtml;
     }
     if (addLabelEl) {
-      addLabelEl.textContent = isAr ? 'أضف للسلة' : 'Add to Bag';
+      addLabelEl.textContent = isAr ? 'أضف إلى السلة' : 'Add to Bag';
     }
     if (exploreLinkEl) {
       exploreLinkEl.href = prodHref;
@@ -2797,6 +2827,14 @@
     'matière première': 'ماتيير بريمير ماتير premiere matiere',
     'ibraq': 'ابراق إبراق ibraq',
     'إبراق': 'ابراق إبراق ibraq',
+    'afnan': 'افنان أفنان afnan',
+    'أفنان': 'افنان أفنان afnan',
+    'assaf': 'عساف assaf',
+    'le bonheur': 'لابونير لو بونير le bonheur',
+    'laverne': 'لافيرن laverne',
+    'dkhoni': 'دخوني dkhoni',
+    'nautica': 'نوتكا nautica',
+    'arabian oud': 'العربية للعود arabian oud',
     'rou7': 'روح رُوح rou7 perfume',
     'رُوح': 'روح رُوح rou7 perfume'
   };
@@ -2879,7 +2917,7 @@
       if (header) {
         header.innerHTML = `
           <span>${isAr ? 'عطور مطابقة لبحثك' : 'Matching Fragrances'}</span>
-          <span class="badge">${isAr ? `${matches.length} عطور` : `${matches.length} results`}</span>
+          <span class="badge">${isAr ? fragranceCount(matches.length) : `${matches.length} results`}</span>
         `;
       }
 
@@ -2887,17 +2925,24 @@
         list.innerHTML = matches.map(p => {
           const d = unpackProduct(p);
           const pName = isAr ? p.name : (p.latin || p.name);
-          const pSub  = isAr ? (p.latin || '') : (p.latin ? p.name : '');
-          const pBrand = d.brand || 'رُوح';
+          const pSub  = isAr ? (p.latin || '') : '';
+          const rawBrand = d.brand || 'رُوح';
+          const resolvedBrand = findBrand(rawBrand);
+          const pBrand = isAr
+            ? (resolvedBrand?.name_ar || BRAND_AR_FALLBACKS[brandKey(rawBrand)] || d.brand_ar || rawBrand)
+            : (resolvedBrand?.name_en || rawBrand);
           const pImg = safeMediaUrl(p.image_url, 'assets/branding/2.svg');
           const pricing = computeProductPrice(p);
+          const badgeLabel = pricing.discountBadge
+            ? (isAr ? formatDigits(pricing.discountBadge).replace(/%/g, '٪') : pricing.discountBadge)
+            : (isAr ? `-${arabicDigits(pricing.discountPercent)}٪` : `-${pricing.discountPercent}%`);
 
           const priceHtml = pricing.hasDiscount
             ? `
               <div class="live-price-group">
                 <span class="search-item-price price-sale">${money(pricing.price)}</span>
                 <del class="live-old-price">${money(pricing.originalPrice)}</del>
-                <span class="live-discount-tag">${escapeHtml(pricing.discountBadge || `-${pricing.discountPercent}%`)}</span>
+                <span class="live-discount-tag">${escapeHtml(badgeLabel)}</span>
               </div>
             `
             : `<span class="search-item-price">${money(pricing.price)}</span>`;
@@ -2915,7 +2960,7 @@
               <div class="search-item-price-col">
                 ${priceHtml}
                 <button type="button" class="search-item-btn live-add-btn" data-add-id="${escapeHtml(p.id)}">
-                  ${isAr ? '＋ أضف للسلة' : '＋ Add'}
+                  ${isAr ? '＋ أضف إلى السلة' : '＋ Add'}
                 </button>
               </div>
             </div>
@@ -2942,7 +2987,7 @@
       if (footer) {
         footer.innerHTML = `
           <button type="button" class="search-footer-btn" id="searchShowInCollectionBtn">
-            <span>${isAr ? `تصفح كل النتائج في المتجر (${matches.length})` : `View all results in store (${matches.length})`}</span>
+            <span>${isAr ? `تصفح كل النتائج في المتجر (${arabicDigits(matches.length)})` : `View all results in store (${matches.length})`}</span>
             <span>←</span>
           </button>
         `;
@@ -3109,9 +3154,10 @@
       const key = String(brand?.name_en || brand?.name_ar || raw).trim() || raw;
       const normalizedKey = brandKey(key);
       if (!brandMap.has(normalizedKey)) {
+        const arFallback = BRAND_AR_FALLBACKS[brandKey(raw)] || BRAND_AR_FALLBACKS[brandKey(brand?.name_en)] || '';
         brandMap.set(normalizedKey, {
           key,
-          name_ar: String(brand?.name_ar || data.brand_ar || raw).trim() || raw,
+          name_ar: String(brand?.name_ar || arFallback || data.brand_ar || raw).trim() || raw,
           name_en: String(brand?.name_en || raw).trim() || raw,
           logo: safeMediaUrl(brand?.logo_url, ''),
           aliases: new Set([key, brand?.id, brand?.name_ar, brand?.name_en].map(brandKey).filter(Boolean)),
@@ -3156,9 +3202,10 @@
   }
 
   function fragranceCount(count) {
-    return currentLang === 'ar'
-      ? `${arabicDigits(count)} ${count >= 3 && count <= 10 ? 'عطور' : 'عطر'}`
-      : `${count} ${count === 1 ? 'fragrance' : 'fragrances'}`;
+    if (currentLang !== 'ar') return `${count} ${count === 1 ? 'fragrance' : 'fragrances'}`;
+    if (count === 1) return 'عطر واحد';
+    if (count === 2) return 'عطرين';
+    return `${arabicDigits(count)} ${count >= 3 && count <= 10 ? 'عطور' : 'عطر'}`;
   }
 
   function setActiveBrand(value) {
@@ -3255,7 +3302,7 @@
           const d = unpackProduct(product);
           const pricing = computeProductPrice(product);
           const prodName = localized ? localized.name : (currentLang === 'en' ? (product.latin || product.name) : product.name);
-          const prodSub  = localized ? localized.sub : (currentLang === 'en' ? (product.latin ? product.name : '') : (product.latin || ''));
+          const prodSub  = currentLang === 'en' ? '' : (localized ? localized.sub : (product.latin || ''));
           const prodDesc = (localized && localized.desc) ? localized.desc : (d.notes || '');
           const brand = byProduct.get(product);
           const prodBrandKey = brand.key;
@@ -3270,7 +3317,7 @@
           const tagHtml = isOutOfStock
             ? `<span class="product-tag out-of-stock" style="background:#ff4757; color:#fff;">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'}</span>`
             : (pricing.hasDiscount
-                ? `<span class="product-tag tag-discount">${escapeHtml(formatDigits(pricing.discountBadge))}</span>`
+                ? `<span class="product-tag tag-discount">${escapeHtml(currentLang === 'ar' ? formatDigits(pricing.discountBadge).replace(/%/g, '٪') : pricing.discountBadge)}</span>`
                 : (product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ''));
 
           const priceHtml = pricing.hasDiscount
@@ -3369,7 +3416,7 @@
     const d = unpackProduct(product);
     const localized = window.PerfumeI18n?.getLocalizedProduct(product, currentLang);
     const prodName = currentLang === 'en' ? (product.latin || product.name) : product.name;
-    const prodSub  = currentLang === 'en' ? (product.latin ? product.name : '') : (product.latin || '');
+    const prodSub  = currentLang === 'en' ? '' : (product.latin || '');
     const t = I18N[currentLang];
 
     detailBody.innerHTML = `
@@ -4114,7 +4161,7 @@
                 <path class="quiz-ring-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
                 <path class="quiz-ring-fill" stroke-dasharray="${matchPct}, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
               </svg>
-              <span class="quiz-match-num">${matchPct}%</span>
+              <span class="quiz-match-num">${isAr ? `${arabicDigits(matchPct)}٪` : `${matchPct}%`}</span>
             </div>
             <div class="quiz-result-body">
               ${safeMediaUrl(p.image_url, '') ? `<a href="product.html?id=${encodeURIComponent(p.id)}" class="quiz-result-img-wrap"><img src="${escapeHtml(safeMediaUrl(p.image_url, ''))}" alt="${escapeHtml(prodName)}" class="quiz-result-bottle"></a>` : ''}
@@ -4128,7 +4175,7 @@
             </div>
             <div class="quiz-result-cta">
               <a href="product.html?id=${encodeURIComponent(p.id)}" class="btn-quiz-explore">${isAr ? 'استكشف العطر' : 'Explore'}</a>
-              <button type="button" class="btn-quiz-add" data-add="${escapeHtml(p.id)}">＋ ${isAr ? 'أضف للسلة' : 'Add to Bag'}</button>
+              <button type="button" class="btn-quiz-add" data-add="${escapeHtml(p.id)}">＋ ${isAr ? 'أضف إلى السلة' : 'Add to Bag'}</button>
             </div>
           </div>
         `;

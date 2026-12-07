@@ -1022,6 +1022,25 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
   .prod-price-strip,
   .pdp-size-section {
     margin-block-end: .75rem;
+    gap: 8px 12px;
+  }
+
+  .pdp-size-section .pdp-size-label,
+  #pdpSizeLabel {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: max-content;
+    white-space: nowrap;
+  }
+
+  .pdp-size-section .pdp-size-options,
+  #pdpSizeOptions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .prod-actions-bar {
