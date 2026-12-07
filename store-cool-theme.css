@@ -2754,3 +2754,18 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 .product-card::after {
   display: none !important;
 }
+
+/* Footer logo: the mark has wide built-in padding, so it needs real height to read */
+.site-footer .footer-brand img.brand-logo {
+  height: 140px !important;
+  width: auto !important;
+  max-width: 280px !important;
+  object-fit: contain !important;
+}
+
+@media (max-width: 760px) {
+  .site-footer .footer-brand img.brand-logo {
+    height: 112px !important;
+    max-width: 220px !important;
+  }
+}
