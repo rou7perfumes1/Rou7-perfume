@@ -2306,7 +2306,7 @@
 
         <div class="hstage-topbar">
           <div class="hstage-brand-cue">
-            <span id="hstageEyebrowText">مختارات الواجهة</span>
+            <span id="hstageEyebrowText">اختيارات رُوح</span>
             <span class="hstage-counter" id="hstageCounter"></span>
           </div>
           <select class="hstage-fragrance-picker" id="hstageFragrancePicker"></select>
@@ -2507,7 +2507,7 @@
     const eyebrow = stage.querySelector('#hstageEyebrowText');
     const counter = stage.querySelector('#hstageCounter');
     const picker = stage.querySelector('#hstageFragrancePicker');
-    eyebrow.textContent = isAr ? 'مختارات الواجهة' : 'Curated Picks';
+    eyebrow.textContent = isAr ? 'اختيارات رُوح' : 'Rou7 Picks';
     counter.textContent = totalSlides > 1 ? formatDigits(heroSlideIndex + 1) + ' / ' + formatDigits(totalSlides) : '';
     picker.hidden = totalSlides <= 1;
     picker.setAttribute('aria-label', isAr ? 'اختر عطرًا من الواجهة' : 'Choose a featured fragrance');
@@ -2848,6 +2848,61 @@
     unisex: 'unisex للجميع مشترك للجنسين الكل unisex'
   };
 
+  // Notes and accords in both languages, so "vanilla" and "فانيليا" both match whatever the site language
+  const bilingualSearchCache = new WeakMap();
+  function bilingualSearchText(product) {
+    if (bilingualSearchCache.has(product)) return bilingualSearchCache.get(product);
+    const i18n = window.PerfumeI18n;
+    const text = i18n ? ['ar', 'en'].map(lang => {
+      const loc = i18n.getLocalizedProduct(product, lang) || {};
+      const accords = Array.isArray(loc.accords) ? loc.accords.join(' ') : (loc.accords || '');
+      return `${loc.name || ''} ${loc.sub || ''} ${loc.top_notes || ''} ${loc.middle_notes || ''} ${loc.base_notes || ''} ${accords}`;
+    }).join(' ') : '';
+    // Accord families the notes point to (same keyword map the accord pills use), named in both languages
+    const lowered = text.toLowerCase();
+    const families = (window.RoohConstants?.MASTER_ACCORDS || [])
+      .filter(a => a.keywords.some(k => lowered.includes(k.toLowerCase())))
+      .map(a => `${a.key} ${a.nameEn} ${a.nameAr}`)
+      .join(' ');
+    const full = `${text} ${families}`;
+    bilingualSearchCache.set(product, full);
+    return full;
+  }
+
+  // Why a result matched, when it wasn't the name or brand: "Note: Iris", "Accord: Woody", "Inspired by: …".
+  // Shown in the site language even when the query was typed in the other one.
+  function searchMatchHint(product, queryText, isAr) {
+    const qNorm = normalizeSearchText(queryText);
+    const tokens = qNorm.split(/\s+/).filter(t => t && !SEARCH_STOPWORDS.has(t));
+    if (!tokens.length) return null;
+    const hit = str => { const n = normalizeSearchText(str); return n && tokens.some(t => n.includes(t)); };
+    if (hit(`${product.name} ${product.latin || ''} ${product.brand || ''}`)) return null;
+
+    const i18n = window.PerfumeI18n;
+    if (i18n) {
+      const ar = i18n.getLocalizedProduct(product, 'ar') || {};
+      const en = i18n.getLocalizedProduct(product, 'en') || {};
+      const split = s => String(s || '').split(/[,،·|/]+/).map(x => x.trim()).filter(Boolean);
+      for (const key of ['top_notes', 'middle_notes', 'base_notes']) {
+        const arList = split(ar[key]);
+        const enList = split(en[key]);
+        const own = isAr ? arList : enList;
+        for (let i = 0; i < Math.max(arList.length, enList.length); i++) {
+          if (hit(arList[i]) || hit(enList[i])) {
+            const value = own.length === arList.length && own.length === enList.length ? own[i] : (hit(arList[i]) ? arList[i] : enList[i]);
+            return { label: isAr ? 'نوتة' : 'Note', value: isAr ? value : value.charAt(0).toUpperCase() + value.slice(1) };
+          }
+        }
+      }
+    }
+    const family = (window.RoohConstants?.MASTER_ACCORDS || [])
+      .find(a => hit(`${a.key} ${a.nameEn} ${a.nameAr}`) && bilingualSearchText(product).includes(a.nameAr));
+    if (family) return { label: isAr ? 'الطابع' : 'Accord', value: isAr ? family.nameAr : family.nameEn };
+    const inspired = unpackProduct(product).inspired_by;
+    if (hit(inspired)) return { label: isAr ? 'مستوحى من' : 'Inspired by', value: inspired };
+    return null;
+  }
+
   function productMatchesQuery(product, queryText) {
     if (!queryText) return true;
     const qNorm = normalizeSearchText(queryText);
@@ -2877,7 +2932,7 @@
     const catAlias = CATEGORY_SEARCH_ALIASES[normCat] || '';
 
     const haystack = normalizeSearchText(
-      `${product.name} ${product.latin || ''} ${prodBrand} ${bAr} ${bEn} ${brandAlias} ${d.brand_ar || ''} ${catAlias} ${d.notes} ${d.top_notes} ${d.middle_notes} ${d.base_notes} ${d.inspired_by} ${d.accords}`
+      `${product.name} ${product.latin || ''} ${prodBrand} ${bAr} ${bEn} ${brandAlias} ${d.brand_ar || ''} ${catAlias} ${d.notes} ${d.top_notes} ${d.middle_notes} ${d.base_notes} ${d.inspired_by} ${d.accords} ${bilingualSearchText(product)}`
     );
 
     if (haystack.includes(qNorm)) return true;
@@ -2949,6 +3004,7 @@
               </div>
             `
             : `<span class="search-item-price">${money(pricing.price)}</span>`;
+          const hint = searchMatchHint(p, trimmed, isAr);
 
           return `
             <div class="search-live-item" data-id="${escapeHtml(p.id)}" tabindex="0">
@@ -2959,11 +3015,12 @@
                 <span class="search-item-brand">${escapeHtml(pBrand)}</span>
                 <h4 class="search-item-name">${escapeHtml(pName)}</h4>
                 ${pSub ? `<span class="search-item-latin">${escapeHtml(pSub)}</span>` : ''}
+                ${hint ? `<span class="search-item-hint"><span>${escapeHtml(hint.label)}:</span> ${escapeHtml(hint.value)}</span>` : ''}
               </div>
               <div class="search-item-price-col">
                 ${priceHtml}
-                <button type="button" class="search-item-btn live-add-btn" data-add-id="${escapeHtml(p.id)}">
-                  ${isAr ? '＋ أضف إلى السلة' : '＋ Add'}
+                <button type="button" class="search-item-btn live-add-btn" data-add-id="${escapeHtml(p.id)}" aria-label="${isAr ? 'أضف إلى السلة' : 'Add to bag'}">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
               </div>
             </div>

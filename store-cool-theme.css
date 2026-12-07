@@ -2638,3 +2638,103 @@ body .product-page-container :is(.btn-add-bag, .btn-wa-order) {
 body .product-page-container .prod-price-tag {
   font-size: 28px !important;
 }
+
+/* type="search" draws its own clear button next to ours: hide the native one */
+#searchInput::-webkit-search-cancel-button,
+#searchInput::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Search results: full names (two lines), a "why it matched" line, compact price and a round add key */
+.search-live-item .search-item-name {
+  white-space: normal !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden !important;
+  line-height: 1.35 !important;
+}
+
+.search-item-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--cool-teal, #135E56);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-item-hint > span {
+  color: rgba(22, 51, 43, 0.6);
+}
+
+.search-live-item .search-item-price-col {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.search-live-item .live-price-group {
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 2px !important;
+}
+
+.search-live-item .search-item-btn {
+  inline-size: 36px !important;
+  block-size: 36px !important;
+  min-inline-size: 36px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  background: var(--cool-dark, #26302E) !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+
+.search-live-item .search-item-btn:hover {
+  background: var(--cool-teal, #135E56) !important;
+}
+
+/* Selects: own chevron 16px in from the pill edge instead of the native arrow on the rim; flips in RTL */
+body .hero-editorial-stage .hstage-fragrance-picker,
+body .collection-brand-select,
+body .collection-sort-select {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  padding-inline: 18px 40px !important;
+  background-repeat: no-repeat !important;
+  background-size: 12px 12px, auto !important;
+  background-position: right 16px center, 0 0 !important;
+}
+
+body .hero-editorial-stage .hstage-fragrance-picker {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316332B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+body .collection-brand-select,
+body .collection-sort-select {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316332B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.34)) !important;
+}
+
+html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collection-brand-select, .collection-sort-select) {
+  background-position: left 16px center, 0 0 !important;
+}
+
+/* Rail count badge: the rail buttons are clipped circles, so keep the badge inside the
+   circle (7px in) instead of on the corner, with a ring against the dark glass */
+.cool-rail-item .cool-side-badge {
+  top: 7px !important;
+  inset-inline-end: 7px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  line-height: 16px !important;
+  font-size: 10px !important;
+  box-shadow: 0 0 0 2px rgba(30, 40, 38, 0.9) !important;
+}
