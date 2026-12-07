@@ -240,7 +240,7 @@ main,
 
 @media (min-width: 761px) {
   body:has(.site-header) {
-    padding-top: 90px !important;
+    padding-top: 102px !important;
   }
 
   .site-header {
@@ -431,8 +431,8 @@ main,
   }
 
   .site-header .header-inner {
-    height: 64px !important;
-    min-height: 64px !important;
+    height: 76px !important;
+    min-height: 76px !important;
     padding: 4px 2px !important;
     gap: 14px !important;
     border: none !important;
@@ -445,7 +445,7 @@ main,
 
   .site-header .brand,
   .site-header .brand-logo-wrap {
-    height: 48px !important;
+    height: 60px !important;
     width: auto !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -453,11 +453,11 @@ main,
   }
 
   .site-header .brand-logo {
-    height: 86px !important;
+    height: 108px !important;
     max-height: none !important;
-    max-width: 190px !important;
+    max-width: 240px !important;
     width: auto !important;
-    margin: -18px 0 !important;
+    margin: -24px 0 !important;
     object-fit: contain !important;
   }
 
@@ -613,6 +613,17 @@ html[dir="ltr"] dialog.store-menu[open] {
 }
 
 @media (max-width: 760px) {
+  .site-header .header-inner {
+    block-size: 6.5rem !important;
+    height: 6.5rem !important;
+  }
+
+  .site-header .header-inner .brand-logo {
+    block-size: 5.5rem !important;
+    height: 5.5rem !important;
+    max-width: 200px !important;
+  }
+
   /* Mobile: on scroll the header slides away and folds into a floating button (opposite WhatsApp)
      that unfolds the header icons upward when tapped */
   .site-header {
@@ -2018,6 +2029,8 @@ html.store-menu-open :is(.whatsapp-float, .cool-side-rail) {
 /* WhatsApp Floating Action Button */
 .whatsapp-float {
   bottom: 20px !important;
+  /* styles.css pins a physical left; clear it so LTR puts WhatsApp opposite the side rail */
+  inset-inline-start: auto !important;
   inset-inline-end: 20px !important;
   z-index: 54 !important;
   box-shadow: 0 14px 32px rgba(22, 32, 29, 0.22) !important;
