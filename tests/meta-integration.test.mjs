@@ -234,6 +234,18 @@ test('sendMetaCapiEvents dispatches Graph API v27.0 payload and isolates errors 
   });
   assert.equal(networkFail.ok, false);
   assert.equal(warnings.some(msg => msg.includes(token)), false);
+
+  const jsonErrFail = await sendMetaCapiEvents([sampleEvent], {
+    pixelId: '123456789012345',
+    capiToken: token,
+    testEventCode: '',
+  }, async () => new Response(JSON.stringify({
+    error: { code: 100, error_subcode: 2804019, type: 'OAuthException', message: `Invalid param near ${token}` },
+  }), { status: 400 }));
+  assert.equal(jsonErrFail.ok, false);
+  assert.equal(jsonErrFail.status, 400);
+  assert.equal(warnings.some(msg => msg.includes('code=100') && msg.includes('subcode=2804019')), true);
+  assert.equal(warnings.some(msg => msg.includes(token)), false);
 });
 
 function commerceFixture({ env = {}, fetchImpl, nowMs } = {}) {

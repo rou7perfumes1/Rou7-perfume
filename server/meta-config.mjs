@@ -198,13 +198,27 @@ export async function sendMetaCapiEvents(events, config, fetchImpl = globalThis.
       body: JSON.stringify(payload),
     });
     if (!result?.ok) {
+      let errInfo = '';
+      if (typeof result?.json === 'function') {
+        const errJson = await result.json().catch(() => null);
+        const err = errJson?.error;
+        if (err && typeof err === 'object') {
+          const safeMsg = String(err.message || '')
+            .replace(/EAA[A-Za-z0-9_-]{8,}/g, '[redacted]')
+            .slice(0, 200);
+          errInfo = ` code=${err.code ?? ''} subcode=${err.error_subcode ?? ''} type=${err.type ?? ''} msg=${safeMsg}`;
+        }
+      }
       await result?.body?.cancel?.().catch(() => {});
-      console.warn('Meta CAPI request returned non-OK status');
+      console.warn(`Meta CAPI request returned non-OK status (${result?.status || 0})${errInfo}`);
       return { ok: false, status: result?.status || 0 };
     }
     const data = await result.json().catch(() => null);
     if (data?.error) {
-      console.warn('Meta CAPI response reported an upstream error');
+      const safeMsg = String(data.error.message || '')
+        .replace(/EAA[A-Za-z0-9_-]{8,}/g, '[redacted]')
+        .slice(0, 200);
+      console.warn(`Meta CAPI response reported an upstream error code=${data.error.code ?? ''} subcode=${data.error.error_subcode ?? ''} msg=${safeMsg}`);
       return { ok: false, status: result.status };
     }
     return { ok: true, status: result.status };
