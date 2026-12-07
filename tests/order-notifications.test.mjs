@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createECDH, createHmac, randomBytes } from 'node:crypto';
+import { createECDH, createHash, createHmac, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -1571,4 +1571,113 @@ test('admin.js converts VAPID key to 65-byte Uint8Array on subscribe and disting
   await unsupportedHarness.settle();
   assert.match(unsupportedHarness.getNode('#orderPushFeedback').textContent, /Chrome/);
   assert.equal(unsupportedHarness.getNode('#orderPushFeedback').classList.contains('error'), true);
+});
+
+test('order-created dispatches server-verified Meta CAPI Purchase in parallel and isolates Meta failures', async t => {
+  const pixelId = '123456789012345';
+  const capiToken = 'EAABsbCS1iHgBAZ_order_capi_token_987654321';
+  const prodA = '11111111-1111-4111-8111-111111111111';
+  const prodB = '22222222-2222-4222-8222-222222222222';
+  const order = {
+    order_number: orderNumber,
+    customer_name: 'Karim Mansour',
+    phone: '01000603308',
+    address: 'القاهرة، مدينة نصر، شارع الطيران',
+    total: 1850,
+    shipping_fee: 100,
+    created_at: new Date().toISOString(),
+    items: [
+      { id: prodA, name: 'عطر الروح', qty: 2, price: 650 },
+      { id: prodB, name: 'بوكس الهدايا', qty: 1, price: 550 },
+    ],
+  };
+
+  function runCapiOrderFixture({ metaMode = 'ok', includeMetaEnv = true } = {}) {
+    const calls = [];
+    let claimed = false;
+    const fetchImpl = async (url, request = {}) => {
+      const body = typeof request.body === 'string' ? JSON.parse(request.body) : request.body;
+      calls.push({ url, method: request.method || 'GET', body, headers: request.headers || {} });
+      if (url.endsWith('/rooh_claim_order_notifications')) {
+        if (claimed) return Response.json(null);
+        claimed = true;
+        return Response.json({
+          subscriptions: [{ ...subscription, language: 'ar' }],
+          whatsapp: { phone: '01000603308', language: 'ar', amount: 1950 },
+          order,
+        });
+      }
+      if (url.startsWith(`https://graph.facebook.com/v27.0/${pixelId}/events`)) {
+        if (metaMode === '500') return new Response('Meta upstream 500', { status: 500 });
+        if (metaMode === 'throw') throw new Error(`CAPI timeout access_token=${capiToken}`);
+        return Response.json({ events_received: 1 });
+      }
+      if (url.startsWith('https://graph.facebook.com/') && url.endsWith('/messages')) {
+        return Response.json({ messages: [{ id: 'wamid.capi-test' }] });
+      }
+      if (url.endsWith('/rooh_finish_order_whatsapp')) return Response.json(true);
+      if (url.startsWith('https://api.telegram.org/')) return Response.json({ ok: true, result: { message_id: 101 } });
+      if (url === subscription.endpoint) return new Response(null, { status: 201 });
+      throw new Error(`Unexpected outbound request: ${url}`);
+    };
+    const handler = createOrderNotificationHandler({
+      env: {
+        ...envWithTelegram,
+        ...(includeMetaEnv ? { META_PIXEL_ID: pixelId, META_CAPI_TOKEN: capiToken, META_TEST_EVENT_CODE: 'TEST_PUR' } : {}),
+      },
+      fetchImpl,
+    });
+    return {
+      calls,
+      async run() {
+        const res = { statusCode: 0, setHeader() {}, end(data) { this.rawBody = data; this.body = JSON.parse(data); } };
+        await handler({ method: 'POST', body: signedOrder, headers: {} }, res);
+        return res;
+      },
+    };
+  }
+
+  // 1) Configured: Web Push + Telegram + WhatsApp + Meta CAPI Purchase all fire in parallel
+  const okFixture = runCapiOrderFixture({ metaMode: 'ok' });
+  const okRes = await okFixture.run();
+  assert.equal(okRes.statusCode, 200);
+  assert.deepEqual(okRes.body, { ok: true });
+
+  assert.equal(okFixture.calls.some(c => c.url === subscription.endpoint), true);
+  assert.equal(okFixture.calls.some(c => c.url.startsWith('https://api.telegram.org/')), true);
+  assert.equal(okFixture.calls.some(c => c.url.endsWith('/messages')), true);
+  assert.equal(okFixture.calls.find(c => c.url.endsWith('/rooh_finish_order_whatsapp'))?.body?.p_state, 'accepted');
+
+  const capiCalls = okFixture.calls.filter(c => c.url.startsWith(`https://graph.facebook.com/v27.0/${pixelId}/events`));
+  assert.equal(capiCalls.length, 1);
+  assert.equal(capiCalls[0].body.test_event_code, 'TEST_PUR');
+  const purchaseEvent = capiCalls[0].body.data[0];
+  assert.equal(purchaseEvent.event_name, 'Purchase');
+  assert.equal(purchaseEvent.event_id, `pur_${orderNumber}`);
+  assert.equal(purchaseEvent.custom_data.currency, 'EGP');
+  assert.equal(purchaseEvent.custom_data.value, 1850); // merchandise subtotal only, excluding shipping_fee (100)
+  assert.deepEqual(purchaseEvent.custom_data.content_ids, [prodA, prodB]);
+  assert.deepEqual(purchaseEvent.user_data.ph, [createHash('sha256').update('201000603308', 'utf8').digest('hex')]);
+
+  // 2) Meta CAPI 500 or thrown network error never fails order-created or blocks Push/Telegram/WhatsApp, and never leaks token
+  const warnings = [];
+  t.mock.method(console, 'warn', (...args) => warnings.push(args.join(' ')));
+
+  for (const mode of ['500', 'throw']) {
+    const failFixture = runCapiOrderFixture({ metaMode: mode });
+    const failRes = await failFixture.run();
+    assert.equal(failRes.statusCode, 200);
+    assert.deepEqual(failRes.body, { ok: true });
+    assert.equal(failRes.rawBody.includes(capiToken), false);
+    assert.equal(failFixture.calls.some(c => c.url === subscription.endpoint), true);
+    assert.equal(failFixture.calls.some(c => c.url.startsWith('https://api.telegram.org/')), true);
+    assert.equal(failFixture.calls.find(c => c.url.endsWith('/rooh_finish_order_whatsapp'))?.body?.p_state, 'accepted');
+  }
+  assert.equal(warnings.some(msg => msg.includes(capiToken)), false);
+
+  // 3) Unconfigured META_PIXEL_ID makes zero Meta CAPI requests
+  const unconfigured = runCapiOrderFixture({ includeMetaEnv: false });
+  const unconfiguredRes = await unconfigured.run();
+  assert.equal(unconfiguredRes.statusCode, 200);
+  assert.equal(unconfigured.calls.some(c => c.url.includes('/events')), false);
 });

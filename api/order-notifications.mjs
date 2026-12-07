@@ -2,6 +2,11 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import constants from '../constants.js';
 import {
+  buildMetaPurchasePayload,
+  metaAdsConfig,
+  sendMetaCapiEvents,
+} from '../server/meta-config.mjs';
+import {
   BEARER_TOKEN,
   encodedBytes,
   isAdminUser,
@@ -331,6 +336,7 @@ export function createOrderNotificationHandler({
   const secret = notificationSecret(env);
   const whatsapp = whatsappConfig(env);
   const telegram = telegramConfig(env);
+  const metaConfig = metaAdsConfig(env);
   const vapidKeys = pushVapidKeys(env);
   const push = vapidKeys ? { subject: STORE_URL, ...vapidKeys } : null;
   const anonAuthorization = `Bearer ${constants.SUPABASE_ANON}`;
@@ -472,6 +478,9 @@ export function createOrderNotificationHandler({
       const state = whatsapp ? await sendWhatsApp(orderNumber, job.whatsapp) : 'failed';
       await rpc('rooh_finish_order_whatsapp', { p_secret: secret, p_order: orderNumber, p_state: state });
     })());
+    if (metaConfig?.pixelId && metaConfig?.capiToken && job.order) {
+      tasks.push(sendMetaCapiEvents([buildMetaPurchasePayload(orderNumber, job.order)], metaConfig, fetchImpl));
+    }
 
     for (const result of await Promise.allSettled(tasks)) {
       if (result.status === 'rejected') console.warn('An order notification could not be completed');
