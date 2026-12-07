@@ -1,4 +1,13 @@
 {
+  "rewrites": [
+    { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
+    { "source": "/catalog-image/:id.jpg", "destination": "/api/meta-catalog?image=:id" }
+  ],
+  "functions": {
+    "api/meta-catalog.mjs": {
+      "includeFiles": "assets/**"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -11,7 +20,7 @@
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
+          "value": "default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co https://www.facebook.com https://connect.facebook.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
         }
       ]
     },
