@@ -2738,3 +2738,19 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
   font-size: 10px !important;
   box-shadow: 0 0 0 2px rgba(30, 40, 38, 0.9) !important;
 }
+
+/* Product card image well: flat tone, no light gradient or inner highlight (read as a glow) */
+.product-card .product-image {
+  background: rgba(232, 237, 235, 0.55) !important;
+  box-shadow: none !important;
+  border-color: rgba(38, 48, 46, 0.06) !important;
+}
+.product-card,
+.product-card:hover {
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.9), var(--cool-shadow-card) !important;
+}
+
+/* Per-perfume accent glow (--card-accent radial in ::after) shows through the glass card: off */
+.product-card::after {
+  display: none !important;
+}
