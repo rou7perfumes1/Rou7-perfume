@@ -125,9 +125,33 @@ html:lang(ar) .product-card .quick-add {
 
 .product-card a.quick-add { text-align: center; }
 
-.product-card :is(.product-info, .product-meta > *, .btn-explore-notes) {
+.product-card :is(.product-info, .btn-explore-notes) {
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+.product-card .product-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.product-card .product-meta > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.product-card .product-meta h3 {
+  flex: 1 1 auto;
+}
+
+.product-card .product-meta .product-price-wrap,
+.product-card .product-meta > .product-price-val {
+  flex: 0 0 auto;
 }
 
 .product-card .card-inspired-tag {

@@ -72,6 +72,8 @@ test('CSS & modal layout rules fix #pdpSizeLabel, #trackingForm, and permanent d
   const storePagesCss = fs.readFileSync(path.join(ROOT_DIR, 'store-pages.css'), 'utf8');
   assert.match(storePagesCss, /#pdpSizeLabel[\s\S]*white-space:\s*nowrap/);
   assert.match(storePagesCss, /#pdpSizeOptions[\s\S]*gap:\s*8px/);
+  assert.match(storePagesCss, /\.product-card \.product-meta\s*\{[\s\S]*flex-wrap:\s*wrap/);
+  assert.match(storePagesCss, /\.product-card \.product-meta > \*[\s\S]*overflow-wrap:\s*break-word;[\s\S]*word-break:\s*normal/);
 
   const stylesCss = fs.readFileSync(path.join(ROOT_DIR, 'styles.css'), 'utf8');
   assert.match(stylesCss, /\.quick-add\{[^}]*opacity:1;transform:translateY\(0\)/);
