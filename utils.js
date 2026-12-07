@@ -453,7 +453,34 @@ function parseSeasons(seasonsStr, accordsStr = '') {
 // ──────────────────────────────────────────────
 // Product Price Computation
 // ──────────────────────────────────────────────
-function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar') {
+function isSpotlightCandidateAvailable(product) {
+  if (!product || product.id == null || String(product.id).trim() === '') return false;
+  if (
+    product.name === '__system_announcements__'
+    || product.name === '__system_brands__'
+    || product.name === '__system_orders_meta__'
+  ) return false;
+  if (product.in_stock === false) return false;
+  const d = unpackProduct(product);
+  const stock = String(d.stock_quantity ?? '').trim();
+  if (/^-?\d+$/.test(stock) && Number(stock) <= 0) return false;
+  return true;
+}
+
+function resolveSpotlightTargetId(productsList, campaignData) {
+  const camp = campaignData && typeof campaignData === 'object' ? campaignData : {};
+  if (camp.spotlight_active === false) return '';
+  const available = Array.isArray(productsList) ? productsList.filter(isSpotlightCandidateAvailable) : [];
+  if (!available.length) return '';
+  const explicitId = String(camp.spotlight_perfume_id || '').trim();
+  if (explicitId) {
+    const match = available.find(p => String(p.id) === explicitId);
+    if (match) return String(match.id);
+  }
+  return String(available[0].id);
+}
+
+function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar', options = {}) {
   if (!p) return { price: 0, originalPrice: 0, hasDiscount: false, discountPercent: 0, discountBadge: '', savedAmount: 0, selectedSize: null };
   const d = unpackProduct(p);
   const activeSize = typeof sizeIndex === 'number' ? d.sizes[sizeIndex] : null;
@@ -465,18 +492,36 @@ function computeProductPrice(p, campaignData = null, sizeIndex = 0, lang = 'ar')
   const globalPrice = Math.round(originalPrice * (1 - globalPct / 100));
   const useGlobal = camp.storewide_discount_active && globalPct > 0 &&
     (!hasCustomSale || (camp.storewide_discount_scope === 'all' && globalPrice < rawSale));
-  const price = useGlobal ? globalPrice : hasCustomSale ? rawSale : originalPrice;
-  const hasDiscount = Boolean(useGlobal || hasCustomSale);
-  const savedAmount = originalPrice - price;
-  const discountPercent = useGlobal ? globalPct : hasCustomSale ? Math.round(savedAmount / originalPrice * 100) : 0;
+  let price = useGlobal ? globalPrice : hasCustomSale ? rawSale : originalPrice;
+  let hasDiscount = Boolean(useGlobal || hasCustomSale);
+  let savedAmount = originalPrice - price;
+  let discountPercent = useGlobal ? globalPct : hasCustomSale ? Math.round(savedAmount / originalPrice * 100) : 0;
   const defaultBadge = lang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`;
+  let discountBadge = hasDiscount ? (useGlobal ? camp.storewide_discount_badge : d.discount_badge) || defaultBadge : '';
+
+  const opts = options && typeof options === 'object' ? options : {};
+  const spotlightTargetId = String(opts.spotlightTargetId ?? camp.spotlight_perfume_id ?? '').trim();
+  const spotlightPrice = Number(camp.spotlight_price);
+  const isDefaultSize = sizeIndex === 0 || sizeIndex === null || sizeIndex === undefined;
+  const isSpotlightTarget = camp.spotlight_active !== false
+    && spotlightTargetId !== ''
+    && p.id != null
+    && String(p.id) === spotlightTargetId;
+
+  if (isSpotlightTarget && isDefaultSize && Number.isFinite(spotlightPrice) && spotlightPrice > 0 && spotlightPrice < originalPrice) {
+    price = spotlightPrice;
+    hasDiscount = true;
+    savedAmount = originalPrice - price;
+    discountPercent = originalPrice > 0 ? Math.round((savedAmount / originalPrice) * 100) : 0;
+    discountBadge = lang === 'ar' ? `خصم ${discountPercent}%` : `${discountPercent}% OFF`;
+  }
 
   return {
     price,
     originalPrice,
     hasDiscount,
     discountPercent,
-    discountBadge: hasDiscount ? (useGlobal ? camp.storewide_discount_badge : d.discount_badge) || defaultBadge : '',
+    discountBadge,
     savedAmount,
     selectedSize: activeSize?.size || null
   };
@@ -626,6 +671,7 @@ if (typeof window !== 'undefined') {
     getAccordDotColor,
     getAccordMeta,
     parseSeasons,
+    resolveSpotlightTargetId,
     computeProductPrice,
     buildProductPricing,
     getPriceMargin,
@@ -642,6 +688,8 @@ if (typeof module !== 'undefined' && module.exports) {
     escapeHtml,
     sanitizeMediaUrl,
     sanitizeCsvCell,
+    unpackProduct,
+    resolveSpotlightTargetId,
     validateProductVariants,
     computeProductPrice,
     buildProductPricing,

@@ -1,6 +1,13 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { validateProductVariants, computeProductPrice, buildProductPricing, getPriceMargin } = require('../utils.js');
+const {
+  validateProductVariants,
+  computeProductPrice,
+  buildProductPricing,
+  getPriceMargin,
+  unpackProduct,
+  resolveSpotlightTargetId,
+} = require('../utils.js');
 const { sanitizePublicCatalog } = require('../privacy-utils.js');
 
 test('size prices produce a default price and keep costs out of the public size records', () => {
@@ -79,4 +86,69 @@ test('the selected size keeps its own price and follows the active discount scop
   assert.equal(computeProductPrice(product, offer, 1).price, 336);
   assert.equal(computeProductPrice(product, { ...offer, storewide_discount_scope: 'all' }, 0).price, 2400);
   assert.equal(computeProductPrice({ price: 3000, sale_price: 2600 }).price, 2600);
+});
+
+test('resolveSpotlightTargetId selects explicit spotlight_perfume_id, falls back to first in-stock product, or returns empty string when disabled/empty', () => {
+  assert.equal(typeof unpackProduct, 'function');
+  assert.equal(typeof resolveSpotlightTargetId, 'function');
+
+  const catalog = [
+    { id: 'sys-1', name: '__system_announcements__', in_stock: false, price: 0 },
+    { id: 'p-out', name: 'Out Of Stock', in_stock: false, price: 1500 },
+    { id: 'p-zero', name: 'Zero Qty', in_stock: true, stock_quantity: 0, price: 1500 },
+    { id: 'p-first', name: 'First Available', in_stock: true, price: 1800 },
+    { id: 'p-second', name: 'Second Available', in_stock: true, price: 2100 },
+  ];
+
+  assert.equal(resolveSpotlightTargetId(catalog, { spotlight_active: true, spotlight_perfume_id: 'p-second' }), 'p-second');
+  assert.equal(resolveSpotlightTargetId(catalog, { spotlight_active: true, spotlight_perfume_id: '' }), 'p-first');
+  assert.equal(resolveSpotlightTargetId(catalog, { spotlight_active: true, spotlight_perfume_id: 'p-out' }), 'p-first');
+  assert.equal(resolveSpotlightTargetId(catalog, null), 'p-first');
+  assert.equal(resolveSpotlightTargetId(catalog, { spotlight_active: false, spotlight_perfume_id: 'p-second' }), '');
+  assert.equal(resolveSpotlightTargetId([], { spotlight_active: true, spotlight_perfume_id: 'p-second' }), '');
+  assert.equal(resolveSpotlightTargetId([{ id: 'p-out', name: 'Sold Out', in_stock: false }], { spotlight_active: true }), '');
+});
+
+test('computeProductPrice applies Daily Spotlight price to size index 0 or null only when lower than original price', () => {
+  const product = {
+    id: 'p-spot',
+    price: 2000,
+    notes: JSON.stringify({
+      sizes: [
+        { size: '100 مل', price: 2000, sale_price: 1800 },
+        { size: '10 مل', price: 400, sale_price: null },
+      ],
+    }),
+  };
+  const campaign = {
+    spotlight_active: true,
+    spotlight_perfume_id: '',
+    spotlight_price: 1500,
+  };
+
+  // Explicit spotlightTargetId applies to size index 0 and null
+  const size0 = computeProductPrice(product, campaign, 0, 'ar', { spotlightTargetId: 'p-spot' });
+  assert.equal(size0.price, 1500);
+  assert.equal(size0.originalPrice, 2000);
+  assert.equal(size0.hasDiscount, true);
+  assert.equal(size0.savedAmount, 500);
+  assert.equal(size0.discountPercent, 25);
+  assert.equal(size0.selectedSize, '100 مل');
+
+  const noSize = computeProductPrice(product, campaign, null, 'en', { spotlightTargetId: 'p-spot' });
+  assert.equal(noSize.price, 1500);
+  assert.equal(noSize.originalPrice, 2000);
+  assert.equal(noSize.hasDiscount, true);
+  assert.equal(noSize.savedAmount, 500);
+  assert.equal(noSize.discountPercent, 25);
+
+  // Non-zero size indexes keep their own size price
+  const size1 = computeProductPrice(product, campaign, 1, 'ar', { spotlightTargetId: 'p-spot' });
+  assert.equal(size1.price, 400);
+  assert.equal(size1.hasDiscount, false);
+
+  // Disabled spotlight or non-matching target or higher spotlight price falls back cleanly
+  assert.equal(computeProductPrice(product, { ...campaign, spotlight_active: false }, 0, 'ar', { spotlightTargetId: 'p-spot' }).price, 1800);
+  assert.equal(computeProductPrice(product, campaign, 0, 'ar', { spotlightTargetId: 'other-id' }).price, 1800);
+  assert.equal(computeProductPrice(product, { ...campaign, spotlight_price: 2200 }, 0, 'ar', { spotlightTargetId: 'p-spot' }).price, 1800);
 });
