@@ -2505,3 +2505,136 @@ html.cool-liquid .product-card .quick-add {
 html.cool-liquid .product-card .quick-add:hover:not(:disabled) {
   background: var(--cool-glass-sheen-dark), rgba(19, 94, 86, 0.82) !important;
 }
+
+/* Glass pass on the remaining solid controls (unslop audit): frosted chips and
+   cards everywhere; the fragrance preview stage and its note badges get the lens.
+   Green actions, the selected size and discount chips stay solid on purpose. */
+body .product-page-container .prod-visual-stage {
+  background: var(--cool-glass-sheen), rgba(250, 251, 250, 0.5) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: var(--cool-glass-rim), var(--cool-shadow-shell) !important;
+}
+
+html.cool-liquid body .product-page-container .prod-visual-stage {
+  background: var(--cool-glass-sheen), rgba(246, 248, 247, 0.3) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(170%) brightness(1.04) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(6px) saturate(170%) brightness(1.04) !important;
+}
+
+body .product-page-container .p-float-badge {
+  background: var(--cool-glass-sheen-dark), rgba(30, 40, 38, 0.62) !important;
+  backdrop-filter: blur(10px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.3), inset -1px -1px 0 rgba(255, 255, 255, 0.1), 0 10px 24px rgba(22, 32, 29, 0.18) !important;
+}
+
+html.cool-liquid body .product-page-container .p-float-badge {
+  background: var(--cool-glass-sheen-dark), rgba(30, 40, 38, 0.5) !important;
+  backdrop-filter: var(--cool-lens, blur(0px)) blur(3px) saturate(150%) brightness(0.9) !important;
+  -webkit-backdrop-filter: var(--cool-lens, blur(0px)) blur(3px) saturate(150%) brightness(0.9) !important;
+}
+
+/* Light glass chips: stepper, size options, pills, filters, selects, language */
+body .product-page-container .qty-selector,
+body .product-page-container .pdp-size-btn:where(:not(.active)),
+body .product-page-container .note-pill:where(:not(.active)),
+body .product-page-container .accord-pill,
+body .prod-badge-tag:not([hidden]),
+body .lang-toggle-btn,
+body .collection .filters .filter:where(:not(.active)),
+body .collection-brand-select,
+body .collection-sort-select,
+body .whatsapp-float .whatsapp-tooltip {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.34)) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(255, 255, 255, 0.4), 0 4px 14px rgba(22, 51, 43, 0.07) !important;
+}
+
+/* Stepper keys are clear glass inside the glass pill */
+body .qty-selector .qty-btn,
+body .cart-row .qty button {
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(22, 51, 43, 0.08) !important;
+}
+
+body .qty-selector .qty-btn:hover,
+body .cart-row .qty button:hover {
+  background: rgba(19, 94, 86, 0.1) !important;
+  border-color: rgba(19, 94, 86, 0.35) !important;
+}
+
+/* Frosted glass cards: same material as the product cards */
+body .product-page-container :is(.pdp-pyramid-card, .pdp-dna-card, .pdp-inspired-card, .prod-desc-block),
+body .product-page-container .related-card,
+body .store-brand-grid .store-brand-card,
+body .custom-perfume-card .cp-action-col,
+body .newsletter .email-row {
+  background: var(--cool-glass-sheen), rgba(250, 251, 250, 0.56) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: var(--cool-glass-rim), var(--cool-shadow-card) !important;
+}
+
+body .product-page-container .related-card:hover,
+body .store-brand-grid .store-brand-card:hover {
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: var(--cool-glass-rim), var(--cool-shadow-card-hover) !important;
+}
+
+/* Breathing room: stepper keys clear the pill edge; meta pills get real padding.
+   No letter spacing on these pills, it breaks Arabic letter joining */
+body .product-page-container .qty-selector {
+  padding: 0 5px !important;
+  gap: 6px !important;
+}
+
+body .product-page-container .qty-num {
+  min-width: 32px !important;
+}
+
+body .product-page-container :is(.prod-cat-pill, .prod-brand-pill) {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 6px 14px !important;
+  line-height: 1.4 !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+/* One type scale on the product page: 12 chips, 15 controls, 16 subtitle, 28 price, 32 title.
+   Was 9.5 / 11 / 11.5 / 13 / 14 / 19 / 24 / 30, too many jumps */
+body .product-page-container :is(.prod-cat-pill, .prod-brand-pill, .prod-discount-pill, .prod-stock-badge, .p-float-badge) {
+  font-size: 12px !important;
+}
+
+body .product-page-container .p-float-badge {
+  padding: 6px 12px !important;
+}
+
+body .product-page-container .pdp-size-label {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: var(--cool-ink-soft, rgba(22, 51, 43, 0.7)) !important;
+}
+
+body .product-page-container .pdp-size-btn {
+  font-size: 15px !important;
+  min-height: 48px !important;
+}
+
+body .product-page-container :is(.btn-add-bag, .btn-wa-order) {
+  font-size: 15px !important;
+}
+
+body .product-page-container .prod-price-tag {
+  font-size: 28px !important;
+}

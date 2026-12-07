@@ -473,6 +473,8 @@
     'dialog.store-menu',
     '.sticky-mobile-buy-bar',
     '.product-card .quick-add',
+    '.product-page-container .prod-visual-stage',
+    '.product-page-container .p-float-badge',
   ].join(',');
 
   function mountLiquidGlass() {
