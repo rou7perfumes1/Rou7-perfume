@@ -353,7 +353,10 @@
   let currentSelectedSizeIndex = 0;
 
   function computeProductPrice(p, campaignData = campaignSettings, sizeIndex = currentSelectedSizeIndex) {
-    return window.RoohUtils.computeProductPrice(p, campaignData || campaignSettings, sizeIndex, currentLang);
+    const activeCampaign = campaignData || campaignSettings;
+    const catalogList = allProducts.length ? allProducts : (currentProduct ? [currentProduct] : []);
+    const spotlightTargetId = window.RoohUtils?.resolveSpotlightTargetId?.(catalogList, activeCampaign) || '';
+    return window.RoohUtils.computeProductPrice(p, activeCampaign, sizeIndex, currentLang, { spotlightTargetId });
   }
 
   // ── Master Accords & Seasons Catalog ────────────────────────
@@ -530,9 +533,21 @@
   }
 
   // ── Multi-Size & Pricing UI Updaters ─────────────────────────
+  function syncMetaActiveProduct(p, price) {
+    if (!p) return;
+    const activeName = currentLang === 'en' ? (p.latin || p.name) : p.name;
+    window.RoohMeta?.setActiveProduct?.({
+      id: String(p.id),
+      name: activeName,
+      category: p.category || '',
+      price: Number(price || 0),
+    });
+  }
+
   function updatePdpPricing() {
     if (!currentProduct) return;
     const pricing = computeProductPrice(currentProduct, campaignSettings, currentSelectedSizeIndex);
+    syncMetaActiveProduct(currentProduct, pricing.price);
     const prodPriceTag = $('#prodPriceTag');
     const prodOldPrice = $('#prodOldPrice');
     const prodDiscountPill = $('#prodDiscountPill');
@@ -626,20 +641,30 @@
     if (state !== 'loading') document.title = `${title} — ${I18N[currentLang].site_title}`;
   }
 
+  let lastTrackedViewContentId = '';
+
   function renderProductDetails(p) {
     if (!p) return;
     currentProduct = p;
     const d = unpackProduct(p);
     const t = I18N[currentLang];
-
-    // Track product view event
-    if (window.RoohAnalytics) {
-      const pricing = computeProductPrice(p, campaignSettings);
-      window.RoohAnalytics.trackProductView(String(p.id), p.name, pricing.price);
-    }
-
     const prodName = currentLang === 'en' ? (p.latin || p.name) : p.name;
     const prodSub  = currentLang === 'en' ? (p.latin ? p.name : '') : (p.latin || '');
+
+    const activePricing = computeProductPrice(p, campaignSettings, currentSelectedSizeIndex);
+    syncMetaActiveProduct(p, activePricing.price);
+
+    if (lastTrackedViewContentId !== String(p.id)) {
+      lastTrackedViewContentId = String(p.id);
+      const defaultPricing = currentSelectedSizeIndex === 0 ? activePricing : computeProductPrice(p, campaignSettings, 0);
+      window.RoohAnalytics?.trackProductView?.(String(p.id), p.name, defaultPricing.price);
+      window.RoohMeta?.trackViewContent?.({
+        id: String(p.id),
+        name: prodName,
+        category: p.category || '',
+        price: defaultPricing.price,
+      });
+    }
 
     // Title & Meta
     document.title = `${prodName} — ${t.site_title}`;
@@ -1277,9 +1302,15 @@
     showToast(I18N[currentLang].toast_added);
 
     // Track add to cart event
-    if (window.RoohAnalytics) {
-      window.RoohAnalytics.trackAddToCart(String(p.id), p.name, pricing.price, normalizedQty);
-    }
+    window.RoohAnalytics?.trackAddToCart?.(String(p.id), p.name, pricing.price, normalizedQty);
+    const metaName = currentLang === 'en' ? (p.latin || p.name) : p.name;
+    window.RoohMeta?.trackAddToCart?.({
+      id: String(p.id),
+      name: metaName,
+      category: p.category || '',
+      price: pricing.price,
+      qty: normalizedQty,
+    });
   }
 
   function updateCartUI() {
@@ -1438,6 +1469,9 @@
       }
     }
 
+    const announcementsReady = loadAnnouncements().catch(() => {});
+    loadBrands().catch(() => {});
+
     const targetId = new URLSearchParams(window.location.search).get('id');
     async function loadProductCatalog() {
       if (!targetId) {
@@ -1451,6 +1485,12 @@
         } catch (_) {}
         const match = allProducts.find(p => String(p.id) === targetId);
         if (match) {
+          let announcementsWaitTimer;
+          await Promise.race([
+            announcementsReady,
+            new Promise(resolve => { announcementsWaitTimer = setTimeout(resolve, 1200); }),
+          ]);
+          clearTimeout(announcementsWaitTimer);
           if (JSON.stringify(match) !== JSON.stringify(currentProduct)) {
             const chosenSize = currentProduct && unpackProduct(currentProduct).sizes[currentSelectedSizeIndex]?.size;
             currentSelectedSizeIndex = Math.max(0, unpackProduct(match).sizes.findIndex(size => size.size === chosenSize));
@@ -1467,8 +1507,6 @@
         if (!currentProduct) renderProductState('error');
       }
     }
-    loadAnnouncements().catch(() => {});
-    loadBrands().catch(() => {});
     await loadProductCatalog();
     window.RoohPrivacy?.watchPublicUpdates?.({ catalog: loadProductCatalog, announcements: loadAnnouncements, brands: loadBrands });
 
@@ -1598,9 +1636,19 @@
 
     // Continue to the storefront delivery page.
     $('#checkoutBtn')?.addEventListener('click', () => {
+      if (cart.length) {
+        window.RoohMeta?.markCheckoutTransition?.({
+          items: cart.map(item => ({ ...item, price: resolvePdpCartPrice(item) })),
+        });
+      }
       const checkout = productLayout?.href('checkout') || 'index.html?page=checkout';
       location.assign(productLayout?.previewHref(checkout, productLayoutPreview) || checkout);
     });
+
+    $('#productHeaderSearch')?.addEventListener('submit', () => {
+      const q = $('#productHeaderSearch')?.elements?.q?.value?.trim?.() || '';
+      if (q.length >= 2) window.RoohMeta?.trackSearch?.(q);
+    }, true);
 
     // 8. Theme & Lang toggles
     $('#langToggle')?.addEventListener('click', () => {

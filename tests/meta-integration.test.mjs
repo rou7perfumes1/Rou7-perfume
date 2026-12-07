@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import sharp from 'sharp';
 import {
   META_GRAPH_VERSION,
@@ -969,4 +970,577 @@ test('vercel.json configures /catalog.xml and /catalog-image/:id.jpg rewrites, a
   assert.equal(accountReferrer, 'no-referrer');
   assert.equal(accountCsp.includes('facebook.net'), false);
   assert.equal(accountCsp.includes('facebook.com'), false);
+});
+
+function loadStoreEventsSandbox({
+  url = 'https://rou7-perfumes.vercel.app/product.html?id=prod-1&fbclid=TestClick123',
+  readyState = 'loading',
+  configResponse = { enabled: true, pixelId: '123456789012345', capiEnabled: true, currency: 'EGP' },
+  deferConfig = false,
+  failFbeventsScript = true,
+  initialSessionStorage = {},
+  initialCookies = '',
+  nowRef = { current: 1700000000000 },
+} = {}) {
+  const source = fs.readFileSync(path.join(ROOT_DIR, 'store-events.js'), 'utf8');
+  const postCalls = [];
+  const getCalls = [];
+  const appendedScripts = [];
+  const docListeners = new Map();
+  const fbqCalls = [];
+  let resolveConfig;
+
+  let cookieJar = initialCookies;
+  const sessionMap = new Map(Object.entries(initialSessionStorage));
+  const sessionStorageMock = {
+    getItem: k => (sessionMap.has(k) ? sessionMap.get(k) : null),
+    setItem: (k, v) => sessionMap.set(k, String(v)),
+    removeItem: k => sessionMap.delete(k),
+  };
+
+  const doc = {
+    readyState,
+    cookie: initialCookies,
+    head: {
+      appendChild(el) {
+        appendedScripts.push(el);
+        if (el?.src?.includes('connect.facebook.net') && failFbeventsScript) {
+          el.onerror?.(new Error('Blocked by AdBlocker'));
+        }
+        return el;
+      },
+    },
+    body: { appendChild(el) { appendedScripts.push(el); return el; } },
+    createElement(tag) {
+      return { tagName: tag.toUpperCase(), async: false, src: '', onerror: null, onload: null };
+    },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+  };
+
+  Object.defineProperty(doc, 'cookie', {
+    get() { return cookieJar; },
+    set(val) {
+      const pair = String(val).split(';')[0].trim();
+      const eq = pair.indexOf('=');
+      if (eq <= 0) return;
+      const key = pair.slice(0, eq).trim();
+      const parts = cookieJar ? cookieJar.split(';').map(s => s.trim()).filter(Boolean).filter(p => !p.startsWith(`${key}=`)) : [];
+      parts.push(pair);
+      cookieJar = parts.join('; ');
+    },
+  });
+
+  const fetchImpl = async (targetUrl, init = {}) => {
+    const href = String(targetUrl);
+    if (href === '/api/commerce-events' && (!init.method || init.method === 'GET')) {
+      getCalls.push({ url: href, init });
+      if (deferConfig) {
+        return new Promise(resolve => {
+          resolveConfig = cfg => resolve(Response.json(cfg));
+        });
+      }
+      return Response.json(configResponse);
+    }
+    if (href === '/api/commerce-events' && init.method === 'POST') {
+      postCalls.push({ url: href, init, body: JSON.parse(init.body) });
+      return Response.json({ ok: true, forwarded: true });
+    }
+    throw new Error(`Unexpected fetch in store-events sandbox: ${href}`);
+  };
+
+  class MockDate extends Date {
+    constructor(...args) {
+      super(args.length ? args[0] : nowRef.current);
+    }
+    static now() {
+      return nowRef.current;
+    }
+  }
+
+  const parsedUrl = new URL(url);
+  const ctx = {
+    URL,
+    URLSearchParams,
+    Date: MockDate,
+    AbortSignal,
+    Response,
+    crypto: { randomUUID },
+    setTimeout,
+    clearTimeout,
+    fetch: fetchImpl,
+    location: parsedUrl,
+    document: doc,
+    sessionStorage: sessionStorageMock,
+    console: { warn() {}, error() {}, log() {} },
+    window: null,
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(source, ctx);
+
+  // Wrap any fbq created by store-events.js so we observe every fbq invocation
+  if (typeof ctx.fbq === 'function') {
+    const origFbq = ctx.fbq;
+    const spyFbq = function(...args) {
+      fbqCalls.push(args);
+      return origFbq.apply(this, args);
+    };
+    Object.assign(spyFbq, origFbq);
+    Object.defineProperty(spyFbq, 'disablePushState', {
+      get: () => origFbq.disablePushState,
+      set: v => { origFbq.disablePushState = v; },
+      enumerable: true,
+      configurable: true,
+    });
+    ctx.fbq = spyFbq;
+  }
+
+  return {
+    ctx,
+    postCalls,
+    getCalls,
+    appendedScripts,
+    fbqCalls,
+    sessionMap,
+    getCookie: () => cookieJar,
+    dispatchClick(target) {
+      for (const fn of docListeners.get('click') || []) {
+        fn({ target });
+      }
+    },
+    dispatchDomReady() {
+      doc.readyState = 'interactive';
+      for (const fn of docListeners.get('DOMContentLoaded') || []) {
+        fn({});
+      }
+    },
+    resolveConfig(cfg = configResponse) {
+      resolveConfig?.(cfg);
+    },
+    async settle() {
+      for (let i = 0; i < 8; i += 1) {
+        await new Promise(resolve => setImmediate(resolve));
+      }
+    },
+  };
+}
+
+test('store-events.js queues early events (<= 30), persists _fbc/_fbp despite AdBlocker, and flushes with UUID eventIds', async () => {
+  const sandbox = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/product.html?id=prod-1&fbclid=TestClick123',
+    readyState: 'loading',
+    deferConfig: true,
+    failFbeventsScript: true,
+  });
+
+  // Queue ViewContent + AddToCart + 32 Search calls before config resolves (should cap at 30)
+  sandbox.ctx.RoohMeta.trackViewContent({ id: 'prod-1', name: 'Royal Oud', category: 'men', price: 1450 });
+  sandbox.ctx.RoohMeta.trackAddToCart({ id: 'prod-1', name: 'Royal Oud', category: 'men', price: 1450, qty: 2 });
+  for (let i = 0; i < 32; i += 1) {
+    sandbox.ctx.RoohMeta.trackSearch(`scent ${i}`);
+  }
+  assert.equal(sandbox.postCalls.length, 0, 'Events must wait in queue until GET /api/commerce-events resolves');
+
+  // Verify _fbc & _fbp persisted immediately from ?fbclid=TestClick123 even before fbevents.js loads
+  assert.match(sandbox.getCookie(), /_fbc=fb\.1\.\d+\.TestClick123/);
+  assert.match(sandbox.getCookie(), /_fbp=fb\.1\.\d+\.[A-Za-z0-9_-]+/);
+
+  sandbox.resolveConfig();
+  await sandbox.settle();
+
+  // fbevents.js injected with disablePushState = true even if blocked by AdBlocker
+  assert.equal(sandbox.appendedScripts.length, 1);
+  assert.equal(sandbox.appendedScripts[0].src, 'https://connect.facebook.net/en_US/fbevents.js');
+  assert.equal(sandbox.ctx.fbq.disablePushState, true);
+
+  // Bounded queue capped at 30 events
+  assert.equal(sandbox.postCalls.length, 30);
+  const viewCall = sandbox.postCalls[0];
+  assert.equal(viewCall.body.eventName, 'ViewContent');
+  assert.match(viewCall.body.eventId, /^[0-9a-f-]{36}$/i);
+  assert.equal(viewCall.body.eventSourceUrl, '/product.html?id=prod-1&fbclid=TestClick123');
+  assert.match(viewCall.body.fbc, /^fb\.1\.\d+\.TestClick123$/);
+  assert.match(viewCall.body.fbp, /^fb\.1\.\d+\.[A-Za-z0-9_-]+$/);
+  assert.equal(viewCall.body.customData.value, 1450);
+  assert.deepEqual(viewCall.body.customData.content_ids, ['prod-1']);
+
+  const addCall = sandbox.postCalls[1];
+  assert.equal(addCall.body.eventName, 'AddToCart');
+  assert.equal(addCall.body.customData.value, 2900);
+  assert.equal(addCall.body.customData.num_items, 2);
+
+  // Skips cleanly on ?layout-preview and /admin
+  const previewSandbox = loadStoreEventsSandbox({ url: 'https://rou7-perfumes.vercel.app/index.html?layout-preview=tok12345' });
+  await previewSandbox.settle();
+  assert.equal(previewSandbox.getCalls.length, 0);
+  assert.equal(previewSandbox.appendedScripts.length, 0);
+
+  const adminSandbox = loadStoreEventsSandbox({ url: 'https://rou7-perfumes.vercel.app/admin.html' });
+  await adminSandbox.settle();
+  assert.equal(adminSandbox.getCalls.length, 0);
+  assert.equal(adminSandbox.appendedScripts.length, 0);
+});
+
+test('store-events.js deduplicates InitiateCheckout within 15s, sends keepalive WhatsApp Contact, and keeps Purchase browser-only', async () => {
+  const nowRef = { current: 1700000000000 };
+  const summary = {
+    value: 1450,
+    num_items: 1,
+    content_ids: ['prod-1'],
+    contents: [{ id: 'prod-1', quantity: 1, item_price: 1450 }],
+  };
+
+  // 1) markCheckoutTransition followed within 15s by trackCheckoutPageLoad -> 1 InitiateCheckout total
+  const sandbox = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/index.html?page=checkout',
+    readyState: 'loading',
+    nowRef,
+  });
+  await sandbox.settle();
+
+  sandbox.ctx.RoohMeta.markCheckoutTransition(summary);
+  nowRef.current += 5000;
+  sandbox.ctx.RoohMeta.trackCheckoutPageLoad(summary);
+  await sandbox.settle();
+
+  const checkoutPosts = sandbox.postCalls.filter(c => c.body.eventName === 'InitiateCheckout');
+  assert.equal(checkoutPosts.length, 1);
+  assert.equal(checkoutPosts[0].init.keepalive, true);
+
+  // 2) After 15s expiry, trackCheckoutPageLoad fires again
+  sandbox.ctx.RoohMeta.markCheckoutTransition(summary);
+  nowRef.current += 16000;
+  sandbox.ctx.RoohMeta.trackCheckoutPageLoad(summary);
+  await sandbox.settle();
+  assert.equal(sandbox.postCalls.filter(c => c.body.eventName === 'InitiateCheckout').length, 3);
+
+  // 3) Direct trackCheckoutPageLoad without prior transition (using items array) fires 1 call with computed value
+  const directSandbox = loadStoreEventsSandbox({
+    url: 'https://rou7-perfumes.vercel.app/index.html?page=checkout',
+    readyState: 'loading',
+    nowRef,
+  });
+  await directSandbox.settle();
+  directSandbox.ctx.RoohMeta.trackCheckoutPageLoad({ items: [{ id: 'prod-1', qty: 2, price: 725 }] });
+  await directSandbox.settle();
+  const directPosts = directSandbox.postCalls.filter(c => c.body.eventName === 'InitiateCheckout');
+  assert.equal(directPosts.length, 1);
+  assert.equal(directPosts[0].body.customData.value, 1450);
+  assert.equal(directPosts[0].body.customData.num_items, 2);
+  assert.deepEqual(directPosts[0].body.customData.content_ids, ['prod-1']);
+
+  // 4) Delegated WhatsApp clicks (#whatsappFloat without PDP vs #pdpWaBtn with active PDP)
+  const floatTarget = {
+    id: 'whatsappFloat',
+    closest: sel => (sel.includes('#whatsappFloat') ? floatTarget : null),
+  };
+  sandbox.dispatchClick(floatTarget);
+  await sandbox.settle();
+
+  const contactPostsAfterFloat = sandbox.postCalls.filter(c => c.body.eventName === 'Contact');
+  assert.equal(contactPostsAfterFloat.length, 1);
+  assert.equal(contactPostsAfterFloat[0].init.keepalive, true);
+  assert.equal(contactPostsAfterFloat[0].body.customData.contact_channel, 'whatsapp');
+  assert.equal(contactPostsAfterFloat[0].body.customData.content_ids, undefined);
+
+  sandbox.ctx.RoohMeta.setActiveProduct({ id: 'prod-9', name: 'Amber Musk', category: 'women', price: 1200 });
+  const pdpWaTarget = {
+    id: 'pdpWaBtn',
+    closest: sel => (sel.includes('#pdpWaBtn') ? pdpWaTarget : null),
+  };
+  sandbox.dispatchClick(pdpWaTarget);
+  await sandbox.settle();
+
+  const contactPostsAfterPdp = sandbox.postCalls.filter(c => c.body.eventName === 'Contact');
+  assert.equal(contactPostsAfterPdp.length, 2);
+  assert.equal(contactPostsAfterPdp[1].init.keepalive, true);
+  assert.equal(contactPostsAfterPdp[1].body.customData.contact_channel, 'whatsapp');
+  assert.deepEqual(contactPostsAfterPdp[1].body.customData.content_ids, ['prod-9']);
+  assert.equal(contactPostsAfterPdp[1].body.customData.content_name, 'Amber Musk');
+  assert.equal(contactPostsAfterPdp[1].body.customData.value, 1200);
+
+  // 5) Browser trackPurchase calls fbq('track', 'Purchase', ..., { eventID: 'pur_RO-...' }) and NEVER POSTs to /api/commerce-events
+  const postsBeforePurchase = sandbox.postCalls.length;
+  const queuedEvents = [];
+  sandbox.ctx.fbq = (...args) => queuedEvents.push(args);
+  sandbox.ctx.RoohMeta.trackPurchase({
+    orderNumber: 'RO-555111',
+    total: 1850,
+    items: [{ id: 'prod-9', qty: 1, price: 1200 }, { id: 'prod-1', qty: 1, price: 650 }],
+  });
+  await sandbox.settle();
+
+  assert.equal(sandbox.postCalls.length, postsBeforePurchase, 'trackPurchase must NEVER POST to /api/commerce-events');
+  assert.equal(sandbox.postCalls.some(c => c.body.eventName === 'Purchase'), false);
+  const purCall = queuedEvents.find(args => args[0] === 'track' && args[1] === 'Purchase');
+  assert.ok(purCall);
+  assert.equal(purCall[2].value, 1850);
+  assert.equal(purCall[2].currency, 'EGP');
+  assert.deepEqual(Array.from(purCall[2].content_ids), ['prod-9', 'prod-1']);
+  assert.deepEqual(JSON.parse(JSON.stringify(purCall[3])), { eventID: 'pur_RO-555111' });
+});
+
+test('index.html & product.html match vercel.json Meta CSP symmetrically, wire storefront/admin integrations, and document setup in README.md', () => {
+  const vercel = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
+  const wildcardCsp = vercel.headers.find(h => h.source === '/(.*)')?.headers.find(h => h.key === 'Content-Security-Policy')?.value || '';
+  const vercelScriptSrc = wildcardCsp.match(/script-src ([^;]+);/)?.[1];
+  const vercelConnectSrc = wildcardCsp.match(/connect-src ([^;]+);/)?.[1];
+
+  for (const [fileName, nextScript] of [['index.html', 'app.js'], ['product.html', 'product.js']]) {
+    const html = fs.readFileSync(path.join(ROOT_DIR, fileName), 'utf8');
+    const metaCsp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1] || '';
+    assert.equal(metaCsp.match(/script-src ([^;]+);/)?.[1], vercelScriptSrc, `${fileName} script-src must match vercel.json`);
+    assert.equal(metaCsp.match(/connect-src ([^;]+);/)?.[1], vercelConnectSrc, `${fileName} connect-src must match vercel.json`);
+    assert.equal(metaCsp.includes('frame-ancestors'), false, `${fileName} meta CSP must omit frame-ancestors`);
+    assert.match(html, new RegExp(`<script src="analytics\\.js" defer><\\/script>\\s*<script src="store-events\\.js" defer><\\/script>[\\s\\S]*<script src="${nextScript}`));
+  }
+
+  const layoutSrc = fs.readFileSync(path.join(ROOT_DIR, 'store-layout.js'), 'utf8');
+  assert.match(layoutSrc, /Meta Pixel/);
+  assert.match(layoutSrc, /Conversions API/);
+  assert.match(layoutSrc, /WhatsApp/);
+
+  const adminHtml = fs.readFileSync(path.join(ROOT_DIR, 'admin.html'), 'utf8');
+  assert.match(adminHtml, /id="traffic-panel"[\s\S]*id="metaIntegrationCard"/);
+  assert.match(adminHtml, /id="metaPixelStatusPill"/);
+  assert.match(adminHtml, /id="metaCapiStatusPill"/);
+  assert.match(adminHtml, /id="metaWhatsappStatusPill"/);
+  assert.match(adminHtml, /id="copyMetaCatalogUrlBtn"/);
+  assert.doesNotMatch(adminHtml, /store-events\.js/);
+
+  const adminJs = fs.readFileSync(path.join(ROOT_DIR, 'admin.js'), 'utf8');
+  assert.match(adminJs, /\/api\/commerce-events/);
+  assert.match(adminJs, /\/api\/order-notifications/);
+  assert.match(adminJs, /https:\/\/rou7-perfumes\.vercel\.app\/catalog\.xml/);
+
+  const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'app.js'), 'utf8');
+  assert.match(appSrc, /resolveSpotlightTargetId/);
+  assert.match(appSrc, /RoohMeta\?\.trackAddToCart/);
+  assert.match(appSrc, /RoohMeta\?\.trackSearch/);
+  assert.match(appSrc, /RoohMeta\?\.markCheckoutTransition/);
+  assert.match(appSrc, /RoohMeta\?\.trackCheckoutPageLoad/);
+  assert.match(appSrc, /RoohMeta\?\.trackPurchase/);
+
+  const productSrc = fs.readFileSync(path.join(ROOT_DIR, 'product.js'), 'utf8');
+  assert.match(productSrc, /resolveSpotlightTargetId/);
+  assert.match(productSrc, /RoohMeta\?\.setActiveProduct/);
+  assert.match(productSrc, /RoohMeta\?\.trackViewContent/);
+  assert.match(productSrc, /RoohMeta\?\.trackAddToCart/);
+  assert.match(productSrc, /RoohMeta\?\.markCheckoutTransition/);
+
+  const readme = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf8');
+  for (const token of ['META_PIXEL_ID', 'META_CAPI_TOKEN', 'META_TEST_EVENT_CODE', '/catalog.xml', 'TXT', 'AddToCart', 'Purchase']) {
+    assert.ok(readme.includes(token), `README.md must document ${token}`);
+  }
+});
+
+test('admin.js renders Meta & WhatsApp readiness pills via textContent, copies catalog URL, translates, and resets on lock', async () => {
+  const nodes = new Map();
+  const innerHtmlWrites = new Map();
+  const copiedValues = [];
+
+  function makeNode(selector, tagName = 'div') {
+    const listeners = new Map();
+    const children = [];
+    const attrs = new Map();
+    const classSet = new Set();
+    let text = '';
+    let html = '';
+    const node = {
+      selector,
+      tagName: tagName.toUpperCase(),
+      value: '',
+      type: 'text',
+      hidden: false,
+      disabled: false,
+      checked: false,
+      open: false,
+      style: { setProperty() {} },
+      dataset: {},
+      children,
+      options: children,
+      classList: {
+        add: (...names) => names.forEach(n => classSet.add(n)),
+        remove: (...names) => names.forEach(n => classSet.delete(n)),
+        toggle: (name, force) => {
+          if (force === undefined) {
+            if (classSet.has(name)) { classSet.delete(name); return false; }
+            classSet.add(name); return true;
+          }
+          if (force) classSet.add(name);
+          else classSet.delete(name);
+          return Boolean(force);
+        },
+        contains: name => classSet.has(name),
+      },
+      get textContent() { return text; },
+      set textContent(val) { text = String(val ?? ''); },
+      get innerHTML() { return html; },
+      set innerHTML(val) {
+        innerHtmlWrites.set(selector, (innerHtmlWrites.get(selector) || 0) + 1);
+        html = String(val ?? '');
+      },
+      get childNodes() { return children; },
+      addEventListener: (ev, fn) => {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      dispatch: async (ev, payload = {}) => {
+        for (const fn of listeners.get(ev) || []) {
+          await fn({ preventDefault() {}, currentTarget: node, target: node, ...payload });
+        }
+      },
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      getAttribute: k => (attrs.has(k) ? attrs.get(k) : null),
+      removeAttribute: k => attrs.delete(k),
+      appendChild: child => { children.push(child); return child; },
+      append: (...items) => children.push(...items),
+      before() {},
+      replaceChildren: (...items) => { children.length = 0; children.push(...items); },
+      insertAdjacentText() {},
+      focus() {},
+      select() {},
+      scrollIntoView() {},
+      close() { node.open = false; },
+      showModal() { node.open = true; },
+      reset() {},
+      closest: () => null,
+      querySelector: sel => getNode(`${selector}:${sel}`),
+      querySelectorAll: () => [],
+    };
+    return node;
+  }
+
+  function getNode(selector) {
+    if (!nodes.has(selector)) nodes.set(selector, makeNode(selector));
+    return nodes.get(selector);
+  }
+
+  function makeStorage(initial = {}) {
+    const map = new Map(Object.entries(initial));
+    return {
+      getItem: k => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: k => map.delete(k),
+    };
+  }
+
+  const aal2Jwt = 'hdr.' + Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url') + '.sig';
+  const sessionStore = makeStorage({
+    'rooh-admin-session': JSON.stringify({
+      access_token: aal2Jwt,
+      refresh_token: 'admin-refresh',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } },
+    }),
+  });
+  const localStore = makeStorage({ 'rooh-lang': 'ar' });
+
+  const fetchImpl = async (url, init = {}) => {
+    const href = String(url);
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    if (href.endsWith('/auth/v1/user')) return Response.json({ id: 'admin-1', email: 'admin@rou7.test', app_metadata: { role: 'admin' } });
+    if (href.includes('/rest/v1/orders') || href.includes('/rest/v1/products') || href.includes('/rest/v1/customer_messages') || href.endsWith('/rest/v1/rpc/rooh_admin_list_customers')) {
+      return Response.json([]);
+    }
+    if (href === '/api/order-notifications' && (!init.method || init.method === 'GET')) {
+      return Response.json({ whatsapp: false });
+    }
+    if (href === '/api/order-notifications' && body?.action === 'settings') {
+      return Response.json({ publicKey: null, telegramConfigured: false });
+    }
+    if (href === '/api/commerce-events' && (!init.method || init.method === 'GET')) {
+      return Response.json({ enabled: true, pixelId: '987654321098765', capiEnabled: true, currency: 'EGP' });
+    }
+    return Response.json({});
+  };
+
+  getNode('#customerRecipientSelect').tagName = 'SELECT';
+  getNode('#customerMsgCategory').value = 'order_update';
+  getNode('#adminMenuDialog');
+
+  const bodyEl = getNode('body');
+  const docEl = { lang: 'ar', dir: 'rtl', classList: makeNode('html').classList };
+  const doc = {
+    readyState: 'complete',
+    documentElement: docEl,
+    body: bodyEl,
+    getElementById: id => getNode(`#${id}`),
+    querySelector: sel => getNode(sel),
+    querySelectorAll: sel => (sel === '.js-admin-logout' ? [getNode('#adminLogoutBtn')] : []),
+    createElement: tag => makeNode(`created:${tag}`, tag),
+    addEventListener() {},
+  };
+
+  const ctx = {
+    URL, URLSearchParams, AbortController, AbortSignal, Response, Headers, Intl, Uint8Array,
+    Option: class { constructor(text, value) { this.textContent = text; this.value = value; } },
+    setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+    atob, btoa,
+    localStorage: localStore,
+    sessionStorage: sessionStore,
+    fetch: fetchImpl,
+    navigator: {
+      userAgent: 'Mozilla/5.0',
+      platform: 'Win32',
+      maxTouchPoints: 0,
+      clipboard: { writeText: async val => { copiedValues.push(val); } },
+    },
+    location: new URL('https://shop.example.test/admin.html'),
+    history: { replaceState() {} },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame: fn => fn?.(),
+    document: doc,
+    window: null,
+    console: { warn() {}, error() {}, log() {} },
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  for (const file of ['constants.js', 'utils.js', 'privacy-utils.js', 'perfume-i18n.js', 'admin-auth.js', 'admin-messaging-utils.js', 'admin.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT_DIR, file), 'utf8'), ctx);
+  }
+  for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
+
+  const pixelPill = getNode('#metaPixelStatusPill');
+  const capiPill = getNode('#metaCapiStatusPill');
+  const waPill = getNode('#metaWhatsappStatusPill');
+
+  assert.equal(pixelPill.textContent, 'Meta Pixel: مفعّل (987654321098765)');
+  assert.equal(pixelPill.classList.contains('is-ready'), true);
+  assert.equal(capiPill.textContent, 'Conversions API: مفعّل');
+  assert.equal(capiPill.classList.contains('is-ready'), true);
+  assert.equal(waPill.textContent, 'WhatsApp Cloud API: اختياري (غير مفعّل)');
+  assert.equal(waPill.classList.contains('is-unconfigured'), true);
+  assert.equal(getNode('#metaCatalogFeedUrl').value, 'https://rou7-perfumes.vercel.app/catalog.xml');
+
+  // Switch to English & verify translation
+  await getNode('#adminLangToggle').dispatch('click');
+  assert.equal(pixelPill.textContent, 'Meta Pixel: Active (987654321098765)');
+  assert.equal(capiPill.textContent, 'Conversions API: Active');
+  assert.equal(waPill.textContent, 'WhatsApp Cloud API: Optional (Not configured)');
+
+  // Copy Catalog URL button
+  await getNode('#copyMetaCatalogUrlBtn').dispatch('click');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(copiedValues, ['https://rou7-perfumes.vercel.app/catalog.xml']);
+  assert.equal(getNode('#copyMetaCatalogUrlBtn').textContent, '✓ Copied');
+  assert.equal(getNode('#metaCatalogCopyStatus').hidden, false);
+
+  // Zero innerHTML writes on Meta integration status nodes
+  for (const id of ['#metaPixelStatusPill', '#metaCapiStatusPill', '#metaWhatsappStatusPill', '#metaIntegrationTitle', '#metaIntegrationSub', '#copyMetaCatalogUrlBtn', '#metaCatalogCopyStatus']) {
+    assert.equal(innerHtmlWrites.get(id) || 0, 0, `${id} must render via textContent only`);
+  }
+
+  // Sign out resets pills cleanly
+  await getNode('#adminLogoutBtn').dispatch('click');
+  assert.equal(pixelPill.textContent, 'Meta Pixel: …');
+  assert.equal(pixelPill.classList.contains('is-ready'), false);
+  assert.equal(getNode('#metaCatalogCopyStatus').hidden, true);
 });

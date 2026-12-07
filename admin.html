@@ -667,6 +667,27 @@
       </div>
 
       <p id="trafficFeedback" class="admin-save-status" role="status"></p>
+      <div class="meta-integration-card analytics-box" id="metaIntegrationCard">
+        <div class="meta-integration-head">
+          <div>
+            <h3 id="metaIntegrationTitle">تكامل Meta وواتساب</h3>
+            <p id="metaIntegrationSub" class="meta-integration-sub">حالة ربط Pixel وConversions API وواتساب ورابط كتالوج المتجر</p>
+          </div>
+          <div class="meta-status-pills" aria-live="polite">
+            <span class="meta-status-pill" id="metaPixelStatusPill">Meta Pixel: …</span>
+            <span class="meta-status-pill" id="metaCapiStatusPill">Conversions API: …</span>
+            <span class="meta-status-pill" id="metaWhatsappStatusPill">WhatsApp Cloud API: …</span>
+          </div>
+        </div>
+        <div class="meta-catalog-row">
+          <label for="metaCatalogFeedUrl" id="metaCatalogFeedLabel">رابط كتالوج المنتجات (Meta Commerce):</label>
+          <div class="meta-catalog-copy-group">
+            <input type="text" id="metaCatalogFeedUrl" value="https://rou7-perfumes.vercel.app/catalog.xml" readonly dir="ltr" aria-labelledby="metaCatalogFeedLabel">
+            <button type="button" class="button button-outline" id="copyMetaCatalogUrlBtn">نسخ رابط الكتالوج</button>
+          </div>
+          <span id="metaCatalogCopyStatus" class="meta-copy-status" role="status" hidden></span>
+        </div>
+      </div>
       <div class="sales-kpi-grid" id="trafficKpiGrid">
         <div class="sales-kpi-card">
           <span class="kpi-title">إجمالي الزيارات (Page Views)</span>

@@ -1217,8 +1217,11 @@
     if (!available.length) return;
 
     const data = currentAnnouncements || {};
-    let target = null;
-    if (data.spotlight_perfume_id) {
+    const spotlightTargetId = window.RoohUtils?.resolveSpotlightTargetId?.(products, data) || '';
+    let target = spotlightTargetId
+      ? available.find(p => String(p.id) === String(spotlightTargetId))
+      : null;
+    if (!target && data.spotlight_perfume_id) {
       target = available.find(p => String(p.id) === String(data.spotlight_perfume_id));
     }
     if (!target) {
@@ -2644,7 +2647,9 @@
   }
 
   function computeProductPrice(p, campaignData = currentAnnouncements, sizeIndex = 0) {
-    return window.RoohUtils.computeProductPrice(p, campaignData || currentAnnouncements, sizeIndex, currentLang);
+    const activeCampaign = campaignData || currentAnnouncements;
+    const spotlightTargetId = window.RoohUtils?.resolveSpotlightTargetId?.(products, activeCampaign) || '';
+    return window.RoohUtils.computeProductPrice(p, activeCampaign, sizeIndex, currentLang, { spotlightTargetId });
   }
 
   function getAccordDotColor(name) {
@@ -3564,21 +3569,11 @@
       }
     }
 
-    const pricing = computeProductPrice(product, currentAnnouncements, sizeIndex);
-    let activePrice = pricing.price;
-    let hasDiscount = pricing.hasDiscount;
+    const spotlightTargetId = window.RoohUtils?.resolveSpotlightTargetId?.(products, currentAnnouncements) || '';
+    const pricing = window.RoohUtils.computeProductPrice(product, currentAnnouncements, sizeIndex, currentLang, { spotlightTargetId });
     const originalPrice = pricing.originalPrice || product.price;
 
-    if (currentAnnouncements && currentAnnouncements.spotlight_active !== false && currentSpotlightPerfume && String(currentSpotlightPerfume.id) === String(product.id)) {
-      const spotPrice = Number(currentAnnouncements.spotlight_price);
-      const isDefaultSize = sizeIndex === null || sizeIndex === 0;
-      if (spotPrice > 0 && spotPrice < originalPrice && isDefaultSize) {
-        activePrice = spotPrice;
-        hasDiscount = true;
-      }
-    }
-
-    return { price: activePrice, originalPrice, hasDiscount, selectedSize: pricing.selectedSize };
+    return { price: pricing.price, originalPrice, hasDiscount: pricing.hasDiscount, selectedSize: pricing.selectedSize };
   }
 
   function updateCheckoutPage(count, total) {
@@ -3756,6 +3751,27 @@
       });
     }
     updateCart();
+
+    let sizeIndex = null;
+    if (Array.isArray(d.sizes) && d.sizes.length > 0) {
+      if (chosenSize) {
+        const matchedIdx = d.sizes.findIndex(s => String(s.size || '').trim().toLowerCase() === String(chosenSize).trim().toLowerCase());
+        sizeIndex = matchedIdx !== -1 ? matchedIdx : 0;
+      } else {
+        sizeIndex = 0;
+      }
+    }
+    const addPricing = computeProductPrice(product, currentAnnouncements, sizeIndex);
+    const addedUnitPrice = Number(addPricing?.price || customPrice || product.price || 0);
+    const addedName = currentLang === 'en' ? (product.latin || product.name) : product.name;
+    window.RoohAnalytics?.trackAddToCart?.(String(product.id), product.name, addedUnitPrice, 1);
+    window.RoohMeta?.trackAddToCart?.({
+      id: String(product.id),
+      name: addedName,
+      category: product.category || '',
+      price: addedUnitPrice,
+      qty: 1,
+    });
 
     // Visual button feedback & fly-to-cart animation
     if (originBtn) {
@@ -4287,7 +4303,34 @@
     renderProducts();
   });
 
+  let metaSearchTimer = null;
+  let lastMetaTrackedQuery = '';
+
+  function scheduleMetaSearch(rawQuery) {
+    clearTimeout(metaSearchTimer);
+    const cleaned = String(rawQuery || '').trim();
+    if (cleaned.length < 2) return;
+    metaSearchTimer = setTimeout(() => {
+      metaSearchTimer = null;
+      if (cleaned === lastMetaTrackedQuery) return;
+      lastMetaTrackedQuery = cleaned;
+      window.RoohMeta?.trackSearch?.(cleaned);
+    }, 800);
+  }
+
+  function flushMetaSearch(rawQuery) {
+    clearTimeout(metaSearchTimer);
+    metaSearchTimer = null;
+    const cleaned = String(rawQuery || '').trim();
+    if (cleaned.length < 2 || cleaned === lastMetaTrackedQuery) return;
+    lastMetaTrackedQuery = cleaned;
+    window.RoohMeta?.trackSearch?.(cleaned);
+  }
+
   $('#searchClearBtn')?.addEventListener('click', () => {
+    clearTimeout(metaSearchTimer);
+    metaSearchTimer = null;
+    lastMetaTrackedQuery = '';
     const input = $('#searchInput');
     if (input) input.value = '';
     query = '';
@@ -4306,11 +4349,13 @@
     if (brandSel) brandSel.value = 'all';
     renderSearchDropdown(val);
     renderProducts();
+    scheduleMetaSearch(val);
   });
 
   $('#searchInput')?.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault();
+      flushMetaSearch(event.target.value);
       if (storePage !== 'home' && storePage !== 'shop') {
         const value = event.target.value.trim();
         if (!value) return;
@@ -4340,6 +4385,9 @@
   // Reset search button listener in product grid
   $('#productGrid')?.addEventListener('click', e => {
     if (e.target.closest('#btnResetSearchGrid')) {
+      clearTimeout(metaSearchTimer);
+      metaSearchTimer = null;
+      lastMetaTrackedQuery = '';
       const input = $('#searchInput');
       if (input) input.value = '';
       const clearBtn = $('#searchClearBtn');
@@ -4382,6 +4430,9 @@
       drawer(false);
       $('#checkoutTitle')?.scrollIntoView({ block: 'center' });
     } else {
+      window.RoohMeta?.markCheckoutTransition?.({
+        items: cart.map(row => ({ ...row, price: Number(resolveCartItemPricing(row).price || 0) })),
+      });
       const checkout = storeLayout?.href('checkout') || 'index.html?page=checkout';
       location.assign(storeLayout?.previewHref(checkout, storeLayoutPreview) || checkout);
     }
@@ -4627,6 +4678,11 @@
     const orderNumber = serverOrder.order_number;
     const orderItems = Array.isArray(serverOrder.items) ? serverOrder.items : [];
     window.RoohAnalytics?.trackOrderPlaced(Number(serverOrder.total || 0), orderItems);
+    window.RoohMeta?.trackPurchase?.({
+      orderNumber,
+      total: Number(serverOrder.total || 0),
+      items: orderItems.length ? orderItems : cart,
+    });
 
     form.reset();
     checkoutStockMessage = '';
@@ -4753,9 +4809,11 @@
     checkout.removeAttribute('aria-labelledby');
     $('#checkoutDelivery').append(checkout);
     $('#checkoutActions').append($('#checkoutSubmit'));
-    if (!storeLayoutPreview && cart.length && window.RoohAnalytics) {
-      const cartValue = cart.reduce((sum, item) => sum + resolveCartItemPricing(item).price * item.qty, 0);
-      window.RoohAnalytics.trackCheckoutVisit(cartValue, cart.length);
+    if (!storeLayoutPreview && cart.length) {
+      const checkoutItems = cart.map(row => ({ ...row, price: Number(resolveCartItemPricing(row).price || 0) }));
+      const cartValue = checkoutItems.reduce((sum, item) => sum + item.price * Math.max(1, Math.trunc(Number(item.qty) || 1)), 0);
+      window.RoohAnalytics?.trackCheckoutVisit?.(cartValue, cart.length);
+      window.RoohMeta?.trackCheckoutPageLoad?.({ value: Number(cartValue.toFixed(2)), items: checkoutItems });
     }
   }
   if (query && $('#searchInput')) $('#searchInput').value = query;

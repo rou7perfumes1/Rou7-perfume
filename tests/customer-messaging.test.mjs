@@ -645,7 +645,8 @@ test('callSupaRpc uses optional customer accessToken as Bearer header and defaul
 test('storefront pages and checkout wiring preserve script-src self and optional customer token linking', () => {
   for (const htmlFile of ['index.html', 'product.html']) {
     const html = fs.readFileSync(path.join(ROOT_DIR, htmlFile), 'utf8');
-    assert.match(html, /script-src 'self';/, `${htmlFile} must maintain strict script-src 'self' CSP`);
+    assert.match(html, /script-src 'self' https:\/\/connect\.facebook\.net;/, `${htmlFile} must maintain strict Meta-only script-src CSP`);
+    assert.doesNotMatch(html, /script-src[^;]*'unsafe-inline'/, `${htmlFile} must never allow unsafe-inline scripts`);
     assert.match(
       html,
       /<script src="constants\.js" defer><\/script>\s*<script src="customer-session\.js" defer><\/script>/,

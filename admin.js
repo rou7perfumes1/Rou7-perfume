@@ -14,6 +14,11 @@
   let orderPushSettingsLoaded = false;
   let orderAlertsTesting = false;
   let orderAlertsTestResult = null;
+  const META_CATALOG_FEED_URL = 'https://rou7-perfumes.vercel.app/catalog.xml';
+  let metaIntegrationVersion = 0;
+  let metaIntegrationState = { loaded: false, enabled: false, pixelId: '', capiEnabled: false, whatsapp: false, error: false };
+  let metaCatalogCopiedTimer = null;
+  let metaCatalogCopied = false;
 
   // ── Fault-Tolerant Architectural Primitives (fallback if utils.js not loaded) ──────────────────────────────
   const $ = window.RoohUtils?.$ || (selector => { try { return document.querySelector(selector); } catch (_) { return null; } });
@@ -724,6 +729,7 @@
     $$('[data-admin-ar]').forEach(element => { element.textContent = element.dataset[adminLang === 'ar' ? 'adminAr' : 'adminEn']; });
     $$('[data-admin-label-ar]').forEach(element => { element.setAttribute('aria-label', element.dataset[adminLang === 'ar' ? 'adminLabelAr' : 'adminLabelEn']); });
     renderOrderPush();
+    renderMetaIntegrationStatus();
     document.querySelectorAll('[data-unisex-label]').forEach(option => {
       option.textContent = adminLang === 'ar' ? 'للجنسين' : 'Unisex';
     });
@@ -4601,6 +4607,11 @@
     if ($('#orderPushBtn')) $('#orderPushBtn').disabled = true;
     if ($('#testOrderAlertsBtn')) $('#testOrderAlertsBtn').disabled = true;
     renderOrderPush();
+    ++metaIntegrationVersion;
+    metaIntegrationState = { loaded: false, enabled: false, pixelId: '', capiEnabled: false, whatsapp: false, error: false };
+    clearTimeout(metaCatalogCopiedTimer);
+    metaCatalogCopied = false;
+    renderMetaIntegrationStatus();
     ++productRequestVersion;
     ++orderRequestVersion;
     ++trafficVersion;
@@ -4660,6 +4671,7 @@
       loadDeletedOrderIds();
       loadInventoryQuantityDrafts(verifiedUser.id);
       void initOrderPush();
+      void loadMetaIntegrationStatus();
       populateCampaignInputs(readCampaignLocal());
       initStoreEditor();
       switchAdminView();
@@ -4917,7 +4929,142 @@
       lockAdminDashboard(status?.reason === 'missing' ? '' : (status?.reason || ''));
     }
   })();
-  // ── Traffic Analytics ────────────────────────────────────────────────
+  // ── Traffic Analytics & Meta Integration Readiness ───────────────────
+
+  function renderMetaIntegrationStatus() {
+    const en = adminLang === 'en';
+    const titleEl = $('#metaIntegrationTitle');
+    const subEl = $('#metaIntegrationSub');
+    const labelEl = $('#metaCatalogFeedLabel');
+    const urlInput = $('#metaCatalogFeedUrl');
+    const copyBtn = $('#copyMetaCatalogUrlBtn');
+    const copyStatus = $('#metaCatalogCopyStatus');
+    const pixelPill = $('#metaPixelStatusPill');
+    const capiPill = $('#metaCapiStatusPill');
+    const waPill = $('#metaWhatsappStatusPill');
+
+    if (titleEl) titleEl.textContent = en ? 'Meta & WhatsApp Integration' : 'تكامل Meta وواتساب';
+    if (subEl) {
+      subEl.textContent = en
+        ? 'Live readiness for Meta Pixel, Conversions API, WhatsApp, and Commerce catalog feed'
+        : 'حالة ربط Pixel وConversions API وواتساب ورابط كتالوج المتجر';
+    }
+    if (labelEl) {
+      labelEl.textContent = en ? 'Product Catalog Feed URL (Meta Commerce):' : 'رابط كتالوج المنتجات (Meta Commerce):';
+    }
+    if (urlInput) urlInput.value = META_CATALOG_FEED_URL;
+    if (copyBtn) {
+      copyBtn.textContent = metaCatalogCopied
+        ? (en ? '✓ Copied' : '✓ تم النسخ')
+        : (en ? 'Copy Catalog URL' : 'نسخ رابط الكتالوج');
+    }
+    if (copyStatus) {
+      copyStatus.textContent = metaCatalogCopied ? (en ? 'Catalog URL copied.' : 'تم نسخ رابط الكتالوج.') : '';
+      copyStatus.hidden = !metaCatalogCopied;
+    }
+
+    const { loaded, enabled, pixelId, capiEnabled, whatsapp, error } = metaIntegrationState;
+    const setPill = (el, labelText, ready) => {
+      if (!el) return;
+      el.textContent = labelText;
+      el.classList.toggle('is-ready', Boolean(loaded && !error && ready));
+      el.classList.toggle('is-unconfigured', Boolean(loaded && (error || !ready)));
+    };
+
+    if (!loaded) {
+      setPill(pixelPill, 'Meta Pixel: …', false);
+      setPill(capiPill, 'Conversions API: …', false);
+      setPill(waPill, 'WhatsApp Cloud API: …', false);
+      return;
+    }
+
+    if (error) {
+      setPill(pixelPill, en ? 'Meta Pixel: Unavailable' : 'Meta Pixel: تعذر الفحص', false);
+      setPill(capiPill, en ? 'Conversions API: Unavailable' : 'Conversions API: تعذر الفحص', false);
+      setPill(waPill, en ? 'WhatsApp Cloud API: Unavailable' : 'WhatsApp Cloud API: تعذر الفحص', false);
+      return;
+    }
+
+    setPill(
+      pixelPill,
+      enabled && pixelId
+        ? (en ? `Meta Pixel: Active (${pixelId})` : `Meta Pixel: مفعّل (${pixelId})`)
+        : (en ? 'Meta Pixel: Not configured' : 'Meta Pixel: غير مفعّل'),
+      enabled && pixelId,
+    );
+    setPill(
+      capiPill,
+      capiEnabled
+        ? (en ? 'Conversions API: Active' : 'Conversions API: مفعّل')
+        : (en ? 'Conversions API: Not configured' : 'Conversions API: غير مفعّل'),
+      capiEnabled,
+    );
+    setPill(
+      waPill,
+      whatsapp
+        ? (en ? 'WhatsApp Cloud API: Active' : 'WhatsApp Cloud API: مفعّل')
+        : (en ? 'WhatsApp Cloud API: Optional (Not configured)' : 'WhatsApp Cloud API: اختياري (غير مفعّل)'),
+      whatsapp,
+    );
+  }
+
+  async function loadMetaIntegrationStatus() {
+    const version = ++metaIntegrationVersion;
+    metaIntegrationState = { loaded: false, enabled: false, pixelId: '', capiEnabled: false, whatsapp: false, error: false };
+    renderMetaIntegrationStatus();
+    try {
+      const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(5000)
+        : undefined;
+      const [metaRes, waRes] = await Promise.all([
+        fetch('/api/commerce-events', signal ? { signal } : undefined),
+        fetch('/api/order-notifications', signal ? { signal } : undefined),
+      ]);
+      if (version !== metaIntegrationVersion) return;
+      const metaData = metaRes && metaRes.ok ? await metaRes.json().catch(() => null) : null;
+      const waData = waRes && waRes.ok ? await waRes.json().catch(() => null) : null;
+      metaIntegrationState = {
+        loaded: true,
+        enabled: Boolean(metaData?.enabled && metaData?.pixelId),
+        pixelId: typeof metaData?.pixelId === 'string' ? metaData.pixelId.trim() : '',
+        capiEnabled: Boolean(metaData?.capiEnabled),
+        whatsapp: Boolean(waData?.whatsapp),
+        error: !metaData && !waData,
+      };
+    } catch (_) {
+      if (version !== metaIntegrationVersion) return;
+      metaIntegrationState = { loaded: true, enabled: false, pixelId: '', capiEnabled: false, whatsapp: false, error: true };
+    }
+    renderMetaIntegrationStatus();
+  }
+
+  $('#copyMetaCatalogUrlBtn')?.addEventListener('click', async () => {
+    const feedInput = $('#metaCatalogFeedUrl');
+    if (feedInput) {
+      feedInput.value = META_CATALOG_FEED_URL;
+      try { feedInput.select?.(); } catch (_) {}
+    }
+    let copied = false;
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(META_CATALOG_FEED_URL);
+        copied = true;
+      }
+    } catch (_) {}
+    if (!copied && typeof document?.execCommand === 'function') {
+      try { copied = Boolean(document.execCommand('copy')); } catch (_) {}
+    }
+    metaCatalogCopied = true;
+    renderMetaIntegrationStatus();
+    clearTimeout(metaCatalogCopiedTimer);
+    metaCatalogCopiedTimer = setTimeout(() => {
+      metaCatalogCopied = false;
+      renderMetaIntegrationStatus();
+    }, 2200);
+    window.RoohUtils?.showToast?.(
+      adminLang === 'ar' ? 'تم نسخ رابط الكتالوج' : 'Catalog URL copied',
+    );
+  });
 
   function loadTrafficAnalytics() {
     if (!document.body.classList.contains('admin-authenticated') || trafficRequest) return;

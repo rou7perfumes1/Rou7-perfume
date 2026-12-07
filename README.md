@@ -73,3 +73,27 @@
 اربط رقم المتجر بمنصة WhatsApp Business Platform. أنشئ قالب Utility بالنسختين `ar` و`en_US` ومتغيرين بالترتيب هما رقم الطلب وإجمالي الدفع عند الاستلام بالجنيه. مثال عربي للقالب «استلمنا طلبك رقم {{1}} من رُوح للعطور. إجمالي الدفع عند الاستلام {{2}} جنيه مصري. شكرًا لاختيارك رُوح.» [قوالب Meta](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
 
 بعد اعتماد القالب، أضف `WHATSAPP_ACCESS_TOKEN` كسر لخادم Vercel و`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_ORDER_TEMPLATE` إلى بيئة Production، ثم أعد النشر. خيار الموافقة يظهر في Checkout عند تهيئة الإرسال لمسار شحن بوسطة التلقائي. حالة قبول الإرسال تظهر في تفاصيل الطلب داخل لوحة الإدارة. [WhatsApp Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+
+
+## تفعيل Meta Ads وConversions API وكتالوج المنتجات
+
+يدعم المتجر الربط الكامل مع **Meta Pixel** و**Conversions API (CAPI)** على المتجر (`index.html` و`product.html`)، بالإضافة إلى تغذية كتالوج منتجات تلقائية بصيغة RSS 2.0 XML مع تحويل الصور إلى `800×800 JPEG` تلقائيًا دون التأثير على سرعة تصفح المتجر، وتتبّع نقرات الواتساب (`Contact`).
+
+1. **ترحيل قاعدة البيانات:** نفّذ الترحيل [مزامنة عناصر الطلبات لـ Meta](supabase/meta-commerce-sync.sql) على مشروع Supabase بعد ترحيلات الإشعارات السابقة لإدراج معرّف المنتج (`id`) مع كل عنصر طلب.
+2. **متغيرات البيئة في Vercel (`Production`):**
+   - `META_PIXEL_ID`: معرّف Meta Pixel المكون من 10 إلى 20 رقمًا (من **Meta Events Manager → Data Sources**).
+   - `META_CAPI_TOKEN` *(نوع Secret/Sensitive)*: رمز وصول System User / Conversions API لإرسال الأحداث من الخادم (`CAPI`) ومنع فقدان إشارات iOS ومانعات الإعلانات.
+   - `META_TEST_EVENT_CODE` *(اختياري ومؤقت)*: رمز الاختبار من تبويب **Test Events** في **Meta Events Manager** للتحقق من وصول أحداث المتصفح والخادم وتطابق `event_id` ثم يُحذف قبل الإطلاق الكامل.
+3. **أحداث القمع والتحويل والتطابق التلقائي (`Event Deduplication`):**
+   - يرسل المتصفح عبر `store-events.js` + `POST /api/commerce-events` الأحداث التالية مع معرّف UUID مشترك: `PageView`، `ViewContent`، `AddToCart`، `InitiateCheckout` (مع منع التكرار عند الانتقال للدفع)، `Search`، و`Contact` (`contact_channel = whatsapp`) مع إبقاء `_fbp` و`_fbc` من `?fbclid=`.
+   - حدث `Purchase` يُرسل حصريًا من الخادم عبر `/api/order-notifications` بقيمة **إجمالي العطور فقط (`total` EGP دون رسوم الشحن)** ومعرّف التطابق `pur_<order_number>` مطابقًا لحدث المتصفح `fbq('track', 'Purchase', ..., { eventID: 'pur_' + orderNumber })`، مع تجزئة الهاتف والاسم والمدينة بـ `SHA-256`.
+4. **ربط كتالوج المنتجات في Meta Commerce Manager:**
+   - افتح **Meta Commerce Manager → Catalog → Data Sources → Data Feed** وأضف رابط التغذية التلقائي:
+     `https://rou7-perfumes.vercel.app/catalog.xml`
+   - يوفّر الرابط منتجات المتجر بعملة `EGP` وتحديثات المخزون والأسعار المخفّضة وعطر اليوم تلقائيًا، كما يحوّل الصور عبر `/catalog-image/<id>.jpg`. يمكن نسخ الرابط مباشرة من لوحة الإدارة داخل قسم **تحليلات الزيارات** (`#traffic-panel`).
+5. **التحقق من ملكية النطاق (Domain Verification):**
+   - من **Meta Business Settings → Brand Safety & Suitability → Domains** أضف النطاق `rou7-perfumes.vercel.app` واختر التحقق عبر سجل **DNS `TXT`** (`facebook-domain-verification=...`) لدى مزود النطاق، ثم اضغط **Verify Domain** وأسند البيكسل في **Connected Assets**.
+6. **إنشاء الجماهير المخصصة وإعادة الاستهداف (Custom Audiences):**
+   - في **Meta Audiences → Create Custom Audience → Website**:
+     - **جمهور المتروكين (`AddToCart` بدون شراء):** **Include** زوار حدث `AddToCart` (آخر 14–30 يومًا) ثم **Exclude** زوار حدث `Purchase` (آخر 30–180 يومًا).
+     - يمكن كذلك إنشاء جماهير إضافية لأحداث `ViewContent` و`InitiateCheckout` و`Contact` (`contact_channel = whatsapp`) لاستبعاد المشترين وتحسين إعلانات التحويل والواتساب.
