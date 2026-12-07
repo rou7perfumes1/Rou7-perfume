@@ -6,7 +6,8 @@ const vm = require('node:vm');
 
 const window = {};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'perfume-i18n.js'), 'utf8'), { window });
-const { getLocalizedProduct, translateDesc } = window.PerfumeI18n;
+const { getLocalizedProduct, translateDesc, translateNotes } = window.PerfumeI18n;
+const { getLevels } = require('../scent-pyramid.js');
 const id = '87f7e3c3-7263-4212-8cde-c13ac928e4b1';
 
 test('saved copy and notes take priority over a known fragrance description', () => {
@@ -50,4 +51,22 @@ test('English mode strips Arabic product subtitle and translates mixed Arabic to
   assert.match(en.middle_notes, /Lavender.*White floral.*Warm spices/);
   assert.match(en.base_notes, /Ambrox.*Frankincense.*Guaiac wood/);
   assert.doesNotMatch(en.desc, /[\u0600-\u06FF]/);
+
+  assert.equal(translateNotes('لافندر، سيترون، لبان، برتقال صقلي', 'en'), 'Lavender, Citron, Frankincense, Sicilian Orange');
+  const pyramidLevels = getLevels(
+    {},
+    {
+      top_notes: 'برغموت منعش، فلفل وردي، هيل',
+      middle_notes: 'لافندر، زهور بيضاء، توابل دافئة',
+      base_notes: 'أخشاب عطرية، مسك فاخر، عنبر دافئ',
+    },
+    'en',
+    translateNotes
+  );
+  for (const level of pyramidLevels) {
+    for (const item of level) {
+      assert.doesNotMatch(item.label, /[\u0600-\u06FF]/, `Pyramid note "${item.label}" must be translated in English`);
+    }
+  }
+  assert.equal(pyramidLevels[1][0].label, 'Lavender');
 });

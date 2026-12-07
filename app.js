@@ -2764,7 +2764,7 @@
     const levels = pyramid.getLevels(product, meta, currentLang, window.PerfumeI18n?.translateNotes);
     if (!levels.some(notes => notes.length)) return '';
     const copy = currentLang === 'ar'
-      ? [['قمة العطر', 'أول 15 دقيقة'], ['قلب العطر', '15 دقيقة إلى 3 ساعات'], ['قاعدة العطر', '3 ساعات وأكثر']]
+      ? [['قمة العطر', 'أول ١٥ دقيقة'], ['قلب العطر', '١٥ دقيقة إلى ٣ ساعات'], ['قاعدة العطر', '٣ ساعات وأكثر']]
       : [['Top', 'First 15 min'], ['Heart', '15 min to 3 h'], ['Base', '3 h and more']];
     const colors = ['#b16e23', '#a96072', '#855331'];
 

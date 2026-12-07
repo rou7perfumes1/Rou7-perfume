@@ -294,15 +294,86 @@
     'animalic notes': 'نوتات عنبرية حيوانية',
     'solar notes': 'نوتات شمسية دافئة',
     'powdery notes': 'نوتات بودرية ناعمة',
-    'mineral notes': 'نوتات معدنية'
+    'mineral notes': 'نوتات معدنية',
+    'citron': 'سيترون',
+    'sicilian orange': 'برتقال صقلي',
+    'calabrian bergamot': 'برغموت كالابريا',
+    'sicilian lemon': 'ليمون صقلي',
+    'ambrox': 'أمبروكس'
+  };
+
+  const EXTRA_AR_TO_EN = {
+    'لافندر': 'Lavender',
+    'لافندر (خزامى)': 'Lavender',
+    'لافندر خزامى': 'Lavender',
+    'خزامى': 'Lavender',
+    'سيترون': 'Citron',
+    'برتقال صقلي': 'Sicilian Orange',
+    'ليمون صقلي': 'Sicilian Lemon',
+    'برغموت كالابريا': 'Calabrian Bergamot',
+    'برغموت منعش': 'Fresh Bergamot',
+    'لبان': 'Frankincense',
+    'لبان الذكر': 'Frankincense',
+    'لبان شرقي': 'Oriental Frankincense',
+    'بخور فاخر': 'Incense',
+    'زهور بيضاء': 'White Floral',
+    'توابل دافئة': 'Warm Spices',
+    'توابل عطرية': 'Aromatic Spices',
+    'توابل منعشة': 'Fresh Spices',
+    'أخشاب عطرية': 'Aromatic Woods',
+    'عنبر دافئ': 'Warm Amber',
+    'عنبر الحوت': 'Ambergris',
+    'مسك فاخر': 'Fine Musk',
+    'مسك أبيض': 'White Musk',
+    'فانيليا ناعمة': 'Vanilla',
+    'جلود فاخرة': 'Leather',
+    'عود ملكي': 'Royal Oud',
+    'خشب الصندل': 'Sandalwood',
+    'خشب الأرز': 'Cedarwood',
+    'خشب الغاياك': 'Guaiac Wood',
+    'خشب العنبر': 'Amberwood',
+    'خشب البتولا': 'Birchwood',
+    'زهر البرتقال': 'Orange Blossom',
+    'زهر الكرز': 'Cherry Blossom',
+    'زهر الكرز (ساكورا)': 'Cherry Blossom',
+    'زهر الكرز ساكورا': 'Cherry Blossom',
+    'شجر التنوب': 'Fir',
+    'فلفل وردي': 'Pink Pepper',
+    'تبغ فاخر': 'Tobacco',
+    'تبغ يوناني': 'Greek Tobacco',
+    'تبغ إسباني': 'Spanish Tobacco',
+    'طحلب السنديان': 'Oakmoss',
+    'طحلب السنديان (أوكموس)': 'Oakmoss',
+    'نوتات بحرية': 'Marine Notes',
+    'نوتات مائية': 'Aquatic Notes',
+    'حمضيات منعشة': 'Fresh Citruses',
+    'حبوب التونكا': 'Tonka Bean',
+    'كشمش أسود': 'Black Currant',
+    'ورد تركي': 'Turkish Rose',
+    'كرز حلو': 'Sweet Cherry',
+    'سكر مكرمل': 'Caramelized Sugar',
+    'دخان معتق': 'Aged Smoke',
+    'جلد سويدي مخملي': 'Suede',
+    'روم فاخر': 'Rum',
+    'نجيل الهند (فيتيفر)': 'Vetiver',
+    'أمبروكسان نقي': 'Ambroxan',
+    'شاي أسود صيني': 'Chinese Black Tea',
+    'زنجبيل نيجيري': 'Nigerian Ginger',
+    'قرفة سيلانية': 'Ceylon Cinnamon'
   };
 
   // Reverse mapping (Arabic to English)
   const NOTES_AR_TO_EN = {};
   for (const [en, ar] of Object.entries(NOTES_EN_TO_AR)) {
+    const labelEn = en.charAt(0).toUpperCase() + en.slice(1);
     const cleanAr = ar.replace(/[\(\)]/g, '').trim();
-    NOTES_AR_TO_EN[ar.toLowerCase()] = en.charAt(0).toUpperCase() + en.slice(1);
-    NOTES_AR_TO_EN[cleanAr.toLowerCase()] = en.charAt(0).toUpperCase() + en.slice(1);
+    const baseAr = ar.replace(/\s*\([^)]*\)/g, '').trim();
+    NOTES_AR_TO_EN[ar.toLowerCase()] = labelEn;
+    NOTES_AR_TO_EN[cleanAr.toLowerCase()] = labelEn;
+    if (baseAr) NOTES_AR_TO_EN[baseAr.toLowerCase()] = labelEn;
+  }
+  for (const [ar, en] of Object.entries(EXTRA_AR_TO_EN)) {
+    NOTES_AR_TO_EN[ar.toLowerCase()] = en;
   }
 
   // ── 3. Helper: Normalize lookup strings ──────────────────────────────────────
@@ -540,79 +611,9 @@
       ? (product.latin || (known ? known.name_en : ''))
       : '';
 
-    const MIXED_AR_NOTE_FIXES = {
-      'لافندر': 'Lavender',
-      'لافندر (خزامى)': 'Lavender',
-      'لافندر خزامى': 'Lavender',
-      'خزامى': 'Lavender',
-      'سيترون': 'Citron',
-      'برتقال صقلي': 'Sicilian Orange',
-      'ليمون صقلي': 'Sicilian Lemon',
-      'برغموت كالابريا': 'Calabrian Bergamot',
-      'برغموت منعش': 'Fresh Bergamot',
-      'لبان': 'Frankincense',
-      'لبان الذكر': 'Frankincense',
-      'لبان شرقي': 'Oriental Frankincense',
-      'بخور فاخر': 'Incense',
-      'زهور بيضاء': 'White Floral',
-      'توابل دافئة': 'Warm Spices',
-      'توابل عطرية': 'Aromatic Spices',
-      'توابل منعشة': 'Fresh Spices',
-      'أخشاب عطرية': 'Aromatic Woods',
-      'عنبر دافئ': 'Warm Amber',
-      'عنبر الحوت': 'Ambergris',
-      'مسك فاخر': 'Fine Musk',
-      'مسك أبيض': 'White Musk',
-      'فانيليا ناعمة': 'Vanilla',
-      'جلود فاخرة': 'Leather',
-      'عود ملكي': 'Royal Oud',
-      'خشب الصندل': 'Sandalwood',
-      'خشب الأرز': 'Cedarwood',
-      'خشب الغاياك': 'Guaiac Wood',
-      'خشب العنبر': 'Amberwood',
-      'خشب البتولا': 'Birchwood',
-      'زهر البرتقال': 'Orange Blossom',
-      'زهر الكرز': 'Cherry Blossom',
-      'زهر الكرز (ساكورا)': 'Cherry Blossom',
-      'زهر الكرز ساكورا': 'Cherry Blossom',
-      'شجر التنوب': 'Fir',
-      'فلفل وردي': 'Pink Pepper',
-      'تبغ فاخر': 'Tobacco',
-      'تبغ يوناني': 'Greek Tobacco',
-      'تبغ إسباني': 'Spanish Tobacco',
-      'طحلب السنديان': 'Oakmoss',
-      'طحلب السنديان (أوكموس)': 'Oakmoss',
-      'نوتات بحرية': 'Marine Notes',
-      'نوتات مائية': 'Aquatic Notes',
-      'حمضيات منعشة': 'Fresh Citruses',
-      'حبوب التونكا': 'Tonka Bean',
-      'كشمش أسود': 'Black Currant',
-      'ورد تركي': 'Turkish Rose',
-      'كرز حلو': 'Sweet Cherry',
-      'سكر مكرمل': 'Caramelized Sugar',
-      'دخان معتق': 'Aged Smoke',
-      'جلد سويدي مخملي': 'Suede',
-      'روم فاخر': 'Rum',
-      'نجيل الهند (فيتيفر)': 'Vetiver',
-    };
-
     function sanitizeLocalizedNotesStr(str) {
       if (!str || isAr || !/[\u0600-\u06FF]/.test(str)) return str;
-      return String(str)
-        .split(/\s*[,،/؛|]+\s*/)
-        .filter(Boolean)
-        .map(token => {
-          const clean = token.trim();
-          const lower = clean.toLowerCase();
-          if (MIXED_AR_NOTE_FIXES[lower]) return MIXED_AR_NOTE_FIXES[lower];
-          if (MIXED_AR_NOTE_FIXES[clean]) return MIXED_AR_NOTE_FIXES[clean];
-          const translated = translateNotes(clean, 'en');
-          if (!/[\u0600-\u06FF]/.test(translated)) return translated;
-          const noParen = clean.replace(/\s*\([^)]*\)/g, '').trim();
-          if (MIXED_AR_NOTE_FIXES[noParen]) return MIXED_AR_NOTE_FIXES[noParen];
-          return translateNotes(noParen, 'en');
-        })
-        .join(', ');
+      return translateNotes(str, 'en');
     }
 
     function localizedNotes(key) {

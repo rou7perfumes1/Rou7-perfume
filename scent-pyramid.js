@@ -35,6 +35,8 @@
 
   const translations = new Map(Object.entries({
     'oak moss': { ar: 'طحلب البلوط', en: 'Oakmoss' },
+    'لافندر': { ar: 'لافندر', en: 'Lavender' },
+    'خزامى': { ar: 'خزامى', en: 'Lavender' },
     'سيترون': { en: 'Citron' },
     'برتقال صقلي': { en: 'Sicilian orange' },
     'شاي أسود صيني': { en: 'Chinese black tea' },
