@@ -614,14 +614,14 @@ html[dir="ltr"] dialog.store-menu[open] {
 
 @media (max-width: 760px) {
   .site-header .header-inner {
-    block-size: 6.5rem !important;
-    height: 6.5rem !important;
+    block-size: 6rem !important;
+    height: 6rem !important;
   }
 
   .site-header .header-inner .brand-logo {
-    block-size: 5.5rem !important;
-    height: 5.5rem !important;
-    max-width: 200px !important;
+    block-size: 4.875rem !important;
+    height: 4.875rem !important;
+    max-width: 175px !important;
   }
 
   /* Mobile: on scroll the header slides away and folds into a floating button (opposite WhatsApp)
