@@ -526,3 +526,36 @@ input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; }
 .ml-curve line { stroke: var(--line); stroke-width: 1; }
 .ml-curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .curve-axis { display: flex; justify-content: space-between; }
+/* Products: completeness under each card, the store card preview in the editor, and margin bars per size. */
+.complete { display: grid; gap: 4px; }
+.complete-track { display: block; block-size: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; }
+.complete-track i { display: block; block-size: 100%; background: var(--amber); }
+.complete.full .complete-track i { background: var(--mint); }
+.complete small { color: var(--muted); font-size: .75rem; }
+.product-card-main .thumb-empty { background: transparent; border: 1.5px dashed var(--line); }
+.store-preview { display: grid; gap: 8px; }
+.preview-card { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 12px; border-radius: var(--radius-sm); background: var(--field); }
+.preview-pic { inline-size: 100%; block-size: 120px; display: grid; place-items: center; border-radius: var(--radius-sm); background: #F6F1EA; overflow: hidden; }
+.preview-pic img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.preview-pic .muted { color: #8A7B6B; }
+.preview-card strong { color: var(--ink-strong); overflow-wrap: anywhere; }
+.preview-price { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+.preview-card .chips { justify-content: center; }
+@media (min-width: 1100px) {
+  .product-form { display: grid; grid-template-columns: minmax(0, 1fr) 260px; column-gap: 16px; align-items: start; }
+  .product-form > * { grid-column: 1; }
+  .product-form > .store-preview { grid-column: 2; grid-row: 2 / span 5; position: sticky; inset-block-start: 16px; }
+}
+.margins { display: grid; gap: 14px; }
+.margin-key { display: flex; flex-wrap: wrap; gap: 12px; }
+.margin-key span { display: inline-flex; align-items: center; gap: 6px; }
+.margin-key span::before { content: ''; inline-size: 10px; block-size: 10px; border-radius: 3px; }
+.margin-row { display: grid; gap: 6px; }
+.margin-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.margin-head .gain { color: var(--mint); font-weight: 600; }
+.margin-head .loss { color: #FFBDB3; font-weight: 600; }
+.margin-bar { display: flex; gap: 2px; block-size: 12px; border-radius: 6px; overflow: hidden; }
+.margin-bar span { flex: 1 1 0; }
+.margin-bar .cost, .margin-key .cost::before { background: rgba(247, 240, 232, .45); }
+.margin-bar .pack, .margin-key .pack::before { background: var(--amber); }
+.margin-bar .profit, .margin-key .profit::before { background: var(--mint); }

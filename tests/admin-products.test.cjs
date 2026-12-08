@@ -82,3 +82,21 @@ test('size kind follows the database rule', () => {
   assert.equal(sizeKind({ size: '100 مل' }), 'full');
   assert.equal(sizeKind({ size: '50 مل', kind: 'full' }), 'full');
 });
+
+test('products: completeness checks and margin shares', () => {
+  const { completeness, marginParts } = require('../admin/products.js');
+  const bare = { id: 'a', notes: '', product_variants: [] };
+  assert.deepEqual(completeness(bare, new Set()).missing, ['image', 'latin', 'sizes', 'cost', 'family']);
+  const full = { id: 'b', image_url: '/x.png', latin: 'Oud', product_variants: [{ status: 'active', price: 100 }],
+    notes: JSON.stringify({ main_accord: 'woody', cost_price: { sizes: { 'إزازة كاملة': 900 } } }) };
+  assert.equal(completeness(full, new Set()).done, 5);
+  const decant = { ...full, id: 'c', notes: JSON.stringify({ main_accord: 'woody' }) };
+  assert.deepEqual(completeness(decant, new Set()).missing, ['cost']);
+  assert.deepEqual(completeness(decant, new Set(['c'])).missing, []);
+  assert.deepEqual(completeness({ ...decant, notes: 'نص قديم' }, new Set(['c'])).missing, ['family']);
+  const p = marginParts({ price: 200, ml_cost: 60, packaging_cost: 20 });
+  assert.equal(p.cost, 0.3); assert.equal(p.pack, 0.1); assert.equal(p.profit, 0.6); assert.equal(p.loss, false);
+  const l = marginParts({ price: 100, ml_cost: 100, packaging_cost: 25 });
+  assert.equal(l.loss, true); assert.equal(l.profit, 0); assert.equal(l.cost, 0.8);
+  assert.equal(marginParts({ price: 0 }), null);
+});

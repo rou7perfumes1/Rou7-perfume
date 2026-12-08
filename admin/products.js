@@ -97,7 +97,35 @@
     return list.filter(v => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
   }
 
-  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL };
+  // What a product still lacks for the store: photo, English name, a priced size, a purchase cost, a scent family.
+  // Cost counts when a full-bottle cost is saved or a decant bottle is registered (withBottles has its id).
+  const CHECKS = { image: 'صورة', latin: 'اسم إنجليزي', sizes: 'سعر', cost: 'تكلفة', family: 'عائلة عطرية' };
+  function completeness(p, withBottles) {
+    const notes = parseNotes(p.notes);
+    const cost = notes.cost_price;
+    const costSaved = num(cost) > 0 || num(cost?.amount) > 0 || Object.values(cost?.sizes || {}).some(v => num(v) > 0);
+    const ok = {
+      image: Boolean(String(p.image_url || '').trim()),
+      latin: Boolean(String(p.latin || '').trim()),
+      sizes: (p.product_variants || []).some(v => v.status !== 'archived' && Number(v.price) > 0) || Number(p.price) > 0,
+      cost: costSaved || Boolean(withBottles?.has(p.id)),
+      family: noteFamilies(notes).length > 0,
+    };
+    const missing = Object.keys(CHECKS).filter(k => !ok[k]);
+    return { done: Object.keys(CHECKS).length - missing.length, total: Object.keys(CHECKS).length, missing };
+  }
+
+  // A size's selling price split into perfume cost, packaging and profit, as shares of the price (a loss shows as profit 0, loss > 0).
+  function marginParts(m) {
+    const price = Number(m.price) || 0;
+    if (!(price > 0)) return null;
+    const cost = Math.max(0, Number(m.ml_cost) || 0), pack = Math.max(0, Number(m.packaging_cost) || 0);
+    const profit = price - cost - pack;
+    const base = Math.max(price, cost + pack);
+    return { cost: cost / base, pack: pack / base, profit: Math.max(0, profit) / base, loss: profit < 0 };
+  }
+
+  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, CHECKS };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -117,30 +145,56 @@
   });
 
   async function renderList(root) {
-    const rows = await api(`products?select=${SELECT}&name=not.like.__system_*&order=sort_order.asc.nullslast,created_at.desc`);
+    const [rows, bottles] = await Promise.all([
+      api(`products?select=${SELECT}&name=not.like.__system_*&order=sort_order.asc.nullslast,created_at.desc`),
+      api('source_bottles?select=product_id&status=eq.active').catch(() => []),
+    ]);
+    const withBottles = new Set(bottles.map(b => b.product_id));
+    for (const p of rows) p.check = completeness(p, withBottles);
     const search = h('input', { type: 'search', placeholder: 'دوّر بالاسم العربي أو الإنجليزي', 'aria-label': 'بحث في المنتجات' });
-    const filter = h('select', { 'aria-label': 'فلتر المنتجات' }, options([['all', 'كل المنتجات'], ['hidden', 'فيها أحجام مخفية'], ['out', 'مش متاحة للبيع']], 'all'));
+    const FILTERS = [['all', 'الكل', () => true],
+      ['image', 'من غير صورة', p => p.check.missing.includes('image')],
+      ['cost', 'من غير تكلفة', p => p.check.missing.includes('cost')],
+      ['family', 'من غير عائلة', p => p.check.missing.includes('family')],
+      ['hidden', 'فيها أحجام مخفية', p => liveVariants(p).some(v => v.status === 'hidden')],
+      ['out', 'مش متاحة للبيع', p => p.in_stock === false]];
+    let picked = 'all';
+    const filter = h('div', { class: 'status-chips', role: 'group', 'aria-label': 'فلتر المنتجات' });
+    for (const [key, label, test] of FILTERS) {
+      const n = rows.filter(test).length;
+      if (!n && key !== 'all') continue;
+      const b = h('button', { type: 'button', class: 'status-chip', 'aria-pressed': String(key === picked) }, label, h('b', {}, n));
+      b.addEventListener('click', () => { picked = key; for (const x of filter.children) x.setAttribute('aria-pressed', String(x === b)); draw(); });
+      filter.append(b);
+    }
     const list = h('div', { class: 'product-grid' });
 
     function draw() {
       const q = search.value.trim().toLowerCase();
       const shown = rows.filter(p => {
         if (q && !`${p.name} ${p.latin || ''}`.toLowerCase().includes(q)) return false;
-        if (filter.value === 'hidden') return liveVariants(p).some(v => v.status === 'hidden');
-        if (filter.value === 'out') return p.in_stock === false;
-        return true;
+        return FILTERS.find(([key]) => key === picked)[2](p);
       });
       list.replaceChildren(...(shown.length ? shown.map(productRow) : [h('p', { class: 'empty' }, 'مفيش منتجات بالبحث ده.')]));
     }
     search.addEventListener('input', draw);
-    filter.addEventListener('change', draw);
     draw();
 
     root.append(
       h('div', { class: 'page-head' }, h('h1', {}, `المنتجات (${rows.length})`), h('a', { class: 'btn primary', href: '#products/new' }, 'منتج جديد')),
-      h('div', { class: 'toolbar' }, search, filter),
+      filter,
+      h('div', { class: 'toolbar' }, search),
       list,
     );
+  }
+
+  // Five checks as one short bar; what is missing is spelled out next to it, not only in colour.
+  function completeBar(c) {
+    const bar = h('span', { class: `complete${c.done === c.total ? ' full' : ''}` },
+      h('span', { class: 'complete-track', 'aria-hidden': 'true' }, h('i')),
+      h('small', {}, c.done === c.total ? 'كامل' : `ناقص: ${c.missing.map(k => CHECKS[k]).join('، ')}`));
+    bar.firstChild.firstChild.style.inlineSize = `${Math.round((c.done / c.total) * 100)}%`;
+    return bar;
   }
 
   function productRow(p) {
@@ -171,7 +225,8 @@
           h('span', { class: 'chips' }, variants.map(v => h('span', { class: `chip${v.status === 'hidden' ? ' hidden-size' : ''}`, title: v.status === 'hidden' ? 'مخفي' : null }, v.label))),
           h('span', { class: 'price' },
             prices.length ? h('span', { class: 'num' }, prices.length > 1 ? `من ${money(Math.min(...prices))}` : money(prices[0])) : null,
-            p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null))),
+            p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null),
+          p.check ? completeBar(p.check) : null)),
       h('div', { class: 'product-card-actions' },
         h('a', { class: 'btn small', href: edit }, 'تعديل'),
         h('a', { class: 'btn small ghost', href: `#products/new/${encodeURIComponent(p.id)}` }, 'تكرار'),
@@ -334,10 +389,30 @@
     }
     drawSizes();
 
-    const form = h('form', { class: 'stack', novalidate: true },
+    // The store card as a shopper sees it, redrawn on every keystroke. Only shown sizes count, like the store.
+    const preview = h('aside', { class: 'store-preview panel glass', 'aria-label': 'معاينة الكارت في المتجر' });
+    const previewSrc = imageUrl(product?.image_url);
+    function drawPreview() {
+      const shown = sizes.filter(s => !s.hidden && String(s.size).trim());
+      const prices = shown.map(s => num(s.sale_price) || num(s.price)).filter(n => n > 0);
+      const sale = shown.some(s => num(s.sale_price) > 0);
+      preview.replaceChildren(
+        h('span', { class: 'muted small' }, 'زي ما العميل هيشوفه'),
+        h('div', { class: 'preview-card' },
+          h('div', { class: 'preview-pic' }, previewSrc ? h('img', { src: previewSrc, alt: '' }) : h('span', { class: 'muted small' }, 'من غير صورة')),
+          h('strong', {}, nameInput.value.trim() || 'اسم العطر'),
+          latinInput.value.trim() ? h('span', { class: 'muted small', dir: 'ltr' }, latinInput.value.trim()) : null,
+          h('span', { class: 'preview-price' }, prices.length ? (prices.length > 1 ? `من ${money(Math.min(...prices))}` : money(prices[0])) : '—',
+            sale ? h('span', { class: 'pill warn' }, 'خصم') : null),
+          h('span', { class: 'chips' }, shown.map(s => h('span', { class: 'chip' }, String(s.size).trim()))),
+          inStock.checked ? null : h('span', { class: 'pill off' }, 'مش متاح')));
+    }
+
+    const form = h('form', { class: 'stack product-form', novalidate: true },
       h('div', { class: 'page-head' },
         h('h1', {}, copyOf ? `نسخة من ${source.name}` : isNew ? 'منتج جديد' : product.name),
         h('a', { href: '#products' }, 'رجوع للمنتجات')),
+      preview,
       h('section', { class: 'panel glass' },
         h('h2', {}, 'البيانات الأساسية'),
         h('div', { class: 'form-grid' },
@@ -414,6 +489,10 @@
       }
     });
 
+    form.addEventListener('input', drawPreview);
+    form.addEventListener('change', drawPreview);
+    form.addEventListener('click', event => { if (event.target.closest('button[type="button"]')) setTimeout(drawPreview); });
+    drawPreview();
     root.append(form);
     drawInventory(decantBox, marginBox, product, isNew);
   }
@@ -497,20 +576,29 @@
       h('div', { class: 'size-actions' }, addBtn, addError),
     );
 
+    // One bar per size: perfume cost, packaging and profit as parts of the selling price, numbers spelled out under it.
+    const marginRow = m => {
+      const costKnown = Number(m.ml_cost) > 0;
+      const parts = costKnown ? marginParts(m) : null;
+      const bar = h('div', { class: 'margin-bar', 'aria-hidden': 'true' });
+      if (parts) {
+        for (const [key, share] of [['cost', parts.cost], ['pack', parts.pack], ['profit', parts.profit]]) {
+          if (!(share > 0)) continue;
+          const seg = h('span', { class: key });
+          seg.style.flexGrow = String(share);
+          bar.append(seg);
+        }
+      }
+      return h('div', { class: 'margin-row' },
+        h('div', { class: 'margin-head' }, h('strong', {}, `${m.label} · ${money(m.price)}`),
+          costKnown ? h('span', { class: parts?.loss ? 'loss' : 'gain' }, parts?.loss ? `خسارة ${money(-Number(m.margin))}` : `ربح ${money(m.margin)}${m.margin_percent !== null ? ` · ${Number(m.margin_percent)}%` : ''}`)
+            : h('span', { class: 'pill warn' }, 'ناقص سعر الشراء')),
+        parts ? bar : null,
+        costKnown ? h('div', { class: 'muted small' }, `العطر ${money(m.ml_cost)} · التغليف ${money(m.packaging_cost)}`) : null);
+    };
     marginBox.replaceChildren(margins.length
-      ? h('table', { class: 'sizes-table' },
-        h('thead', {}, h('tr', {}, ['الحجم', 'سعر البيع', 'تكلفة العطر', 'التغليف', 'الربح', 'النسبة'].map(t => h('th', { scope: 'col' }, t)))),
-        h('tbody', {}, margins.map(m => {
-          const costKnown = Number(m.ml_cost) > 0;
-          return h('tr', {},
-            h('td', { 'data-label': 'الحجم' }, m.label),
-            h('td', { 'data-label': 'سعر البيع' }, money(m.price)),
-            h('td', { 'data-label': 'تكلفة العطر' }, costKnown ? money(m.ml_cost) : h('span', { class: 'pill warn' }, 'ناقص سعر الشراء')),
-            h('td', { 'data-label': 'التغليف' }, money(m.packaging_cost)),
-            h('td', { 'data-label': 'الربح' }, costKnown ? h('strong', {}, money(m.margin)) : '—'),
-            h('td', { 'data-label': 'النسبة' }, costKnown && m.margin_percent !== null ? `${Number(m.margin_percent)}%` : '—'),
-          );
-        })))
+      ? h('div', { class: 'margins' }, h('div', { class: 'margin-key muted small' },
+        h('span', { class: 'cost' }, 'تكلفة العطر'), h('span', { class: 'pack' }, 'التغليف'), h('span', { class: 'profit' }, 'الربح')), margins.map(marginRow))
       : h('p', { class: 'empty' }, 'مفيش أحجام.'));
     marginBox.prepend(h('p', { class: 'muted' }, 'محسوب من آخر حفظ: سعر البيع بعد الخصم ناقص تكلفة العطر والتغليف.'));
   }
