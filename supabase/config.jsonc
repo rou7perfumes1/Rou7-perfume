@@ -79,7 +79,7 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql", "./seed-categories.sql", "./seed-inventory.sql"]
+      "sql_paths": ["./seed.sql", "./seed-categories.sql", "./seed-inventory.sql", "./seed-admin.sql"]
     },
 
     "network_restrictions": {
@@ -355,8 +355,8 @@
 
       // Control MFA via App Authenticator (TOTP)
       "totp": {
-        "enroll_enabled": false,
-        "verify_enabled": false
+        "enroll_enabled": true,
+        "verify_enabled": true
       },
 
       // Configure MFA via Phone Messaging

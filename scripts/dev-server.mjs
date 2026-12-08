@@ -38,6 +38,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) return mockApi(req, res);
   let path = decodeURIComponent(url.pathname);
+  if (path === '/admin') path = '/admin/';
   if (path.endsWith('/')) path += 'index.html';
   if (!extname(path)) path += '.html';
   const file = normalize(join(ROOT, path));

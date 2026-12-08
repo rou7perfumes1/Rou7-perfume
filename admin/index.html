@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';">
+  <meta name="theme-color" content="#E3D8C5">
+  <title>لوحة رُوح</title>
+  <link rel="icon" type="image/png" href="/assets/branding/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css?v=1">
+</head>
+<body>
+  <main class="gate" id="gate" hidden>
+    <form class="gate-card glass" id="loginForm" autocomplete="on">
+      <img class="gate-logo" src="/assets/branding/1.svg" alt="رُوح">
+      <h1>دخول لوحة الإدارة</h1>
+      <label>الإيميل<input type="email" name="email" autocomplete="username" required></label>
+      <label>كلمة السر<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit">دخول</button>
+      <p class="form-error" role="alert"></p>
+    </form>
+    <form class="gate-card glass" id="mfaForm" hidden>
+      <img class="gate-logo" src="/assets/branding/1.svg" alt="رُوح">
+      <h1>كود التحقق</h1>
+      <p class="muted" id="mfaHint">اكتب الكود المكوّن من 6 أرقام من تطبيق المصادقة.</p>
+      <img class="mfa-qr" id="mfaQr" alt="QR لتطبيق المصادقة" hidden>
+      <label>الكود<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" required></label>
+      <button class="btn primary" type="submit">تأكيد</button>
+      <p class="form-error" role="alert"></p>
+    </form>
+  </main>
+
+  <div class="shell" id="shell" hidden>
+    <header class="topbar glass">
+      <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="nav">☰</button>
+      <a class="brand" href="#dashboard"><img src="/assets/branding/1.svg" alt="رُوح"></a>
+      <span class="topbar-user" id="userEmail"></span>
+      <button class="btn ghost small" id="signOut" type="button">خروج</button>
+    </header>
+    <nav class="nav glass" id="nav" aria-label="أقسام اللوحة"></nav>
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/constants.js"></script>
+  <script src="/admin-auth.js"></script>
+  <script src="/admin/core.js?v=1"></script>
+  <script src="/admin/dashboard.js?v=1"></script>
+  <script src="/admin/products.js?v=1"></script>
+  <script src="/admin/start.js?v=1"></script>
+</body>
+</html>

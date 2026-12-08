@@ -95,7 +95,7 @@ $function$;
 
 -- Copies notes JSON attributes into the new product columns (BEFORE trigger).
 create or replace function public.rou7_products_attrs_from_notes()
- returns trigger language plpgsql set search_path to ''
+ returns trigger language plpgsql security definer set search_path to ''
 as $function$
 declare
   n jsonb;

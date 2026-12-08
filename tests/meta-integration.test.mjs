@@ -1092,6 +1092,7 @@ test('vercel.json configures /catalog.xml and /catalog-image/:id.jpg rewrites, a
   const vercel = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
 
   assert.deepEqual(vercel.rewrites, [
+    { source: '/admin', destination: '/admin/index.html' },
     { source: '/catalog.xml', destination: '/api/meta-catalog' },
     { source: '/catalog-image/:id.jpg', destination: '/api/meta-catalog?image=:id' },
   ]);

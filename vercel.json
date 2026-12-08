@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
     { "source": "/catalog-image/:id.jpg", "destination": "/api/meta-catalog?image=:id" }
   ],
