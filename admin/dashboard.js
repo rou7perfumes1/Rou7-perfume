@@ -64,7 +64,13 @@
     return days === 1 ? 'من يوم' : `من ${days} يوم`;
   }
 
-  const helpers = { periodRange, change, series, boardColumns, ago };
+  // Profit as a share of the sales whose cost is recorded; null when no order has a cost.
+  function margin(summary) {
+    const base = summary.profit + summary.cost;
+    return base > 0 ? Math.round((summary.profit / base) * 100) : null;
+  }
+
+  const helpers = { periodRange, change, series, boardColumns, ago, margin };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -122,6 +128,29 @@
       note ? h('span', { class: 'muted small' }, note) : null);
   }
 
+  // Three-quarter ring like a speed gauge; the filled part is the margin (0 to 100).
+  function gauge(pct) {
+    const r = 46;
+    const c = 2 * Math.PI * r;
+    const arc = c * 0.75;
+    const fill = (Math.max(0, Math.min(100, pct || 0)) / 100) * arc;
+    const ring = (cls, len, extra = {}) => svg('circle', { class: cls, cx: 60, cy: 60, r, 'stroke-dasharray': `${len} ${c}`, transform: 'rotate(135 60 60)', ...extra });
+    return svg('svg', { viewBox: '0 0 120 120', class: 'gauge', 'aria-hidden': 'true' },
+      svg('defs', {}, svg('linearGradient', { id: 'gaugeFill', x1: 0, y1: 1, x2: 1, y2: 0 },
+        svg('stop', { offset: 0, 'stop-color': '#5EE0E8' }), svg('stop', { offset: 1, 'stop-color': '#F2C46B' }))),
+      ring('track', arc),
+      fill > 0 ? ring('value', fill, { stroke: 'url(#gaugeFill)' }) : '');
+  }
+
+  function profitCard(s) {
+    const m = margin(s);
+    return h('div', { class: 'kpi glass gauge-card' },
+      h('div', { class: 'gauge-wrap' }, gauge(m), h('div', { class: 'gauge-text' }, h('strong', {}, m === null ? '—' : `${m}%`), h('span', {}, 'هامش'))),
+      h('span', { class: 'label' }, 'الربح'),
+      h('span', { class: 'value' }, m === null ? '—' : money(s.profit)),
+      h('span', { class: 'muted small' }, s.noCost ? `${s.noCost} طلب من غير تكلفة` : 'بعد تكلفة العطر والتغليف'));
+  }
+
   // Bars = sales, line = number of orders, each on its own scale. Time runs left to right.
   function chart(points, total) {
     const W = 600, H = 180, base = H - 22, top = 8;
@@ -177,10 +206,10 @@
         const { summary: s, prev: p } = data;
         body.replaceChildren(
           h('section', { class: 'kpis', 'aria-label': 'ملخص الفترة' },
-            kpi('المبيعات', money(s.revenue), change(s.revenue, p.revenue)),
+            kpi('المبيعات', money(s.revenue), change(s.revenue, p.revenue), null, 'accent'),
             kpi('الطلبات', s.orders, change(s.orders, p.orders)),
             kpi('متوسط الطلب', money(s.average), change(s.average, p.average)),
-            kpi('الربح', s.noCost === s.orders && s.orders ? '—' : money(s.profit), null, s.noCost ? `${s.noCost} طلب من غير تكلفة` : 'بعد تكلفة العطر والتغليف', 'slate')),
+            profitCard(s)),
           h('div', { class: 'dash-mid' },
             h('section', { class: 'panel glass' },
               h('div', { class: 'page-head' }, h('h2', {}, period === 'today' ? 'المبيعات بالساعة' : 'المبيعات كل يوم'),

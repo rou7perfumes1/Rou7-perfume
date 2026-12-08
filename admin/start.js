@@ -29,6 +29,8 @@
     $('#userEmail').textContent = user?.email || '';
     A.renderNav();
     A.route();
+    // Edge refraction on the floating shell (Chromium); other browsers keep the frosted CSS.
+    window.RoohLiquidGlass?.mount('.topbar, .nav');
   }
 
   // An admin without an authenticator gets one enrolled here: the database only trusts aal2 sessions.

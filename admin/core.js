@@ -128,11 +128,22 @@
   function register(section) { sections.push(section); }
   const go = hash => { location.hash = hash; };
 
+  // Rail icons come from /admin/icons.svg; the symbol id is the section id.
+  function navIcon(id) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `/admin/icons.svg#${id}`);
+    svg.append(use);
+    return svg;
+  }
+
   function renderNav() {
     const nav = $('#nav');
+    const link = (href, id, title, extra = {}) => h('a', { href, 'data-label': title, ...extra }, navIcon(id), h('span', { class: 'nav-label' }, title));
     nav.replaceChildren(
-      ...sections.filter(can).map(s => h('a', { href: `#${s.id}`, 'data-id': s.id }, h('span', { 'aria-hidden': 'true' }, s.icon), s.title)),
-      isAdmin() ? h('a', { class: 'nav-old', href: '/admin.html' }, 'اللوحة القديمة') : null,
+      ...sections.filter(can).map(s => link(`#${s.id}`, s.id, s.title, { 'data-id': s.id })),
+      isAdmin() ? link('/admin.html', 'old', 'اللوحة القديمة', { class: 'nav-old' }) : null,
     );
   }
 

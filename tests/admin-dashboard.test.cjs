@@ -63,3 +63,10 @@ test('dashboard: age in Egyptian Arabic', () => {
   assert.equal(ago(new Date(now - 3 * 3600e3).toISOString(), now), 'من 3 ساعات');
   assert.equal(ago(new Date(now - 2 * 864e5).toISOString(), now), 'من 2 يوم');
 });
+
+test('dashboard: profit margin over the orders that have a cost', () => {
+  const { margin } = require('../admin/dashboard.js');
+  assert.equal(margin({ profit: 300, cost: 700 }), 30);
+  assert.equal(margin({ profit: 0, cost: 0 }), null);
+  assert.equal(margin({ profit: -50, cost: 250 }), -25);
+});

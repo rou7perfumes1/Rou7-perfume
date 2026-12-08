@@ -45,3 +45,16 @@ The owner dislikes the current `/admin` home: it is a static set of tiles that i
 - Tile wording.
 - Bumping the cache-busting `?v=` on `admin.css` and `dashboard.js`.
 - One unit test for the dashboard numbers: period sums, the change percentage, and board grouping.
+
+## Update: glass restyle (owner's reference video)
+The owner asked for the look of a reference video: visionOS-like glass panels over a soft photo of a room.
+- **Background:** `assets/branding/admin-atelier.jpg`, a generated perfume atelier. It is softened with blur and a dark gradient on `body::before`.
+- **Panels:** warm dark frosted glass, white text, 26px corners.
+- **Colors:** one blue (`#4F86F7`) for actions and the current page, mint for good news, amber for waiting.
+- **Navigation:** a floating round icon rail. The icons are in `admin/icons.svg`, and their ids are the section ids. The section name shows on hover and focus, and with the icons in the mobile menu. The top bar is a floating pill.
+- **Liquid glass:** `liquid-glass.js` adds edge refraction to the top bar and the rail on Chromium.
+- **Dashboard:**
+  - The sales tile is the one accent card.
+  - The profit tile is a gauge showing the margin over the orders with a recorded cost (`margin()`, tested).
+- **Store editor:** it keeps its light paper look, because it previews the storefront.
+- **Not done:** badges with counts on the rail icons.
