@@ -10,6 +10,7 @@
     ['men', 'رجالي', 'Men', shop + '&category=men#collection'],
     ['women', 'نسائي', 'Women', shop + '&category=women#collection'],
     ['unisex', 'للجنسين', 'Unisex', shop + '&category=unisex#collection'],
+    ['decants', 'تقسيمات', 'Decants', shop + '&category=decants#collection'],
     ['newest', 'أحدث الإصدارات', 'Latest Release', shop + '&sort=newest#collection'],
     ['bestsellers', 'الأكثر مبيعًا', 'Best Sellers', shop + '&sort=bestsellers#collection'],
     ['brands', 'البراندات', 'Brands', 'index.html?page=brands'],

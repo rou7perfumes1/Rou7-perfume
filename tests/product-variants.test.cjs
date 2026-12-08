@@ -183,3 +183,14 @@ test('resolveHeroProducts renders strictly manually selected is_featured product
   assert.deepEqual(noneSelected.map(p => p.id), ['a-1']);
   assert.deepEqual(resolveHeroProducts([]), []);
 });
+
+test('decantKind tells decant-only, mixed and full-bottle products apart', () => {
+  const { decantKind } = require('../utils.js');
+  const s = (...v) => v.map(size => ({ size, price: 1 }));
+  assert.equal(decantKind(s('5 مل', '10 مل', '30 مل', '50 مل')), 'only');
+  assert.equal(decantKind(s('٥ مل', '100 مل')), 'mixed');
+  assert.equal(decantKind(s('100 مل')), null);
+  assert.equal(decantKind(s('20 مل')), null);
+  assert.equal(decantKind([]), null);
+  assert.equal(decantKind(undefined), null);
+});

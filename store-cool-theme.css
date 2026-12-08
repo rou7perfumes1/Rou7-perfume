@@ -2787,3 +2787,21 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
     clip-path: inset(0 round 34px);
   }
 }
+
+/* Decants only: perfumes sold in 5-50 ml sizes with no full bottle */
+.card-decant-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 6px 0 2px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #0b5d4b;
+  background: rgba(15, 110, 86, .1);
+  border: 1px solid rgba(15, 110, 86, .22);
+}
+.card-decant-pill[hidden] { display: none; }
+#pdpDecantNote { margin: 0 8px; vertical-align: middle; }

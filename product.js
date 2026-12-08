@@ -673,6 +673,11 @@
     const sizeSection = $('#pdpSizeSection');
     const sizeOptions = $('#pdpSizeOptions');
     if (!sizeSection || !sizeOptions) return;
+    const decantNote = $('#pdpDecantNote');
+    if (decantNote) {
+      decantNote.hidden = decantKind(d.sizes) !== 'only';
+      decantNote.textContent = currentLang === 'ar' ? 'تقسيمات فقط' : 'Decants only';
+    }
 
     if (Array.isArray(d.sizes) && d.sizes.length > 0) {
       sizeSection.hidden = false;

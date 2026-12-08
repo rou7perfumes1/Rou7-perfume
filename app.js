@@ -105,6 +105,8 @@
     checkout_bosta_pending: 'جارٍ التحقق من محاولة الطلب السابقة. تواصل معنا لو ما ظهرش رقم الطلب.',
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
+    filter_decants: 'تقسيمات',
+    decants_only: 'تقسيمات فقط',
       quick_add: 'أضف إلى السلة',
       variant_choose_size: 'اختار الحجم',
       no_results: 'ملقيناش عطرك… جرّب كلمة تانية.',
@@ -283,6 +285,8 @@
     checkout_bosta_pending: 'The previous order attempt needs to be checked. Contact us if you did not receive an order number.',
     checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
+    filter_decants: 'Decants',
+    decants_only: 'Decants only',
       quick_add: 'Add to bag',
       variant_choose_size: 'Choose size',
       no_results: 'No fragrance found… Try another search.',
@@ -636,7 +640,7 @@
   } catch (_) {}
   const shopParams = new URLSearchParams(location.search);
   const requestedCategory = storePage === 'shop' ? shopParams.get('category') : null;
-  let activeFilter = ['men', 'women', 'unisex'].includes(requestedCategory) ? requestedCategory : 'all';
+  let activeFilter = ['men', 'women', 'unisex', 'decants'].includes(requestedCategory) ? requestedCategory : 'all';
   let activeBrand = storePage === 'shop' ? (shopParams.get('brand') || '').trim().slice(0, 180) || 'all' : 'all';
   let query = (shopParams.get('q') || '').slice(0, 120);
   let toastTimer;
@@ -3319,6 +3323,8 @@
         if (normCat !== 'men' && normCat !== 'unisex') return false;
       } else if (activeFilter === 'unisex') {
         if (normCat !== 'unisex') return false;
+      } else if (activeFilter === 'decants') {
+        if (!decantKind(unpackProduct(product).sizes)) return false;
       }
 
       if (selection && byProduct.get(product) !== selectedBrand) return false;
@@ -3418,6 +3424,7 @@
                 <h3><a href="product.html?id=${encodedCardId}" class="prod-title-link">${escapeHtml(prodName)}</a> ${prodSub ? `<small style="font-size:12.5px;opacity:.7;display:block;">${escapeHtml(prodSub)}</small>` : ''}</h3>
                 ${priceHtml}
               </div>
+              ${decantKind(d.sizes) === 'only' ? `<span class="card-decant-pill">${t.decants_only}</span>` : ''}
               ${d.inspired_by ? `<div class="card-inspired-tag"><span class="ci-label">${currentLang === 'ar' ? 'مستوحى من' : 'Inspired by'}</span> <strong>${escapeHtml(d.inspired_by)}</strong></div>` : ''}
               ${moodMatchPillHtml}
               <div class="card-action-links">

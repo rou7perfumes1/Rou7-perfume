@@ -268,6 +268,16 @@ function productVariantVolume(value) {
   return Number.isFinite(volume) && volume > 0 ? volume : null;
 }
 
+// Decants are the store's 5/10/30/50 ml sizes (20 ml gift sets are not).
+// 'only' = no other size, 'mixed' = decants plus a bottle, null = none
+const DECANT_SIZES_ML = [5, 10, 30, 50];
+function decantKind(sizes) {
+  const volumes = (Array.isArray(sizes) ? sizes : []).map(s => productVariantVolume(s?.size)).filter(Boolean);
+  const small = volumes.filter(v => DECANT_SIZES_ML.includes(v)).length;
+  if (!small) return null;
+  return small === volumes.length ? 'only' : 'mixed';
+}
+
 function validateProductVariants(rows) {
   const sizes = [];
   const seen = new Set();
@@ -684,6 +694,7 @@ if (typeof window !== 'undefined') {
     supaFetch,
     unpackProduct,
     productVariantVolume,
+    decantKind,
     validateProductVariants,
     normalizeSearchText,
     productMatchesQuery,
@@ -714,6 +725,7 @@ if (typeof module !== 'undefined' && module.exports) {
     resolveSpotlightTargetId,
     resolveHeroProducts,
     validateProductVariants,
+    decantKind,
     computeProductPrice,
     buildProductPricing,
     getPriceMargin
