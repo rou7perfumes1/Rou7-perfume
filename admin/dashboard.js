@@ -1,7 +1,73 @@
 // Dashboard: today, orders waiting for action, 30-day sales, stock alerts, latest orders.
-(function () {
+(function (root) {
   'use strict';
-  const { h, api, rpc, money, dateTime, statusPill, register } = window.RoohAdmin;
+  const CLOSED = ['cancelled', 'returned'];
+  const DAY = 864e5;
+  const midnight = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  // Same local-day key as reports.js dayKey, so chart days match the reports page.
+  const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const PERIOD_DAYS = { today: 1, 7: 7, 30: 30 };
+
+  // The selected period ends now and starts at local midnight; the previous period is the same length right before it.
+  function periodRange(period, now) {
+    const days = PERIOD_DAYS[period] || 7;
+    const from = addDays(midnight(now), -(days - 1));
+    return { from, prevFrom: addDays(from, -days), days };
+  }
+
+  function change(current, previous) {
+    return previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;
+  }
+
+  // Chart buckets: 24 hours for today, one per day otherwise. Empty buckets stay, so the chart has no gaps.
+  function series(orders, period, now) {
+    const { from, days } = periodRange(period, now);
+    const hourly = period === 'today';
+    const buckets = hourly
+      ? Array.from({ length: 24 }, (_, h) => ({ key: String(h), label: String(h), revenue: 0, orders: 0 }))
+      : Array.from({ length: days }, (_, i) => { const d = addDays(from, i); return { key: dayKey(d), label: `${d.getDate()}/${d.getMonth() + 1}`, revenue: 0, orders: 0 }; });
+    const index = new Map(buckets.map((b, i) => [b.key, i]));
+    for (const o of orders) {
+      const at = new Date(o.created_at);
+      if (CLOSED.includes(o.status) || at < from || at > now) continue;
+      const b = buckets[index.get(hourly ? String(at.getHours()) : dayKey(at))];
+      if (!b) continue;
+      b.revenue = Math.round((b.revenue + Number(o.total || 0)) * 100) / 100;
+      b.orders += 1;
+    }
+    return buckets;
+  }
+
+  // Board columns by status, newest first. shipped keeps the last 7 days (orders has no updated_at, so by created_at).
+  function boardColumns(orders, now) {
+    const cols = { pending: [], confirmed: [], packing: [], shipped: [] };
+    for (const o of orders) {
+      if (!cols[o.status]) continue;
+      if (o.status === 'shipped' && now - new Date(o.created_at) > 7 * DAY) continue;
+      cols[o.status].push(o);
+    }
+    for (const list of Object.values(cols)) list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const late = {};
+    for (const s of ['pending', 'confirmed', 'packing']) late[s] = cols[s].some(o => now - new Date(o.created_at) > DAY);
+    return { ...cols, late };
+  }
+
+  function ago(iso, now) {
+    const min = Math.floor((now - new Date(iso)) / 60e3);
+    if (min < 1) return 'دلوقتي';
+    if (min < 60) return min === 1 ? 'من دقيقة' : `من ${min} دقايق`;
+    const hours = Math.floor(min / 60);
+    if (hours < 24) return hours === 1 ? 'من ساعة' : `من ${hours} ساعات`;
+    const days = Math.floor(hours / 24);
+    return days === 1 ? 'من يوم' : `من ${days} يوم`;
+  }
+
+  const helpers = { periodRange, change, series, boardColumns, ago };
+  if (typeof module === 'object' && module.exports) module.exports = helpers;
+  if (!root?.RoohAdmin) return;
+
+  const { h, api, rpc, money, dateTime, statusPill, register } = root.RoohAdmin;
   const COUNTED = order => !['cancelled', 'returned'].includes(order.status);
 
   function tile(value, label, attention = false) {
@@ -68,4 +134,4 @@
       )),
     );
   }
-})();
+})(typeof window === 'undefined' ? null : window);

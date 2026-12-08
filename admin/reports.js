@@ -71,6 +71,7 @@
   const helpers = { buildReport, toCsv, dayKey };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
+  root.RoohAdmin.report = helpers;
 
   const { h, api, money, dateTime, statusPill, register, go, ORDER_STATUS } = root.RoohAdmin;
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
