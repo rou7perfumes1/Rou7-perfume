@@ -70,3 +70,29 @@ test('dashboard: profit margin over the orders that have a cost', () => {
   assert.equal(margin({ profit: 0, cost: 0 }), null);
   assert.equal(margin({ profit: -50, cost: 250 }), -25);
 });
+
+test('board counts late orders per stage', () => {
+  const { boardColumns } = require('../admin/dashboard.js');
+  const now = new Date('2026-12-09T12:00:00Z');
+  const b = boardColumns([
+    { id: 1, status: 'pending', created_at: '2026-12-07T12:00:00Z' },
+    { id: 2, status: 'pending', created_at: '2026-12-07T13:00:00Z' },
+    { id: 3, status: 'pending', created_at: '2026-12-09T11:00:00Z' },
+    { id: 4, status: 'packing', created_at: '2026-12-09T10:00:00Z' },
+  ], now);
+  assert.equal(b.lateCount.pending, 2);
+  assert.equal(b.lateCount.packing, 0);
+  assert.equal(b.late.pending, true);
+});
+
+test('top sellers sum units per product, skip cancelled and returned orders', () => {
+  const { topSellers } = require('../admin/dashboard.js');
+  const orders = [
+    { status: 'delivered', items: [{ product_id: 'a', name: 'عود', qty: 2 }, { id: 'b', name: 'مسك', qty: 1 }] },
+    { status: 'pending', items: '[{"id":"b","name":"مسك","qty":3}]' },
+    { status: 'cancelled', items: [{ id: 'a', name: 'عود', qty: 9 }] },
+    { status: 'confirmed', items: [{ id: 'c', name: 'ورد' }] },
+  ];
+  assert.deepEqual(topSellers(orders, 2), [{ id: 'b', name: 'مسك', units: 4 }, { id: 'a', name: 'عود', units: 2 }]);
+  assert.deepEqual(topSellers([], 4), []);
+});

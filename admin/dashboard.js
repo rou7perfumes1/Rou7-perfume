@@ -49,9 +49,30 @@
       cols[o.status].push(o);
     }
     for (const list of Object.values(cols)) list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    const late = {};
-    for (const s of ['pending', 'confirmed', 'packing']) late[s] = cols[s].some(o => now - new Date(o.created_at) > DAY);
-    return { ...cols, late };
+    const late = {}, lateCount = {};
+    for (const s of ['pending', 'confirmed', 'packing']) {
+      lateCount[s] = cols[s].filter(o => now - new Date(o.created_at) > DAY).length;
+      late[s] = lateCount[s] > 0;
+    }
+    return { ...cols, late, lateCount };
+  }
+
+  // Units sold per product over the given orders, most first. Items name the product as product_id (or id, older carts).
+  function topSellers(orders, n) {
+    const byId = new Map();
+    for (const o of orders) {
+      if (o.status === 'cancelled' || o.status === 'returned') continue;
+      let items = o.items;
+      try { if (typeof items === 'string') items = JSON.parse(items); } catch (_) { items = []; }
+      for (const i of Array.isArray(items) ? items : []) {
+        const id = String(i.product_id || i.id || i.name || '');
+        if (!id) continue;
+        const row = byId.get(id) || { id, name: i.name || '', units: 0 };
+        row.units += Number(i.qty) || 1;
+        byId.set(id, row);
+      }
+    }
+    return [...byId.values()].sort((a, b) => b.units - a.units || a.name.localeCompare(b.name, 'ar')).slice(0, n);
   }
 
   function ago(iso, now) {
@@ -70,11 +91,12 @@
     return base > 0 ? Math.round((summary.profit / base) * 100) : null;
   }
 
-  const helpers = { periodRange, change, series, boardColumns, ago, margin };
+  const helpers = { periodRange, change, series, boardColumns, topSellers, ago, margin };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, rpc, money, toast, register } = root.RoohAdmin;
+  const { h, api, rpc, money, toast, register, imageUrl } = root.RoohAdmin;
+  const TOP = 4;
   const COLUMNS = [['pending', 'قيد المراجعة'], ['confirmed', 'مؤكد'], ['packing', 'بيتجهز'], ['shipped', 'اتشحن (آخر 7 أيام)']];
   const PERIODS = [['today', 'النهارده'], ['7', '7 أيام'], ['30', '30 يوم']];
   const PERIOD_KEY = 'rou7.dash.period';
@@ -100,7 +122,7 @@
       api(`orders?select=id,order_number,status,total,discount,bosta_checkout_fee,created_at,customer_name,items&created_at=gte.${encodeURIComponent(prevFrom.toISOString())}&order=created_at.desc&limit=1000`),
       api('orders?select=id,order_number,status,total,created_at,customer_name&status=in.(pending,confirmed,packing,shipped)&order=created_at.desc&limit=500'),
       rpc('rooh_admin_inventory_alerts'),
-      api('products?select=id,name,notes,low_stock_ml'),
+      api('products?select=id,name,notes,low_stock_ml,image_url'),
       api('source_bottles?select=product_id,original_ml,remaining_ml,purchase_price,purchased_at,created_at,status&status=eq.active'),
     ]);
     // Perfume alerts follow the inventory shelf (decant ml and full-bottle count); the RPC adds the locked sizes and packaging.
@@ -119,8 +141,10 @@
       movements.push(...await api(`stock_movements?select=order_id,cost&order_id=in.(${current.slice(i, i + 100).map(o => o.id).join(',')})`));
     }
     const { buildReport } = root.RoohAdmin.report;
+    const pictures = new Map(products.map(p => [p.id, p.image_url]));
     return {
       now,
+      top: topSellers(current, TOP).map(t => ({ ...t, image: pictures.get(t.id) || '' })),
       summary: buildReport(current, movements).summary,
       prev: buildReport(previous, []).summary,
       points: series(current, period, now),
@@ -180,20 +204,47 @@
     return el;
   }
 
-  function board(columns, now, fresh) {
-    return h('section', { class: 'board', 'aria-label': 'الطلبات حسب الحالة' }, COLUMNS.map(([status, title]) => {
+  // The order pipeline: one stage per status with its count, late stages in amber; the picked stage lists its orders.
+  const STAGE_HINT = { shipped: 'آخر 7 أيام' };
+  const STAGE_LATE = { pending: 'في المراجعة', confirmed: 'مؤكدين ومستنيين تجهيز', packing: 'بيتجهزوا' };
+  function pipeline(columns, now, fresh, picked, pick) {
+    const stages = [];
+    COLUMNS.forEach(([status, title], i) => {
+      if (i) stages.push(h('span', { class: 'stage-arrow', 'aria-hidden': 'true' }, '←'));
       const list = columns[status];
-      const late = columns.late[status];
-      return h('div', { class: `board-col glass${late ? ' late' : ''}` },
-        h('h2', {}, title, h('span', { class: 'count' }, list.length)),
-        late ? h('p', { class: 'late-note' }, 'فيه طلب مستني أكتر من يوم') : null,
+      const isNew = list.some(o => fresh.has(o.id));
+      stages.push(h('button', { type: 'button', class: `stage${columns.late[status] ? ' late' : ''}${isNew ? ' fresh' : ''}`, 'aria-pressed': String(status === picked), onclick: () => pick(status) },
+        h('b', {}, list.length), h('span', {}, title.replace(/ (.*)$/, '')), STAGE_HINT[status] ? h('small', {}, STAGE_HINT[status]) : null));
+    });
+    const lateLines = Object.entries(columns.lateCount || {}).filter(([, n]) => n > 0)
+      .map(([s, n]) => h('p', { class: 'late-note' }, `${n} طلب ${STAGE_LATE[s]} بقالهم أكتر من يوم`));
+    const list = columns[picked];
+    return h('section', { class: 'panel glass pipeline', 'aria-label': 'خط سير الطلبات' },
+      h('h2', {}, 'خط سير الطلبات'),
+      h('div', { class: 'stages', role: 'group', 'aria-label': 'المراحل' }, stages),
+      lateLines,
+      h('div', { class: 'stage-list' },
         list.length ? list.slice(0, CARDS).map(o => h('a', { class: `board-card${fresh.has(o.id) ? ' fresh' : ''}`, href: `#orders/${o.id}` },
           h('strong', {}, o.order_number),
           h('span', { class: 'muted' }, o.customer_name || ''),
           h('span', { class: 'card-foot' }, h('span', { class: 'num' }, money(o.total)), h('span', { class: 'muted small' }, ago(o.created_at, now)))))
-          : h('p', { class: 'empty' }, 'مفيش'),
-        list.length > CARDS ? h('a', { href: '#orders', class: 'muted small' }, `و ${list.length - CARDS} كمان`) : null);
-    }));
+          : h('p', { class: 'empty' }, 'مفيش طلبات في المرحلة دي.')),
+      list.length > CARDS ? h('a', { href: '#orders', class: 'muted small' }, `و ${list.length - CARDS} كمان`) : null);
+  }
+
+  // Best sellers as a shelf of their own photographs; each photo stands as tall as its share of the top seller.
+  function bestSellers(top, period) {
+    if (!top.length) return null;
+    const max = top[0].units;
+    const items = top.map(t => {
+      const stand = h('div', { class: 'seller-stand' }, t.image ? h('img', { src: imageUrl(t.image), alt: '', loading: 'lazy' }) : h('span', { class: 'seller-none' }));
+      stand.style.blockSize = `${Math.round(60 + 60 * t.units / max)}px`;
+      return h('a', { class: 'seller', href: /^[0-9a-f-]{36}$/i.test(t.id) ? `#products/${t.id}` : '#products' },
+        stand, h('strong', {}, t.name), h('span', { class: 'muted small' }, `${t.units} ${t.units === 1 ? 'مرة' : t.units <= 10 ? 'مرات' : 'مرة'}`));
+    });
+    return h('section', { class: 'panel glass' },
+      h('h2', {}, period === 'today' ? 'الأكتر مبيعًا النهارده' : `الأكتر مبيعًا في آخر ${period} يوم`),
+      h('div', { class: 'sellers' }, items));
   }
 
   register({
@@ -222,8 +273,12 @@
               h('div', { class: 'page-head' }, h('h2', {}, period === 'today' ? 'المبيعات بالساعة' : 'المبيعات كل يوم')),
               chart(data.points, s.revenue)),
             h('section', { class: 'panel glass' }, h('h2', {}, 'تنبيهات المخزون'), alertRows(data.alerts))),
-          board(data.board, data.now, fresh));
+          bestSellers(data.top, period));
+        body.insertBefore(pipeline(data.board, data.now, fresh, stage, s2 => { stage = s2; draw(); }), body.children[1]);
       }
+      // Opens on the first stage with a late order, else the first that has orders.
+      const firstStage = b => (COLUMNS.find(([s]) => b.late[s]) || COLUMNS.find(([s]) => b[s].length) || COLUMNS[0])[0];
+      let stage = firstStage(data.board);
 
       let seen = new Set(boardIds(data.board));
       let unseen = 0;
