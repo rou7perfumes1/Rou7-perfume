@@ -20,3 +20,17 @@ test('shipping form: default fee required, blank city fee uses the default, bad 
   assert.match(ratesFromForm({ default: '5000', cities: [] }).error, /العادي/);
   assert.equal(ratesFromForm({ default: '0', cities: [] }).rows[0].fee, 0);
 });
+
+test('shipping: charged fee, gap to Bosta, and every governorate placed once on the map', () => {
+  const { chargedFee, feeGap, TILES } = require('../admin/shipping.js');
+  assert.equal(chargedFee('', '80'), 80);
+  assert.equal(chargedFee('120', '80'), 120);
+  assert.equal(chargedFee('0', '80'), 0);
+  assert.equal(chargedFee('', ''), 100);
+  assert.equal(feeGap(100, 125), -25);
+  assert.equal(feeGap(70, '65'), 5);
+  assert.equal(feeGap(70, null), null);
+  assert.equal(Object.keys(TILES).length, 27);
+  const cells = Object.values(TILES).map(([r, c]) => `${r}:${c}`);
+  assert.equal(new Set(cells).size, cells.length);
+});

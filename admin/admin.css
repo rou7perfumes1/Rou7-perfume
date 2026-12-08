@@ -613,3 +613,21 @@ input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; }
 .queue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .queue-actions .btn { min-height: 48px; justify-content: center; gap: 10px; }
 kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; opacity: .7; }
+/* Shipping: governorates as a rough tile map (west on the left), the gap to Bosta's price, and bulk edits. */
+.gov-map { direction: ltr; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(52px, auto); gap: 4px; }
+.gov-tile { direction: rtl; display: grid; place-content: center; gap: 2px; padding: 4px 2px; border-radius: 8px; border: 1px solid transparent; font: inherit; font-size: .72rem; line-height: 1.2; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.gov-tile small { font-size: .7rem; opacity: .85; font-variant-numeric: tabular-nums; }
+.gov-tile.normal, .gov-key .normal::before { background: rgba(94, 224, 168, .2); color: #A6F2D0; }
+.gov-tile.special, .gov-key .special::before { background: rgba(127, 168, 255, .24); color: #C9DAFF; }
+.gov-tile.closed, .gov-key .closed::before { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+.gov-tile:hover { outline: 2px solid var(--accent); }
+.gov-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gov-key { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 8px; }
+.gov-key span { display: inline-flex; align-items: center; gap: 6px; }
+.gov-key span::before { content: ''; inline-size: 12px; block-size: 12px; border-radius: 3px; }
+.gap-gain { color: var(--mint); font-weight: 600; font-variant-numeric: tabular-nums; }
+.gap-loss { color: #FFBDB3; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gap-note { padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(242, 179, 94, .14); color: #FFD9A3; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
+.bulk-bar input { inline-size: 90px; }
+.gov-table tr[hidden] { display: none; }
