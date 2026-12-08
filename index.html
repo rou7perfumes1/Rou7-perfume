@@ -246,6 +246,13 @@
           <button class="filter" data-filter="unisex" data-i18n="filter_unisex">للجنسين</button>
           <button class="filter" data-filter="decants" data-i18n="filter_decants">تقسيمات</button>
         </div>
+        <div class="collection-refine" id="collectionRefine">
+          <select id="refineCategory" class="collection-brand-select" data-refine="cat" aria-label="القسم" hidden></select>
+          <select id="refineFamily" class="collection-brand-select" data-refine="family" aria-label="العائلة العطرية" hidden></select>
+          <select id="refineType" class="collection-brand-select" data-refine="type" aria-label="التركيز" hidden></select>
+          <select id="refineSize" class="collection-brand-select" data-refine="size" aria-label="الحجم" hidden></select>
+          <select id="refinePrice" class="collection-brand-select" data-refine="price" aria-label="السعر" hidden></select>
+        </div>
         <div class="collection-actions">
           <div class="collection-brand-wrap" id="brands">
           <select id="collectionBrandFilter" class="collection-brand-select" aria-label="تصفية حسب العلامة التجارية">
@@ -334,6 +341,11 @@
       <div id="shopIntroCopy">
         <h1 data-store-copy="title">تسوّق العطور</h1>
         <p data-store-copy="text"></p>
+      </div>
+      <div id="shopCategoryHeading" hidden>
+        <h1 id="shopCategoryName"></h1>
+        <p id="shopCategoryDesc" hidden></p>
+        <nav class="shop-subcategories" id="shopSubcategories" aria-label="أقسام فرعية" hidden></nav>
       </div>
       <div id="shopBrandHeading" hidden>
         <a class="store-brand-link" href="index.html?page=brands">
@@ -573,7 +585,7 @@
   <div class="toast" id="toast" role="status"></div>
   <script src="constants.js" defer></script>
   <script src="customer-session.js" defer></script>
-  <script src="utils.js?v=decants" defer></script>
+  <script src="utils.js?v=variants" defer></script>
   <script src="privacy-utils.js" defer></script>
   <script src="order-security.js" defer></script>
   <script src="perfume-i18n.js" defer></script>
@@ -584,7 +596,7 @@
   <script src="store-layout.js" defer></script>
   <script src="store-navigation.js" defer></script>
   <script src="location-search.js" defer></script>
-  <script src="app.js?v=decants" defer></script>
+  <script src="app.js?v=variants" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>
   <script src="liquid-glass.js" defer></script>

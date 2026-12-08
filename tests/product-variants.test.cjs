@@ -194,3 +194,25 @@ test('decantKind tells decant-only, mixed and full-bottle products apart', () =>
   assert.equal(decantKind([]), null);
   assert.equal(decantKind(undefined), null);
 });
+test('shop refine filters: category tree, family, concentration, size, price and hidden sizes', () => {
+  const { matchesRefine, categoryWithDescendants, productFacets } = require('../utils.js');
+  const cats = [{ id: 'a' }, { id: 'b', parent_id: 'a' }, { id: 'c', parent_id: 'b' }, { id: 'd' }];
+  assert.deepEqual([...categoryWithDescendants(cats, 'a')].sort(), ['a', 'b', 'c']);
+
+  const product = {
+    family: 'Woody', concentration: 'edp', category_ids: ['c'],
+    notes: JSON.stringify({ sizes: [{ size: '100 مل', price: 3000 }, { size: '10 مل', price: 450 }, { size: '5 مل', price: 250 }] }),
+    variants: [{ label: '100 مل', size_ml: 100 }, { label: '10 مل', size_ml: 10 }],
+  };
+  const none = { family: '', type: '', size: '', price: '' };
+  assert.equal(unpackProduct(product).sizes.length, 2, 'hidden 5 ml size dropped');
+  assert.deepEqual(productFacets(product).sizes, [100, 10]);
+  assert.equal(matchesRefine(product, none, 450, categoryWithDescendants(cats, 'a')), true, 'grandchild category matches');
+  assert.equal(matchesRefine(product, none, 450, categoryWithDescendants(cats, 'd')), false);
+  assert.equal(matchesRefine(product, { ...none, family: 'Woody', type: 'edp', size: '10' }, 450, null), true);
+  assert.equal(matchesRefine(product, { ...none, size: '5' }, 450, null), false);
+  assert.equal(matchesRefine(product, { ...none, price: '0-1000' }, 450, null), true);
+  assert.equal(matchesRefine(product, { ...none, price: '1000-2500' }, 450, null), false);
+  assert.equal(matchesRefine(product, { ...none, price: '4000-' }, 4000, null), true);
+  assert.equal(unpackProduct({ notes: JSON.stringify({ sizes: [{ size: '5 مل', price: 1 }] }) }).sizes.length, 1, 'no variants field: unchanged');
+});

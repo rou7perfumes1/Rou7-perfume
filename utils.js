@@ -254,7 +254,7 @@ function unpackProduct(p) {
     stock_quantity:   p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
     in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
     images:           Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
-    sizes:            Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) ? meta.sizes : [])
+    sizes:            activeSizes(p, Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) ? meta.sizes : []))
   };
 }
 
@@ -276,6 +276,58 @@ function decantKind(sizes) {
   const small = volumes.filter(v => DECANT_SIZES_ML.includes(v)).length;
   if (!small) return null;
   return small === volumes.length ? 'only' : 'mixed';
+}
+
+// The catalog sends only active variants: a size the admin hid drops out of the list.
+function activeSizes(p, sizes) {
+  if (!Array.isArray(p.variants) || !p.variants.length) return sizes;
+  const labels = new Set(p.variants.map(v => String(v?.label ?? '').trim()));
+  return sizes.filter(s => labels.has(String(s?.size ?? '').trim()));
+}
+
+const PRICE_BANDS = ['0-1000', '1000-2500', '2500-4000', '4000-'];
+
+function productFacets(p) {
+  const d = unpackProduct(p);
+  const sizes = Array.isArray(p.variants) && p.variants.length
+    ? p.variants.map(v => Number(v?.size_ml)).filter(v => v > 0)
+    : d.sizes.map(s => productVariantVolume(s?.size)).filter(Boolean);
+  return {
+    family: String(p.family || d.main_accord || '').trim(),
+    type: String(p.concentration || '').trim(),
+    sizes,
+    categoryIds: Array.isArray(p.category_ids) ? p.category_ids.map(String) : [],
+  };
+}
+
+// A category page also lists products filed under its sub-categories.
+function categoryWithDescendants(categories, id) {
+  const ids = new Set([String(id)]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of categories) {
+      if (c.parent_id && ids.has(String(c.parent_id)) && !ids.has(String(c.id))) {
+        ids.add(String(c.id));
+        grew = true;
+      }
+    }
+  }
+  return ids;
+}
+
+// refine: { family, type, size, price } ('' = any); categoryIds: Set or null
+function matchesRefine(p, refine, price, categoryIds) {
+  const f = productFacets(p);
+  if (categoryIds && !f.categoryIds.some(id => categoryIds.has(id))) return false;
+  if (refine.family && f.family !== refine.family) return false;
+  if (refine.type && f.type !== refine.type) return false;
+  if (refine.size && !f.sizes.includes(Number(refine.size))) return false;
+  if (refine.price) {
+    const [lo, hi] = refine.price.split('-').map(Number);
+    if (price < lo || (hi && price >= hi)) return false;
+  }
+  return true;
 }
 
 function validateProductVariants(rows) {
@@ -726,6 +778,10 @@ if (typeof module !== 'undefined' && module.exports) {
     resolveHeroProducts,
     validateProductVariants,
     decantKind,
+    productFacets,
+    categoryWithDescendants,
+    matchesRefine,
+    PRICE_BANDS,
     computeProductPrice,
     buildProductPricing,
     getPriceMargin

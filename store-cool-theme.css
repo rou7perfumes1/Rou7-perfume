@@ -2805,3 +2805,34 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 }
 .card-decant-pill[hidden] { display: none; }
 #pdpDecantNote { margin: 0 8px; vertical-align: middle; }
+/* Shop refine filters: category, scent family, concentration, size, price */
+.collection-refine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.collection-refine:not(:has(select:not([hidden]))) { display: none; }
+.collection-refine select { flex: 1 1 150px; max-width: 220px; }
+.collection-refine select[hidden] { display: none; }
+
+/* Category page: links to the parent and sub-categories */
+.shop-subcategories {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.shop-subcategories[hidden] { display: none; }
+.shop-subcategory {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(19, 94, 86, .25);
+  background: rgba(255, 255, 255, .85);
+  color: var(--cool-teal);
+  font-weight: 500;
+  text-decoration: none;
+}
+.shop-subcategory:hover { background: #fff; border-color: var(--cool-teal); }
+.shop-subcategory:focus-visible { outline: 2px solid var(--cool-teal); outline-offset: 2px; }

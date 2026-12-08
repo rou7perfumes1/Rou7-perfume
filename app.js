@@ -643,6 +643,12 @@
   let activeFilter = ['men', 'women', 'unisex', 'decants'].includes(requestedCategory) ? requestedCategory : 'all';
   let activeBrand = storePage === 'shop' ? (shopParams.get('brand') || '').trim().slice(0, 180) || 'all' : 'all';
   let query = (shopParams.get('q') || '').slice(0, 120);
+  // Extra shop filters, kept in the URL (?cat=&family=&type=&size=&price=) so a category page has its own link.
+  const refine = { cat: '', family: '', type: '', size: '', price: '' };
+  if (storePage === 'shop') {
+    for (const key of Object.keys(refine)) refine[key] = (shopParams.get(key) || '').trim().slice(0, 80);
+  }
+  let categories = [];
   let toastTimer;
 
   // ── Brands Registry Setup ──────────────────────────────────────────────────
@@ -1651,8 +1657,109 @@
       .catch(() => {});
   }
 
+  function loadCategories() {
+    // Inside .then so a missing fetch cannot break page start-up.
+    return Promise.resolve()
+      .then(() => fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_categories`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      }))
+      .then(res => (res.ok ? res.json() : []))
+      .then(data => {
+        if (Array.isArray(data) && data.length) {
+          categories = data;
+          renderProducts();
+        }
+      })
+      .catch(() => {});
+  }
+
+  const CONCENTRATION_LABELS = {
+    edc: ['كولونيا', 'Eau de Cologne'],
+    edt: ['أو دو تواليت', 'Eau de Toilette'],
+    edp: ['أو دو بارفان', 'Eau de Parfum'],
+    parfum: ['بارفان', 'Parfum'],
+    extrait: ['إكستريه دو بارفان', 'Extrait de Parfum'],
+    oil: ['زيت عطري', 'Perfume oil'],
+  };
+
+  function renderRefineControls(catalog) {
+    const ar = currentLang === 'ar';
+    const facets = catalog.map(productFacets);
+    const uniq = values => [...new Set(values.filter(Boolean))];
+    const name = c => c[`name_${currentLang}`] || c.name_ar;
+    const fill = (id, allLabel, options) => {
+      const sel = $(id);
+      if (!sel) return;
+      const key = sel.dataset.refine;
+      sel.hidden = options.length < (key === 'cat' ? 1 : 2);
+      const html = `<option value="">${escapeHtml(allLabel)}</option>`
+        + options.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+      if (sel.dataset.html !== html) {
+        sel.innerHTML = html;
+        sel.dataset.html = html;
+      }
+      sel.value = options.some(([value]) => value === refine[key]) ? refine[key] : '';
+    };
+    const tops = categories.filter(c => !c.parent_id || !categories.some(p => String(p.id) === String(c.parent_id)));
+    fill('#refineCategory', ar ? 'كل الأقسام' : 'All categories', tops.flatMap(top => [
+      [top.slug, name(top)],
+      ...categories.filter(c => String(c.parent_id) === String(top.id)).map(c => [c.slug, `— ${name(c)}`]),
+    ]));
+    fill('#refineFamily', ar ? 'كل العائلات العطرية' : 'All scent families',
+      uniq(facets.map(f => f.family)).sort().map(v => [v, getAccordMeta(v)[currentLang] || v]));
+    fill('#refineType', ar ? 'كل التركيزات' : 'All concentrations',
+      uniq(facets.map(f => f.type)).map(v => [v, (CONCENTRATION_LABELS[v] || [v, v])[ar ? 0 : 1]]));
+    fill('#refineSize', ar ? 'كل الأحجام' : 'All sizes',
+      uniq(facets.flatMap(f => f.sizes)).sort((a, b) => a - b).map(v => [String(v), `${formatDigits(v)} ${ar ? 'مل' : 'ml'}`]));
+    fill('#refinePrice', ar ? 'كل الأسعار' : 'Any price', PRICE_BANDS.map(band => {
+      const [lo, hi] = band.split('-').map(Number);
+      const label = !lo ? (ar ? `أقل من ${moneyAmount(hi)} ${moneyCurrency()}` : `Under ${money(hi)}`)
+        : !hi ? (ar ? `أكثر من ${moneyAmount(lo)} ${moneyCurrency()}` : `Over ${money(lo)}`)
+        : (ar ? `من ${moneyAmount(lo)} إلى ${moneyAmount(hi)} ${moneyCurrency()}` : `${money(lo)} – ${money(hi)}`);
+      return [band, label];
+    }));
+  }
+
+  function renderCategoryHeading(category, brandShown) {
+    const box = $('#shopCategoryHeading');
+    if (!box) return;
+    const show = Boolean(category) && !brandShown;
+    box.hidden = !show;
+    if (!show) return;
+    $('#shopIntroCopy').hidden = true;
+    const name = c => c[`name_${currentLang}`] || c.name_ar;
+    $('#shopCategoryName').textContent = name(category);
+    const desc = category[`description_${currentLang}`] || '';
+    $('#shopCategoryDesc').textContent = desc;
+    $('#shopCategoryDesc').hidden = !desc;
+    const parent = categories.find(c => String(c.id) === String(category.parent_id));
+    const links = [
+      ...(parent ? [[parent, `← ${name(parent)}`]] : []),
+      ...categories.filter(c => String(c.parent_id) === String(category.id)).map(c => [c, name(c)]),
+    ];
+    const nav = $('#shopSubcategories');
+    nav.hidden = !links.length;
+    nav.innerHTML = links.map(([c, label]) =>
+      `<a class="shop-subcategory" href="index.html?page=shop&amp;cat=${encodeURIComponent(c.slug)}#collection">${escapeHtml(label)}</a>`).join('');
+  }
+
+  $$('[data-refine]').forEach(sel => sel.addEventListener('change', () => {
+    const key = sel.dataset.refine;
+    refine[key] = sel.value;
+    if (storePage === 'shop') {
+      const url = new URL(location.href);
+      if (sel.value) url.searchParams.set(key, sel.value);
+      else url.searchParams.delete(key);
+      history.replaceState(history.state, '', url);
+    }
+    renderProducts();
+  }));
+
   loadAnnouncements(true);
   loadBrands();
+  loadCategories();
   initStoryParallax();
   initMoodPortal();
 
@@ -3298,6 +3405,10 @@
       $('#shopBrandHeading').hidden = !selectedBrand;
       $('#shopBrandName').textContent = selectedBrand ? selectedBrand[`name_${currentLang}`] : '';
     }
+    const activeCategory = refine.cat ? categories.find(c => c.slug === refine.cat) : null;
+    const categoryIds = activeCategory ? categoryWithDescendants(categories, activeCategory.id) : null;
+    if (storePage === 'shop') renderCategoryHeading(activeCategory, Boolean(selectedBrand));
+    renderRefineControls(catalog);
 
     const brandSel = $('#collectionBrandFilter');
     if (brandSel) {
@@ -3328,6 +3439,7 @@
       }
 
       if (selection && byProduct.get(product) !== selectedBrand) return false;
+      if (!matchesRefine(product, refine, computeProductPrice(product).price, categoryIds)) return false;
 
       // 3. Search Query (Normalized multilingual name, latin, brand, notes, accords, etc.)
       if (query) {
