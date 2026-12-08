@@ -402,3 +402,13 @@ test('the Bosta webhook rejects a wrong secret without touching the store', asyn
   const unset = fixture({ key: '' });
   assert.equal((await unset.run({ trackingNumber: '70123456', state: 45 }, 'Bearer ', '?webhook=1', 'POST')).status, 401);
 });
+
+test('an order being packed can still get its Bosta shipment', async () => {
+  const service = fixture();
+  service.order.status = 'packing';
+  assert.equal((await service.run(form)).status, 201);
+  assert.equal(service.order.bosta_state, 'created');
+  service.order.status = 'shipped';
+  service.order.bosta_state = null;
+  assert.equal((await service.run(form)).body.code, 'CONFIRM_ORDER_FIRST');
+});

@@ -28,6 +28,46 @@ export function toLocal(text) {
     .replace(/connect-src 'self'/g, "connect-src 'self' http://127.0.0.1:54321 ws://127.0.0.1:54321");
 }
 
+// /api/bosta runs the real handler: database calls go to the local Supabase, Bosta itself is faked here.
+// Every shipment "created" locally is only printed to this console; nothing reaches Bosta.
+const FAKE_BOSTA = {
+  '/cities': { success: true, data: { list: [
+    { _id: 'localCairo', name: 'Cairo', nameAr: 'القاهرة', dropOffAvailability: true },
+    { _id: 'localGiza', name: 'Giza', nameAr: 'الجيزة', dropOffAvailability: true },
+  ] } },
+  '/districts': { success: true, data: [
+    { districtId: 'localNasrCity', districtName: 'Nasr City', districtOtherName: 'مدينة نصر', dropOffAvailability: true },
+    { districtId: 'localMaadi', districtName: 'Maadi', districtOtherName: 'المعادي', dropOffAvailability: true },
+  ] },
+  '/pickup-locations': { success: true, data: [{ _id: 'localPickup', isDefault: true, address: { city: { name: 'Cairo' } } }] },
+  '/pricing/shipment/calculator': { success: true, data: { priceAfterVat: 85 } },
+};
+let fakeDeliveries = 0;
+async function localFetch(url, options = {}) {
+  const target = new URL(url);
+  if (target.hostname === PROD_HOST) {
+    const headers = Object.fromEntries(Object.entries(options.headers || {}).map(([k, v]) => [k, toLocal(String(v))]));
+    return fetch(`http://127.0.0.1:54321${target.pathname}${target.search}`, { ...options, headers });
+  }
+  if (target.hostname !== 'app.bosta.co') throw new Error(`dev server blocks ${target.hostname}`);
+  const path = target.pathname.replace('/api/v2', '');
+  let data = FAKE_BOSTA[path.endsWith('/districts') ? '/districts' : path];
+  if (path === '/deliveries' && options.method === 'POST') {
+    fakeDeliveries += 1;
+    console.log('[fake bosta] shipment payload:', options.body);
+    data = { success: true, data: { _id: `localDelivery${fakeDeliveries}`, trackingNumber: String(90000000 + fakeDeliveries) } };
+  }
+  return new Response(JSON.stringify(data || { success: false }), { status: data ? 200 : 404, headers: { 'Content-Type': 'application/json' } });
+}
+let bostaHandler;
+async function localBosta(req, res) {
+  bostaHandler ||= (await import('../api/bosta.mjs')).createBostaHandler({ fetchImpl: localFetch, env: { BOSTA_API_KEY: 'local-fake-bosta-key' } });
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  req.body = body || undefined;
+  return bostaHandler(req, res);
+}
+
 function mockApi(req, res) {
   // shortcut: every API answers "disabled"; Phase 3 replaces this with payload-recording mocks.
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -36,6 +76,7 @@ function mockApi(req, res) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/api/bosta') return localBosta(req, res);
   if (url.pathname.startsWith('/api/')) return mockApi(req, res);
   let path = decodeURIComponent(url.pathname);
   if (path === '/admin') path = '/admin/';

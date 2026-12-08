@@ -40,7 +40,7 @@
             h('h2', {}, 'آخر الطلبات'),
             recent.length
               ? h('div', { class: 'rows' }, recent.slice(0, 8).map(o => h('div', { class: 'row' },
-                h('div', { class: 'grow' }, h('strong', {}, o.order_number), h('div', { class: 'muted' }, `${o.customer_name || ''} · ${dateTime(o.created_at)}`)),
+                h('div', { class: 'grow' }, h('a', { href: `#orders/${o.id}` }, h('strong', {}, o.order_number)), h('div', { class: 'muted' }, `${o.customer_name || ''} · ${dateTime(o.created_at)}`)),
                 statusPill(o.status),
                 h('span', { class: 'num' }, money(o.total)),
               )))

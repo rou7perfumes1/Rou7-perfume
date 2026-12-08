@@ -447,7 +447,8 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       if (!order) throw new RequestError(404, 'ORDER_NOT_FOUND');
       if (order.bosta_state === 'created') return output(res, 200, { shipment: shipment(order) });
       if (order.bosta_state) throw new RequestError(409, 'SHIPMENT_REVIEW');
-      if (order.status !== 'confirmed') throw new RequestError(409, 'CONFIRM_ORDER_FIRST');
+      // Packing is the step between confirming and handing the parcel to Bosta.
+      if (!['confirmed', 'packing'].includes(order.status)) throw new RequestError(409, 'CONFIRM_ORDER_FIRST');
 
       const [location, pickupLocation] = await Promise.all([destination(cityId, districtId), resolvePickupLocation(key, pickupId)]);
       const payload = deliveryPayload(order, input, location, pickupLocation?._id);
@@ -455,7 +456,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
         return output(res, 200, { fee: await estimate(key, pickupLocation, location.city, payload.cod) / 100 });
       }
 
-      const reserved = await db(`${orderPath}&status=eq.confirmed&bosta_state=is.null`, {
+      const reserved = await db(`${orderPath}&status=in.(confirmed,packing)&bosta_state=is.null`, {
         method: 'PATCH', body: { bosta_state: 'creating' },
       });
       if (!reserved.ok) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
