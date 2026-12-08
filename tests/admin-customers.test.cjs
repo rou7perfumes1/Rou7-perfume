@@ -1,0 +1,33 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { buildCustomers, matchesCustomer, phoneKey } = require('../admin/customers.js');
+
+test('guests are grouped by phone in any format, and an account takes its guest orders with the same phone', () => {
+  const accounts = [{ id: 'u1', email: 'mona@example.com', full_name: 'Mona', created_at: '2026-01-01', unread_count: 2 }];
+  const orders = [
+    { id: 'a', user_id: 'u1', phone: '01001234567', customer_name: 'Mona A', total: 500, status: 'delivered', created_at: '2026-02-01' },
+    { id: 'b', user_id: null, phone: '+20 100 123 4567', customer_name: 'Mona', total: 300, status: 'pending', created_at: '2026-03-01' },
+    { id: 'c', user_id: null, phone: '01111111111', customer_name: 'Ali', total: 200, status: 'cancelled', created_at: '2026-01-15' },
+    { id: 'd', user_id: null, phone: '٠١١١١١١١١١١', customer_name: 'Ali', total: 100, status: 'confirmed', created_at: '2026-04-01' },
+  ];
+  const list = buildCustomers(orders, accounts);
+  assert.equal(list.length, 2);
+  const mona = list.find(c => c.userId === 'u1');
+  assert.deepEqual(mona.orders.map(o => o.id), ['b', 'a'], 'newest first');
+  assert.equal(mona.spent, 800);
+  assert.equal(mona.unread, 2);
+  assert.equal(mona.name, 'Mona', 'account name wins');
+  const ali = list.find(c => c.key === 'p:01111111111');
+  assert.equal(ali.orderCount, 1, 'cancelled orders are not counted');
+  assert.equal(ali.spent, 100);
+  assert.equal(list[0].key, 'p:01111111111', 'latest activity first');
+});
+
+test('customer search by name, email or phone digits', () => {
+  const c = { name: 'Mona', email: 'mona@example.com', phone: '+201001234567' };
+  assert.ok(matchesCustomer(c, 'MON'));
+  assert.ok(matchesCustomer(c, 'example'));
+  assert.ok(matchesCustomer(c, '0100123'));
+  assert.ok(!matchesCustomer(c, 'ali'));
+  assert.equal(phoneKey('00201001234567'), '01001234567');
+});
