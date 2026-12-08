@@ -369,10 +369,12 @@ html.cool-liquid :is(.topbar, .nav) {
 .shelf-card[aria-pressed="true"] { border-color: var(--primary); }
 .shelf-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shelf-card.out { opacity: .6; }
-.bottle { position: relative; inline-size: 46px; block-size: 68px; margin-block-start: 8px; border: 2px solid rgba(255, 255, 255, .38); border-radius: 9px 9px 12px 12px; overflow: hidden; }
+.bottle { position: relative; inline-size: 60px; block-size: 82px; margin-block-start: 8px; border: 2px solid rgba(255, 255, 255, .38); border-radius: 9px 9px 12px 12px; overflow: hidden; }
 .bottle::before { content: ''; position: absolute; inset-block-start: -8px; inset-inline-start: 50%; translate: -50% 0; inline-size: 14px; block-size: 8px; background: rgba(255, 255, 255, .38); border-radius: 3px 3px 0 0; }
 .bottle .liquid { position: absolute; inset-inline: 0; inset-block-end: 0; background: var(--mint); transition: block-size .4s ease; }
 .shelf-card.low .liquid { background: var(--amber); }
+.bottle-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; font-size: .7rem; color: #fff; text-shadow: 0 1px 3px rgba(10, 7, 4, .85); }
+.bottle-label b { display: block; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .shelf-card.out .bottle { border-style: dashed; }
 .shelf-detail:empty { display: none; }
 .shelf-open { margin-block-end: 12px; border: 1px solid var(--primary); }

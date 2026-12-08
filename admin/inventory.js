@@ -188,7 +188,10 @@
     let open = null;
 
     function card(r) {
-      const bottle = h('span', { class: 'bottle', 'aria-hidden': 'true' }, h('span', { class: 'liquid' }));
+      // The number printed on the bottle: ml left for decants, else the count of full bottles.
+      const onBottle = r.ml !== null ? [Math.round(r.ml).toLocaleString('ar-EG'), 'مل'] : [(r.pieces ?? 0).toLocaleString('ar-EG'), 'إزازة'];
+      const bottle = h('span', { class: 'bottle', 'aria-hidden': 'true' }, h('span', { class: 'liquid' }),
+        h('span', { class: 'bottle-label' }, h('b', {}, onBottle[0]), onBottle[1]));
       bottle.firstChild.style.blockSize = `${Math.round(r.level * 100)}%`;
       return h('button', { type: 'button', class: `shelf-card glass ${r.state}`, 'aria-pressed': String(open === r.id),
         'aria-label': `${r.name}: ${stockText(r)}، ${STATE_LABEL[r.state]}`, onclick: () => { open = open === r.id ? null : r.id; draw(); } },
