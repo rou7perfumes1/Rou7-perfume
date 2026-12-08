@@ -2769,3 +2769,21 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
     max-width: 220px !important;
   }
 }
+
+@media (max-width: 760px) {
+  /* The mobile header scrolls with the page; hiding it as well left an empty band
+     when the page sat between 24px and the header height */
+  html.cool-nav-compact .site-header {
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+
+/* Safari draws backdrop blur as a square box, ignoring border-radius (grey corners
+   behind the hero card). Clip to the rounded shape where the lens isn't supported */
+@supports not (backdrop-filter: url(#a)) {
+  .hero-editorial-stage {
+    clip-path: inset(0 round 34px);
+  }
+}
