@@ -116,7 +116,37 @@
     return rows;
   }
 
-  const helpers = { perfumeStock, shelfState, packagingTypes, moveStats, groupMoves };
+  // A product's decant moves only (packaging lines carry the product too, but not its ml).
+  const mlMoves = (moves, productId) => moves.filter(m => m.product_id === productId && !m.packaging_item_id);
+
+  // Days of decant stock left at the last 30 days' selling pace (sales less restores).
+  // 0 when empty, null when nothing sold, so there is no pace to go by.
+  function daysLeft(ml, moves, productId) {
+    if (ml === null || ml === undefined) return null;
+    if (ml <= 0) return 0;
+    const sold = -mlMoves(moves, productId).filter(m => m.kind === 'sale' || m.kind === 'restore')
+      .reduce((sum, m) => sum + Number(m.qty_ml || 0), 0);
+    return sold > 0 ? Math.floor(ml / (sold / MOVE_DAYS)) : null;
+  }
+
+  // The ml left over the last 30 days, walked back from today through each signed move: [{at, ml}], oldest first.
+  // shortcut: an archived bottle logs no move, so the line before an archive can read high; log archives if that matters.
+  function mlHistory(ml, moves, productId, now = new Date()) {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - MOVE_DAYS + 1).getTime();
+    let level = Number(ml) || 0;
+    const points = [{ at: now.getTime(), ml: level }];
+    const list = mlMoves(moves, productId).map(m => ({ at: new Date(m.created_at).getTime(), qty: Number(m.qty_ml || 0) }))
+      .filter(m => m.at >= start && m.at <= now.getTime()).sort((a, b) => b.at - a.at);
+    for (const m of list) {
+      points.push({ at: m.at, ml: level });
+      level = Math.max(0, Math.round((level - m.qty) * 10) / 10);
+      points.push({ at: m.at, ml: level });
+    }
+    points.push({ at: start, ml: level });
+    return points.reverse();
+  }
+
+  const helpers = { perfumeStock, shelfState, packagingTypes, moveStats, groupMoves, daysLeft, mlHistory };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
   root.RoohAdmin.inventory = helpers; // the dashboard's stock alerts use the same rules as the shelf
@@ -143,9 +173,9 @@
         api('packaging_rules?select=id,variant_kind,size_ml,qty,packaging_item_id&order=variant_kind,size_ml.nullsfirst'),
         api('product_variants?select=kind,size_ml&kind=eq.decant'),
         // shortcut: 2000 rows covers 30 days for a small shop; page it if the chart ever looks cut off.
-        api(`stock_movements?select=created_at,kind,order_id,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&created_at=gte.${since().toISOString()}&order=created_at.desc&limit=2000`),
+        api(`stock_movements?select=created_at,kind,product_id,packaging_item_id,order_id,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&created_at=gte.${since().toISOString()}&order=created_at.desc&limit=2000`),
       ]);
-      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles))],
+      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles), moves)],
         ['packaging', 'التغليف', () => packagingPanel(packagingTypes(variants, rules, items))],
         ['moves', 'الحركة', () => movesPanel(moves)]];
       let current = sessionStorage.getItem(TAB_KEY);
@@ -173,16 +203,45 @@
   function reorderChips(list, pick) {
     const box = h('div', { class: 'reorder-chips' });
     const chip = r => h('button', { type: 'button', class: `reorder-chip ${r.state}`, onclick: () => pick(r) },
-      h('strong', {}, r.name), h('span', {}, stockText(r) || STATE_LABEL[r.state]));
+      h('strong', {}, r.name), h('span', {}, [stockText(r) || STATE_LABEL[r.state], r.days ? daysText(r.days) : ''].filter(Boolean).join(' · ')));
     const more = h('button', { type: 'button', class: 'reorder-chip more', onclick: () => box.replaceChildren(...list.map(chip)) },
       `+${(list.length - CHIPS).toLocaleString('ar-EG-u-nu-latn')} كمان`);
     box.append(...list.slice(0, CHIPS).map(chip), list.length > CHIPS ? more : '');
     return box;
   }
 
-  function perfumePanel(rows) {
-    const shelf = rows.map(r => ({ ...r, ...shelfState(r) }));
-    const low = shelf.filter(r => r.state !== 'ok').sort((a, b) => (a.state === 'out' ? 0 : 1) - (b.state === 'out' ? 0 : 1));
+  const daysText = d => d === null ? 'مفيش بيع' : d === 0 ? 'خلص' : d > MOVE_DAYS ? 'أكتر من شهر' : `~${d.toLocaleString('ar-EG-u-nu-latn')} يوم`;
+  const daysClass = d => d === null || d > MOVE_DAYS ? '' : d <= 7 ? 'soon' : 'near';
+
+  // The ml left over 30 days as a step line: down with each sale, up with each new bottle. Hand-drawn SVG, no library.
+  function curve(r, moves) {
+    const points = mlHistory(r.ml, moves, r.id);
+    const t0 = points[0].at, span = Math.max(1, points[points.length - 1].at - t0);
+    const top = Math.max(1, ...points.map(p => p.ml));
+    const W = 300, H = 80;
+    const xy = p => `${(W - ((p.at - t0) / span) * W).toFixed(1)},${(H - 4 - (p.ml / top) * (H - 12)).toFixed(1)}`; // right = 30 days ago (RTL)
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('class', 'ml-curve');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `المل الباقي في آخر ${MOVE_DAYS} يوم: من ${Math.round(points[0].ml)} لـ ${Math.round(r.ml)} مل`);
+    const base = document.createElementNS(ns, 'line');
+    for (const [k, v] of Object.entries({ x1: 0, y1: H - 4, x2: W, y2: H - 4 })) base.setAttribute(k, v);
+    const line = document.createElementNS(ns, 'polyline');
+    line.setAttribute('points', points.map(xy).join(' '));
+    svg.append(base, line);
+    return h('div', { class: 'curve-box' }, svg,
+      h('div', { class: 'curve-axis muted small' }, h('span', {}, `من ${MOVE_DAYS} يوم`), h('span', {}, `النهارده · ${Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')} مل`)));
+  }
+
+  function perfumePanel(rows, moves) {
+    const shelf = rows.map(r => ({ ...r, ...shelfState(r), days: daysLeft(r.ml, moves, r.id) }));
+    // Out first, then whatever runs out soonest at the current pace.
+    const low = shelf.filter(r => r.state !== 'ok')
+      .sort((a, b) => (a.state === 'out' ? 0 : 1) - (b.state === 'out' ? 0 : 1) || (a.days ?? Infinity) - (b.days ?? Infinity));
+    let only = '';
     const value = shelf.reduce((sum, r) => sum + r.value, 0);
     const search = h('input', { type: 'search', placeholder: 'دوّر على عطر', 'aria-label': 'دوّر في العطور' });
     const decants = h('div', { class: 'shelf' });
@@ -208,7 +267,8 @@
       }
       return h('button', { type: 'button', class: `shelf-card glass ${state}`, 'aria-pressed': String(open === r.id),
         'aria-label': `${r.name}: ${text}، ${STATE_LABEL[state]}`, onclick: () => { open = open === r.id ? null : r.id; draw(); } },
-        pic, h('strong', {}, r.name), h('span', { class: 'muted small' }, text));
+        pic, h('strong', {}, r.name), h('span', { class: 'muted small' }, text),
+        full || r.days === 0 ? null : h('span', { class: `days ${daysClass(r.days)}` }, daysText(r.days)));
     }
 
     function drawDetail() {
@@ -270,7 +330,9 @@
       });
       detail.replaceChildren(h('div', { class: 'panel glass shelf-open' },
         h('div', { class: 'page-head' }, h('h2', {}, r.name), h('span', { class: `pill ${r.state === 'ok' ? 'delivered' : r.state === 'low' ? 'warn' : 'off'}` }, STATE_LABEL[r.state])),
+        r.ml === null ? null : curve(r, moves),
         h('div', { class: 'facts' },
+          r.ml === null ? null : fact('هيخلص خلال', daysText(r.days)),
           r.ml === null ? null : fact('متاح للتقسيم', `${r.ml.toLocaleString('ar-EG-u-nu-latn')} مل من ${r.bottles.toLocaleString('ar-EG-u-nu-latn')} إزازة أصلية`),
           r.ml_cost === null ? null : fact('تكلفة المل', money(r.ml_cost)),
           r.ml === null ? null : fact('قيمة المتاح', money(r.value)),
@@ -288,7 +350,7 @@
 
     function draw() {
       const q = search.value.trim().toLowerCase();
-      const shown = shelf.filter(r => !q || r.name.toLowerCase().includes(q));
+      const shown = shelf.filter(r => (!q || r.name.toLowerCase().includes(q)) && (!only || r.state === only));
       const d = shown.filter(r => r.decant), f = shown.filter(r => r.full);
       decants.replaceChildren(...d.map(r => card(r, false)));
       fulls.replaceChildren(...f.map(r => card(r, true)));
@@ -300,6 +362,29 @@
     search.addEventListener('input', draw);
     draw();
 
+    // The whole shelf in one bar, a segment per state as wide as its count; a segment filters the shelf to it.
+    function healthBar() {
+      const bar = h('div', { class: 'health-bar', role: 'group', 'aria-label': 'حالة الرف' });
+      const legend = h('div', { class: 'health-legend' });
+      for (const state of ['ok', 'low', 'out']) {
+        const n = shelf.filter(r => r.state === state).length;
+        if (!n) continue;
+        const seg = h('button', { type: 'button', class: `health-seg ${state}`, 'aria-pressed': 'false', 'aria-label': `${STATE_LABEL[state]}: ${n}` });
+        seg.style.flexGrow = String(n);
+        const key = h('button', { type: 'button', class: `health-key ${state}`, 'aria-pressed': 'false' }, STATE_LABEL[state], h('b', {}, n.toLocaleString('ar-EG-u-nu-latn')));
+        const toggle = () => {
+          only = only === state ? '' : state;
+          for (const b of [...bar.children, ...legend.children]) b.setAttribute('aria-pressed', String(b.classList.contains(only)));
+          draw();
+        };
+        seg.addEventListener('click', toggle);
+        key.addEventListener('click', toggle);
+        bar.append(seg);
+        legend.append(key);
+      }
+      return h('section', { class: 'panel glass health' }, bar, legend);
+    }
+
     const tile = (label, value, extra = '') => h('div', { class: `kpi glass ${extra}` }, h('span', { class: 'label' }, label), h('span', { class: 'value' }, value));
     if (!shelf.length) return root.RoohAdmin.emptyState('مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.', '#products', 'افتح المنتجات');
     return h('div', { class: 'stack' },
@@ -307,6 +392,7 @@
         tile('قيمة المل المتاح', money(value), 'accent'),
         tile('قربوا يخلصوا', `${shelf.filter(r => r.state === 'low').length.toLocaleString('ar-EG-u-nu-latn')} عطر`),
         tile('خلصوا', `${shelf.filter(r => r.state === 'out').length.toLocaleString('ar-EG-u-nu-latn')} عطر`)),
+      healthBar(),
       low.length ? h('section', { class: 'panel glass reorder' }, h('h2', {}, 'محتاج يتطلب'),
         reorderChips(low, r => { open = r.id; draw(); detail.scrollIntoView({ block: 'nearest' }); })) : null,
       h('section', { class: 'panel glass' },

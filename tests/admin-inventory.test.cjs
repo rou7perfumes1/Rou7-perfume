@@ -84,3 +84,26 @@ test('shelf: level and state per perfume', () => {
   assert.equal(shelfState({ ml: 80, capacity: 100, low: false, pieces: 0 }).state, 'low', 'decant fine but full bottles gone');
   assert.deepEqual(shelfState({ ml: 80, capacity: 100, low: false, pieces: 0 }), { level: 0.8, state: 'low', decant: 'ok', full: 'out' }, 'each shelf section keeps its own state');
 });
+
+test('inventory: days left at the 30-day pace, and the ml walked back through signed moves', () => {
+  const { daysLeft, mlHistory } = require('../admin/inventory.js');
+  const now = new Date('2026-12-09T12:00:00');
+  const at = d => new Date(now.getTime() - d * 86400000).toISOString();
+  const moves = [
+    { product_id: 'p', kind: 'sale', qty_ml: -20, created_at: at(2) },
+    { product_id: 'p', kind: 'sale', qty_ml: -40, created_at: at(5) },
+    { product_id: 'p', kind: 'restore', qty_ml: 10, created_at: at(4) },
+    { product_id: 'p', kind: 'purchase', qty_ml: 100, created_at: at(10) },
+    { product_id: 'p', packaging_item_id: 'box', kind: 'sale', qty_ml: -1, created_at: at(1) },
+    { product_id: 'q', kind: 'sale', qty_ml: -300, created_at: at(1) },
+  ];
+  assert.equal(daysLeft(30, moves, 'p'), 18); // 50 ml net in 30 days
+  assert.equal(daysLeft(0, moves, 'p'), 0);
+  assert.equal(daysLeft(30, moves, 'none'), null);
+  assert.equal(daysLeft(null, moves, 'p'), null);
+  const line = mlHistory(30, moves, 'p', now);
+  assert.equal(line[line.length - 1].ml, 30);
+  assert.equal(line[0].ml, 0); // 30 + 20 + 40 - 10 - 100 clamps at 0 before the purchase
+  assert.ok(line.every((p, i) => i === 0 || p.at >= line[i - 1].at));
+  assert.ok(line.some(p => p.ml === 80)); // just after the purchase: 0 + 100 - 40 + ... walked forward
+});
