@@ -133,6 +133,13 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 .product-row .price { text-align: end; display: grid; justify-items: end; gap: 4px; }
 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.family-group { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px 12px; margin: 0; }
+.family-group legend { font-weight: 600; padding: 0 6px; color: var(--ink); }
+.family-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.family-chip { display: inline-flex; align-items: center; gap: 6px; padding: .25rem .7rem; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .6); font-weight: 500; cursor: pointer; }
+.family-chip:has(input:checked) { background: var(--ink); color: #FFFDF8; border-color: var(--ink); }
+.family-chip input { width: 16px; height: 16px; min-height: 16px; }
+.main-family { max-width: 320px; }
 .cat-list { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .cat-list .child { padding-inline-start: 14px; }
 

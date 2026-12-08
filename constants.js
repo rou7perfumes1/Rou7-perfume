@@ -278,6 +278,47 @@ const ADMIN_ACCORD_COLORS = {
 };
 
 // ──────────────────────────────────────────────
+// Scent families: what the admin picks from (several per perfume, the first is the main one).
+// Groups follow the Michael Edwards fragrance wheel (Floral, Fresh, Amber, Woody, plus Fruity) and the
+// Société Française des Parfumeurs families (Fougère, Chypre, Leather); accord names follow the common
+// "main accords" vocabulary (Warm Spicy, White Floral, ...). `en` is what is stored in notes.accords.
+// ──────────────────────────────────────────────
+const SCENT_FAMILIES = [
+  { ar: 'زهري', en: 'Floral', accords: [
+    { en: 'Floral', ar: 'زهري راقي' }, { en: 'White Floral', ar: 'زهور بيضاء' }, { en: 'Rose', ar: 'وردي' },
+    { en: 'Yellow Floral', ar: 'زهور صفراء' }, { en: 'Iris', ar: 'سوسن' }, { en: 'Violet', ar: 'بنفسج' },
+    { en: 'Powdery', ar: 'بودري مخملي' }, { en: 'Aldehydic', ar: 'ألدهيدي' },
+  ] },
+  { ar: 'منعش', en: 'Fresh', accords: [
+    { en: 'Fresh', ar: 'منعش ونقي' }, { en: 'Citrus', ar: 'حمضيات منعشة' }, { en: 'Aquatic', ar: 'مائي صيفي' },
+    { en: 'Marine', ar: 'بحري' }, { en: 'Ozonic', ar: 'أوزوني' }, { en: 'Green', ar: 'أخضر' },
+    { en: 'Aromatic', ar: 'أروماتك' }, { en: 'Herbal', ar: 'عشبي' }, { en: 'Lavender', ar: 'لافندر' },
+    { en: 'Fresh Spicy', ar: 'توابل منعشة' }, { en: 'Fougère', ar: 'فوجير' },
+  ] },
+  { ar: 'فاكهي', en: 'Fruity', accords: [
+    { en: 'Fruity', ar: 'فاكهي جذاب' }, { en: 'Tropical', ar: 'استوائي' }, { en: 'Cherry', ar: 'كرز' }, { en: 'Coconut', ar: 'جوز الهند' },
+  ] },
+  { ar: 'عنبري وشرقي', en: 'Amber', accords: [
+    { en: 'Amber', ar: 'عنبري دافئ' }, { en: 'Oriental', ar: 'شرقي فاخر' }, { en: 'Warm Spicy', ar: 'توابل دافئة' },
+    { en: 'Soft Spicy', ar: 'توابل ناعمة' }, { en: 'Balsamic', ar: 'بلسمي وراتنج' }, { en: 'Incense', ar: 'بخور' },
+    { en: 'Vanilla', ar: 'فانيليا ناعمة' },
+  ] },
+  { ar: 'جورماند (حلو)', en: 'Gourmand', accords: [
+    { en: 'Sweet', ar: 'حلو وسكري' }, { en: 'Caramel', ar: 'كراميل وعسل' }, { en: 'Honey', ar: 'عسل' },
+    { en: 'Coffee', ar: 'قهوة' }, { en: 'Chocolate', ar: 'شوكولاتة' }, { en: 'Almond', ar: 'لوز' }, { en: 'Lactonic', ar: 'حليبي كريمي' },
+  ] },
+  { ar: 'خشبي', en: 'Woody', accords: [
+    { en: 'Woody', ar: 'خشبي دافئ' }, { en: 'Oud', ar: 'عودي فاخر' }, { en: 'Earthy', ar: 'ترابي وباتشولي' },
+    { en: 'Patchouli', ar: 'باتشولي' }, { en: 'Mossy', ar: 'طحلبي' }, { en: 'Chypre', ar: 'شيبر' },
+    { en: 'Smoky', ar: 'دخاني وبخور' }, { en: 'Tobacco', ar: 'تبغ دافئ' }, { en: 'Leather', ar: 'جلود فاخرة' },
+  ] },
+  { ar: 'مسكي وناعم', en: 'Musky', accords: [
+    { en: 'Musky', ar: 'مسكي ناعم' }, { en: 'Soapy', ar: 'صابوني نظيف' }, { en: 'Animalic', ar: 'حيواني' },
+    { en: 'Salty', ar: 'مالح' }, { en: 'Mineral', ar: 'معدني' },
+  ] },
+];
+
+// ──────────────────────────────────────────────
 // Notes Translation Map (subset - full in perfume-i18n.js)
 // ──────────────────────────────────────────────
 const NOTES_EN_TO_AR = {
@@ -363,7 +404,7 @@ const NOTES_AR_TO_EN = Object.fromEntries(
 // Export to window namespace for global access
 // ──────────────────────────────────────────────
 if (typeof module === 'object' && module.exports) {
-  module.exports = { SUPABASE_URL, SUPABASE_ANON, DELIVERY_FEE };
+  module.exports = { SUPABASE_URL, SUPABASE_ANON, DELIVERY_FEE, SCENT_FAMILIES };
 }
 
 if (typeof window !== 'undefined') {
@@ -387,6 +428,7 @@ if (typeof window !== 'undefined') {
     MASTER_SEASONS,
     DEFAULT_BRANDS,
     ADMIN_ACCORD_COLORS,
+    SCENT_FAMILIES,
     NOTES_EN_TO_AR,
     NOTES_AR_TO_EN
   };

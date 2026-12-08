@@ -200,8 +200,8 @@ test('shop refine filters: category tree, family, concentration, size, price and
   assert.deepEqual([...categoryWithDescendants(cats, 'a')].sort(), ['a', 'b', 'c']);
 
   const product = {
-    family: 'Woody', concentration: 'edp', category_ids: ['c'],
-    notes: JSON.stringify({ sizes: [{ size: '100 مل', price: 3000 }, { size: '10 مل', price: 450 }, { size: '5 مل', price: 250 }] }),
+    concentration: 'edp', category_ids: ['c'],
+    notes: JSON.stringify({ main_accord: 'Woody', accords: 'Woody, Warm Spicy, Amber', sizes: [{ size: '100 مل', price: 3000 }, { size: '10 مل', price: 450 }, { size: '5 مل', price: 250 }] }),
     variants: [{ label: '100 مل', size_ml: 100 }, { label: '10 مل', size_ml: 10 }],
   };
   const none = { family: '', type: '', size: '', price: '' };
@@ -210,6 +210,9 @@ test('shop refine filters: category tree, family, concentration, size, price and
   assert.equal(matchesRefine(product, none, 450, categoryWithDescendants(cats, 'a')), true, 'grandchild category matches');
   assert.equal(matchesRefine(product, none, 450, categoryWithDescendants(cats, 'd')), false);
   assert.equal(matchesRefine(product, { ...none, family: 'Woody', type: 'edp', size: '10' }, 450, null), true);
+  assert.equal(matchesRefine(product, { ...none, family: 'warm spicy' }, 450, null), true, 'any of the families matches');
+  assert.equal(matchesRefine(product, { ...none, family: 'Floral' }, 450, null), false);
+  assert.deepEqual(productFacets(product).families, ['Woody', 'Warm Spicy', 'Amber']);
   assert.equal(matchesRefine(product, { ...none, size: '5' }, 450, null), false);
   assert.equal(matchesRefine(product, { ...none, price: '0-1000' }, 450, null), true);
   assert.equal(matchesRefine(product, { ...none, price: '1000-2500' }, 450, null), false);

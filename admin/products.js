@@ -38,12 +38,23 @@
     return '';
   }
 
+  // Same rule as the database (rou7_sync_product_variants): 5/10/30/50 ml are decants unless the entry says otherwise.
+  function sizeKind(entry) {
+    if (entry.kind === 'decant' || entry.kind === 'full') return entry.kind;
+    const digits = String(entry.size || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const ml = Number((digits.match(/\d+(?:\.\d+)?/) || [])[0]);
+    return PRESET_ML.includes(ml) ? 'decant' : 'full';
+  }
+
   // form.brand === undefined keeps notes.brand as it is (an old brand name that is not in the brands table).
   function buildProductPayload({ notes, implicitSizes, form, sizes }) {
     const next = { ...notes };
     if (form.brand !== undefined) next.brand = form.brand;
     next.concentration = form.concentration || '';
-    next.main_accord = String(form.family || '').trim();
+    // Several scent families; the first one is the main family (filters and the product page read both keys).
+    const families = (form.families || []).map(v => String(v).trim()).filter(Boolean);
+    next.accords = families.join(', ');
+    next.main_accord = families[0] || '';
     let price;
     if (implicitSizes && sizes.length === 1 && String(sizes[0].size).trim() === FULL) {
       // A product that never had a size list keeps its single price on the product row.
@@ -57,6 +68,19 @@
       }));
       price = next.sizes[0].price;
     }
+    // Full-bottle cost per size, in the format the old admin and rou7_unit_cost read: { amount, sizes: { label: cost } }.
+    if (form.costs) {
+      const old = next.cost_price;
+      const base = old && typeof old === 'object' ? { ...old } : (num(old) !== null ? { amount: num(old) } : {});
+      const sizeCosts = { ...(base.sizes || {}) };
+      for (const [label, value] of Object.entries(form.costs)) {
+        if (num(value) === null) delete sizeCosts[label]; else sizeCosts[label] = num(value);
+      }
+      next.cost_price = { ...base, sizes: sizeCosts };
+    }
+    if (form.stock_quantity !== undefined) {
+      if (num(form.stock_quantity) === null) delete next.stock_quantity; else next.stock_quantity = num(form.stock_quantity);
+    }
     return {
       name: String(form.name || '').trim(),
       latin: String(form.latin || '').trim(),
@@ -67,11 +91,17 @@
     };
   }
 
-  const helpers = { parseNotes, validateSizes, buildProductPayload, FULL };
+  function noteFamilies(notes) {
+    const list = [notes.main_accord, ...String(notes.accords || '').split(/[,،]/)].map(v => String(v || '').trim()).filter(Boolean);
+    const seen = new Set();
+    return list.filter(v => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+  }
+
+  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, money, imageUrl, register, go } = root.RoohAdmin;
+  const { h, api, rpc, toast, money, imageUrl, register, go } = root.RoohAdmin;
   const CONCENTRATIONS = [['', 'غير محدد'], ['edc', 'EDC'], ['edt', 'EDT'], ['edp', 'EDP'], ['parfum', 'Parfum'], ['extrait', 'Extrait'], ['oil', 'زيت']];
   const GENDERS = [['men', 'رجالي'], ['women', 'حريمي'], ['unisex', 'للجنسين']];
   const SELECT = 'id,name,latin,price,category,image_url,in_stock,notes,brand_id,concentration,family,sort_order,created_at,'
@@ -130,6 +160,44 @@
     );
   }
 
+  // Scent families from the shared list, grouped; several can be picked and one of them is the main family.
+  function familyPicker(selected) {
+    const groups = root.RoohConstants?.SCENT_FAMILIES || [];
+    const known = new Set(groups.flatMap(g => g.accords.map(a => a.en.toLowerCase())));
+    const others = selected.filter(v => !known.has(v.toLowerCase())).map(v => ({ en: v, ar: v }));
+    const has = v => selected.some(x => x.toLowerCase() === v.toLowerCase());
+    const mainSelect = h('select', { 'aria-label': 'العائلة الأساسية' });
+    const labelOf = v => groups.flatMap(g => g.accords).find(a => a.en.toLowerCase() === v.toLowerCase())?.ar || v;
+    function drawMain() {
+      mainSelect.replaceChildren(...(selected.length
+        ? selected.map((v, i) => h('option', { value: String(i), selected: i === 0 }, labelOf(v)))
+        : [h('option', { value: '' }, 'اختار عائلة الأول')]));
+      mainSelect.disabled = !selected.length;
+    }
+    mainSelect.addEventListener('change', () => {
+      const [main] = selected.splice(Number(mainSelect.value), 1);
+      selected.unshift(main);
+      drawMain();
+    });
+    const toggle = accord => event => {
+      const i = selected.findIndex(x => x.toLowerCase() === accord.en.toLowerCase());
+      if (event.target.checked && i < 0) selected.push(accord.en);
+      if (!event.target.checked && i >= 0) selected.splice(i, 1);
+      drawMain();
+    };
+    const groupBox = (title, accords) => h('fieldset', { class: 'family-group' },
+      h('legend', {}, title),
+      h('div', { class: 'family-chips' }, accords.map(a => h('label', { class: 'family-chip', title: a.en },
+        h('input', { type: 'checkbox', checked: has(a.en), onchange: toggle(a) }), h('span', {}, a.ar)))));
+    drawMain();
+    return h('section', { class: 'panel glass' },
+      h('h2', {}, 'العائلات العطرية'),
+      h('p', { class: 'muted' }, 'اختار كل العائلات اللي في العطر. الأساسية هي اللي بتظهر الأول في صفحة المنتج.'),
+      h('label', { class: 'main-family' }, 'العائلة الأساسية', mainSelect),
+      groups.map(g => groupBox(g.ar, g.accords)),
+      others.length ? groupBox('تانية (موجودة قبل كده)', others) : null);
+  }
+
   async function renderEditor(root, id) {
     const isNew = id === 'new';
     const [brands, categories, rows] = await Promise.all([
@@ -165,7 +233,8 @@
     const latinInput = h('input', { name: 'latin', dir: 'ltr', value: product?.latin || '' });
     const genderSelect = h('select', { name: 'category' }, options(genderPairs, gender));
     const concSelect = h('select', { name: 'concentration' }, options(CONCENTRATIONS, product?.concentration || ''));
-    const familyInput = h('input', { name: 'family', value: notes.main_accord || '', placeholder: 'مثلًا: Woody' });
+    const families = noteFamilies(notes);
+    const familyPanel = familyPicker(families);
     const inStock = h('input', { type: 'checkbox', checked: product ? product.in_stock !== false : true });
 
     const selectedCats = new Set((product?.product_categories || []).map(c => c.category_id));
@@ -178,6 +247,30 @@
     addTree(null);
 
     const tbody = h('tbody');
+    const storedCost = notes.cost_price;
+    const costs = {};
+    for (const s of sizes) {
+      const label = String(s.size).trim();
+      const perSize = storedCost && typeof storedCost === 'object' ? storedCost.sizes?.[label] : undefined;
+      costs[label] = perSize ?? (sizes.length === 1 ? (typeof storedCost === 'object' ? storedCost?.amount : storedCost) ?? '' : '');
+    }
+    const stockInput = h('input', { type: 'number', min: '0', step: '1', value: notes.stock_quantity ?? '', placeholder: 'مش متتبع', 'aria-label': 'عدد الإزايز الكاملة في المخزن' });
+    const fullCostBox = h('div', { class: 'form-grid' });
+    function drawCosts() {
+      const fullSizes = sizes.filter(s => String(s.size).trim() && sizeKind(s) === 'full');
+      fullCostBox.replaceChildren(
+        ...fullSizes.map(s => {
+          const label = String(s.size).trim();
+          return h('label', {}, `سعر شراء ${label}`, h('input', {
+            type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: '—',
+            oninput: event => { costs[label] = event.target.value; },
+          }));
+        }),
+        h('label', {}, 'عدد الإزايز الكاملة في المخزن', stockInput),
+      );
+    }
+    const decantBox = h('div', { class: 'stack' });
+    const marginBox = h('div');
     const presetBar = h('div', { class: 'size-actions' });
     const error = h('p', { class: 'form-error', role: 'alert' });
     const saveBtn = h('button', { class: 'btn primary', type: 'submit' }, isNew ? 'إضافة المنتج' : 'حفظ التعديلات');
@@ -200,6 +293,7 @@
         );
       }));
       drawPresets();
+      drawCosts();
     }
 
     function drawPresets() {
@@ -222,7 +316,7 @@
         h('h2', {}, 'البيانات الأساسية'),
         h('div', { class: 'form-grid' },
           field('الاسم بالعربي', nameInput), field('الاسم بالإنجليزي', latinInput), field('البراند', brandSelect),
-          field('لمين', genderSelect), field('التركيز', concSelect), field('العائلة العطرية', familyInput)),
+          field('لمين', genderSelect), field('التركيز', concSelect)),
         h('label', { class: 'check' }, inStock, 'متاح للبيع'),
       ),
       h('section', { class: 'panel glass' },
@@ -233,6 +327,16 @@
           tbody),
         presetBar,
       ),
+      h('section', { class: 'panel glass' },
+        h('h2', {}, 'التكلفة والربحية'),
+        h('h3', {}, 'التقسيمات (ديكانت)'),
+        decantBox,
+        h('h3', {}, 'الإزايز الكاملة'),
+        fullCostBox,
+        h('h3', {}, 'الربح لكل حجم'),
+        marginBox,
+      ),
+      familyPanel,
       categories.length ? h('section', { class: 'panel glass' }, h('h2', {}, 'التقسيمات'), h('div', { class: 'cat-list' }, orderedCats)) : null,
       h('div', { class: 'sticky-save glass' }, error, saveBtn),
     );
@@ -243,12 +347,15 @@
       if (!nameInput.value.trim()) { error.textContent = 'اكتب اسم المنتج.'; nameInput.focus(); return; }
       const problem = validateSizes(sizes);
       if (problem) { error.textContent = problem; return; }
+      if (Object.values(costs).some(v => num(v) !== null && num(v) < 0)) { error.textContent = 'سعر الشراء ما ينفعش يكون بالسالب.'; return; }
+      const stock = num(stockInput.value);
+      if (stock !== null && !(Number.isInteger(stock) && stock >= 0)) { error.textContent = 'عدد الإزايز لازم يكون رقم صحيح.'; return; }
       const brand = brands.find(b => b.id === brandSelect.value);
       const body = buildProductPayload({
         notes, implicitSizes, sizes,
         form: {
           name: nameInput.value, latin: latinInput.value, category: genderSelect.value, in_stock: inStock.checked,
-          concentration: concSelect.value, family: familyInput.value,
+          concentration: concSelect.value, families, costs, stock_quantity: stockInput.value,
           brand: brandSelect.value === initialBrand ? undefined : (brand?.name_en || ''),
         },
       });
@@ -283,5 +390,89 @@
     });
 
     root.append(form);
+    drawInventory(decantBox, marginBox, product, isNew);
+  }
+
+  // Decant stock: each source bottle = how many ml are available for decants and what that amount cost.
+  async function drawInventory(decantBox, marginBox, product, isNew) {
+    if (isNew) {
+      decantBox.replaceChildren(h('p', { class: 'muted' }, 'احفظ المنتج الأول، وبعدها تقدر تضيف كميات التقسيم.'));
+      marginBox.replaceChildren(h('p', { class: 'muted' }, 'الربح بيتحسب بعد الحفظ.'));
+      return;
+    }
+    const pid = product.id;
+    const [bottles, margins] = await Promise.all([
+      api(`source_bottles?select=id,original_ml,remaining_ml,purchase_price,purchased_at,supplier,status&product_id=eq.${pid}&order=purchased_at,created_at`),
+      rpc('rooh_admin_variant_margins', { p_product_id: pid }),
+    ]);
+    const active = bottles.filter(b => b.status === 'active');
+    const remaining = active.reduce((sum, b) => sum + Number(b.remaining_ml), 0);
+    const perMl = b => Number(b.purchase_price) / Number(b.original_ml);
+
+    const mlInput = h('input', { type: 'number', min: '1', step: '0.5', required: true, 'aria-label': 'كام مل متاح للتقسيم' });
+    const priceInput = h('input', { type: 'number', min: '0', step: '0.01', required: true, 'aria-label': 'سعر شراء الكمية دي' });
+    const dateInput = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'تاريخ الشراء' });
+    const supplierInput = h('input', { 'aria-label': 'المورد', placeholder: 'اختياري' });
+    const addError = h('p', { class: 'form-error', role: 'alert' });
+    const addBtn = h('button', { class: 'btn primary small', type: 'button' }, 'إضافة الكمية');
+    addBtn.addEventListener('click', async () => {
+      const ml = num(mlInput.value);
+      const price = num(priceInput.value);
+      addError.textContent = '';
+      if (!(ml > 0)) { addError.textContent = 'اكتب كام مل متاح للتقسيم.'; return; }
+      if (price === null || price < 0) { addError.textContent = 'اكتب سعر شراء الكمية دي.'; return; }
+      addBtn.disabled = true;
+      try {
+        await api('source_bottles', { method: 'POST', body: {
+          product_id: pid, original_ml: ml, remaining_ml: ml, purchase_price: price,
+          purchased_at: dateInput.value || undefined, supplier: supplierInput.value.trim() || null,
+        } });
+        toast('الكمية اتضافت للتقسيم.');
+        drawInventory(decantBox, marginBox, product, false);
+      } catch (e) { addError.textContent = e.message; addBtn.disabled = false; }
+    });
+    const archive = bottle => async () => {
+      await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { status: 'archived' } });
+      toast('الكمية اتشالت من التقسيم.');
+      drawInventory(decantBox, marginBox, product, false);
+    };
+
+    decantBox.replaceChildren(
+      h('p', { class: 'muted' }, 'كل كمية بتضيفها: كام مل متاح للتقسيم وبكام اشتريتها. تكلفة المل = السعر ÷ المل، والكمية الأقدم بتتصرف الأول.'),
+      h('p', {}, bottles.length ? `المتاح للتقسيم دلوقتي: ${remaining.toLocaleString('ar-EG')} مل` : 'التقسيم مش متتبع لسه: أول كمية تضيفها بتفعّل حساب المل وقفل الأحجام لما تخلص.'),
+      active.length ? h('table', { class: 'sizes-table' },
+        h('thead', {}, h('tr', {}, ['التاريخ', 'المل المتاح', 'الباقي', 'سعر الشراء', 'تكلفة المل', ''].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, active.map(b => h('tr', {},
+          h('td', { 'data-label': 'التاريخ' }, b.purchased_at),
+          h('td', { 'data-label': 'المل المتاح' }, `${Number(b.original_ml)} مل`),
+          h('td', { 'data-label': 'الباقي' }, `${Number(b.remaining_ml)} مل`),
+          h('td', { 'data-label': 'سعر الشراء' }, money(b.purchase_price)),
+          h('td', { 'data-label': 'تكلفة المل' }, money(perMl(b))),
+          h('td', {}, h('button', { class: 'btn small ghost danger', type: 'button', onclick: archive(b) }, 'شيلها')),
+        )))) : null,
+      h('div', { class: 'form-grid' },
+        h('label', {}, 'كام مل متاح للتقسيم', mlInput),
+        h('label', {}, 'سعر شراء الكمية دي', priceInput),
+        h('label', {}, 'تاريخ الشراء', dateInput),
+        h('label', {}, 'المورد', supplierInput)),
+      h('div', { class: 'size-actions' }, addBtn, addError),
+    );
+
+    marginBox.replaceChildren(margins.length
+      ? h('table', { class: 'sizes-table' },
+        h('thead', {}, h('tr', {}, ['الحجم', 'سعر البيع', 'تكلفة العطر', 'التغليف', 'الربح', 'النسبة'].map(t => h('th', { scope: 'col' }, t)))),
+        h('tbody', {}, margins.map(m => {
+          const costKnown = Number(m.ml_cost) > 0;
+          return h('tr', {},
+            h('td', { 'data-label': 'الحجم' }, m.label),
+            h('td', { 'data-label': 'سعر البيع' }, money(m.price)),
+            h('td', { 'data-label': 'تكلفة العطر' }, costKnown ? money(m.ml_cost) : h('span', { class: 'pill warn' }, 'ناقص سعر الشراء')),
+            h('td', { 'data-label': 'التغليف' }, money(m.packaging_cost)),
+            h('td', { 'data-label': 'الربح' }, costKnown ? h('strong', {}, money(m.margin)) : '—'),
+            h('td', { 'data-label': 'النسبة' }, costKnown && m.margin_percent !== null ? `${Number(m.margin_percent)}%` : '—'),
+          );
+        })))
+      : h('p', { class: 'empty' }, 'مفيش أحجام.'));
+    marginBox.prepend(h('p', { class: 'muted' }, 'محسوب من آخر حفظ: سعر البيع بعد الخصم ناقص تكلفة العطر والتغليف.'));
   }
 })(typeof window !== 'undefined' ? window : null);

@@ -1710,7 +1710,7 @@
       ...categories.filter(c => String(c.parent_id) === String(top.id)).map(c => [c.slug, `— ${name(c)}`]),
     ]));
     fill('#refineFamily', ar ? 'كل العائلات العطرية' : 'All scent families',
-      uniq(facets.map(f => f.family)).sort().map(v => [v, getAccordMeta(v)[currentLang] || v]));
+      uniq(facets.flatMap(f => f.families)).sort().map(v => [v, getAccordMeta(v)[currentLang] || v]));
     fill('#refineType', ar ? 'كل التركيزات' : 'All concentrations',
       uniq(facets.map(f => f.type)).map(v => [v, (CONCENTRATION_LABELS[v] || [v, v])[ar ? 0 : 1]]));
     fill('#refineSize', ar ? 'كل الأحجام' : 'All sizes',

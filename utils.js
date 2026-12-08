@@ -294,13 +294,20 @@ function metaContentId(p, sizeLabel) {
 
 const PRICE_BANDS = ['0-1000', '1000-2500', '2500-4000', '4000-'];
 
+// A perfume has several scent families: notes.accords (comma list), main accord first.
+function productFamilies(p, d = unpackProduct(p)) {
+  const list = [d.main_accord, ...String(d.accords || '').split(/[,،]/)].map(v => String(v || '').trim()).filter(Boolean);
+  const seen = new Set();
+  return list.filter(v => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+}
+
 function productFacets(p) {
   const d = unpackProduct(p);
   const sizes = Array.isArray(p.variants) && p.variants.length
     ? p.variants.map(v => Number(v?.size_ml)).filter(v => v > 0)
     : d.sizes.map(s => productVariantVolume(s?.size)).filter(Boolean);
   return {
-    family: String(p.family || d.main_accord || '').trim(),
+    families: productFamilies(p, d),
     type: String(p.concentration || '').trim(),
     sizes,
     categoryIds: Array.isArray(p.category_ids) ? p.category_ids.map(String) : [],
@@ -327,7 +334,7 @@ function categoryWithDescendants(categories, id) {
 function matchesRefine(p, refine, price, categoryIds) {
   const f = productFacets(p);
   if (categoryIds && !f.categoryIds.some(id => categoryIds.has(id))) return false;
-  if (refine.family && f.family !== refine.family) return false;
+  if (refine.family && !f.families.some(v => v.toLowerCase() === refine.family.toLowerCase())) return false;
   if (refine.type && f.type !== refine.type) return false;
   if (refine.size && !f.sizes.includes(Number(refine.size))) return false;
   if (refine.price) {
@@ -473,6 +480,12 @@ function getAccordMeta(nameOrKey) {
   if (!nameOrKey) return { color: '#D4A373', en: '', ar: '' };
   const raw = String(nameOrKey).toLowerCase().trim();
   const ADMIN_ACCORD_COLORS = window.RoohConstants?.ADMIN_ACCORD_COLORS || {};
+  // Exact names first, so "White Floral" is not read as "Floral".
+  if (ADMIN_ACCORD_COLORS[raw]) return ADMIN_ACCORD_COLORS[raw];
+  for (const group of window.RoohConstants?.SCENT_FAMILIES || []) {
+    const exact = group.accords.find(a => a.en.toLowerCase() === raw || a.ar === raw);
+    if (exact) return { color: getAccordDotColor(exact.en), en: exact.en, ar: exact.ar };
+  }
   for (const k of Object.keys(ADMIN_ACCORD_COLORS)) {
     if (raw.includes(k) || ADMIN_ACCORD_COLORS[k].ar.includes(raw) || ADMIN_ACCORD_COLORS[k].en.toLowerCase().includes(raw)) {
       return ADMIN_ACCORD_COLORS[k];
@@ -788,6 +801,7 @@ if (typeof module !== 'undefined' && module.exports) {
     productFacets,
     categoryWithDescendants,
     matchesRefine,
+    productFamilies,
     metaContentId,
     PRICE_BANDS,
     computeProductPrice,

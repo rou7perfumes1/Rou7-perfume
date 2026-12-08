@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { parseNotes, validateSizes, buildProductPayload, FULL } = require('../admin/products.js');
+const { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL } = require('../admin/products.js');
+const { SCENT_FAMILIES } = require('../constants.js');
 
 test('admin sizes validation catches empty, duplicate, bad sale and bad weight', () => {
   const ok = { size: '10 مل', price: '400', sale_price: '', weight_g: '' };
@@ -16,7 +17,7 @@ test('admin save keeps other notes keys, writes sizes, and leaves an unmatched b
   const notes = { desc: 'وصف', brand: 'Old Brand', cost_price: { amount: 100 }, sizes: [{ size: '100 مل', price: 2000, kind: 'full' }] };
   const body = buildProductPayload({
     notes, implicitSizes: false,
-    form: { name: ' عود ', latin: 'Oud', category: 'men', in_stock: true, concentration: 'edp', family: 'Woody', brand: undefined },
+    form: { name: ' عود ', latin: 'Oud', category: 'men', in_stock: true, concentration: 'edp', families: ['Woody', 'Warm Spicy', 'Amber'], brand: undefined },
     sizes: [{ size: '100 مل', price: '2100', sale_price: '', kind: 'full', hidden: false, weight_g: '' }, { size: '10 مل ', price: '400', sale_price: '350', hidden: true, weight_g: '30' }],
   });
   const saved = JSON.parse(body.notes);
@@ -25,6 +26,8 @@ test('admin save keeps other notes keys, writes sizes, and leaves an unmatched b
   assert.equal(saved.desc, 'وصف');
   assert.deepEqual(saved.cost_price, { amount: 100 });
   assert.equal(saved.brand, 'Old Brand');
+  assert.equal(saved.accords, 'Woody, Warm Spicy, Amber');
+  assert.equal(saved.main_accord, 'Woody');
   assert.deepEqual(saved.sizes, [
     { size: '100 مل', price: 2100, sale_price: null, kind: 'full' },
     { size: '10 مل', price: 400, sale_price: 350 },
@@ -35,7 +38,7 @@ test('admin save keeps other notes keys, writes sizes, and leaves an unmatched b
 test('a product without a size list keeps its single price on the product row', () => {
   const body = buildProductPayload({
     notes: { desc: 'x' }, implicitSizes: true,
-    form: { name: 'هدية', latin: '', category: 'unisex', in_stock: false, concentration: '', family: '', brand: 'Ibraq' },
+    form: { name: 'هدية', latin: '', category: 'unisex', in_stock: false, concentration: '', families: [], brand: 'Ibraq' },
     sizes: [{ size: FULL, price: '1500', sale_price: '1200', hidden: false, weight_g: '' }],
   });
   const saved = JSON.parse(body.notes);
@@ -50,4 +53,32 @@ test('plain-text notes are kept as the description instead of being lost', () =>
   assert.deepEqual(parseNotes('عطر جميل'), { desc: 'عطر جميل' });
   assert.deepEqual(parseNotes('{"a":1}'), { a: 1 });
   assert.deepEqual(parseNotes(''), {});
+});
+
+test('scent families: main first, no duplicates, the shared list has no repeated names', () => {
+  assert.deepEqual(noteFamilies({ main_accord: 'Woody', accords: 'Amber, woody، Oud' }), ['Woody', 'Amber', 'Oud']);
+  assert.deepEqual(noteFamilies({}), []);
+  const names = SCENT_FAMILIES.flatMap(g => g.accords.map(a => a.en.toLowerCase()));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(SCENT_FAMILIES.every(g => g.accords.every(a => a.ar && a.en)));
+});
+
+test('full-bottle cost per size and stock pieces are saved in the format rou7_unit_cost reads', () => {
+  const sizes = [{ size: '100 مل', price: '2000', sale_price: '', kind: 'full', hidden: false, weight_g: '' }];
+  const base = { name: 'x', latin: '', category: 'men', in_stock: true, concentration: '', families: [], brand: undefined };
+  const one = JSON.parse(buildProductPayload({ notes: { cost_price: 900, stock_quantity: 3 }, implicitSizes: false, sizes,
+    form: { ...base, costs: { '100 مل': '1200', '50 مل': '' }, stock_quantity: '5' } }).notes);
+  assert.deepEqual(one.cost_price, { amount: 900, sizes: { '100 مل': 1200 } });
+  assert.equal(one.stock_quantity, 5);
+  const cleared = JSON.parse(buildProductPayload({ notes: { cost_price: { sizes: { '100 مل': 1200 } }, stock_quantity: 3 }, implicitSizes: false, sizes,
+    form: { ...base, costs: { '100 مل': '' }, stock_quantity: '' } }).notes);
+  assert.deepEqual(cleared.cost_price, { sizes: {} });
+  assert.ok(!('stock_quantity' in cleared));
+});
+
+test('size kind follows the database rule', () => {
+  assert.equal(sizeKind({ size: '10 مل' }), 'decant');
+  assert.equal(sizeKind({ size: '١٠ مل' }), 'decant');
+  assert.equal(sizeKind({ size: '100 مل' }), 'full');
+  assert.equal(sizeKind({ size: '50 مل', kind: 'full' }), 'full');
 });
