@@ -87,6 +87,7 @@ as $function$
   from public.product_reviews r where r.product_id = p_product_id and r.status = 'approved';
 $function$;
 
-revoke all on function public.submit_product_review(uuid, uuid, integer, text), public.get_my_reviews(), public.get_product_reviews(uuid) from public;
+-- Supabase grants new functions to anon by default; customers-only functions are closed to it.
+revoke all on function public.submit_product_review(uuid, uuid, integer, text), public.get_my_reviews(), public.get_product_reviews(uuid) from public, anon;
 grant execute on function public.submit_product_review(uuid, uuid, integer, text), public.get_my_reviews() to authenticated;
 grant execute on function public.get_product_reviews(uuid) to anon, authenticated;

@@ -216,4 +216,5 @@ end;
 $function$;
 
 revoke all on function public.rooh_admin_list_staff(), public.rooh_admin_set_staff_roles(text, text[]) from public, anon;
+revoke all on function public.rou7_orders_staff_guard(), public.rou7_log_staff_change() from public, anon, authenticated;
 grant execute on function public.rooh_admin_list_staff(), public.rooh_admin_set_staff_roles(text, text[]) to authenticated;

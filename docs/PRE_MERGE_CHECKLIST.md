@@ -18,8 +18,11 @@
 
 ## 2. الكود
 
-- [ ] `node --test tests/`: كله ينجح والـ DB المحلية شغالة. آخر تشغيل: 162 من 162.
-- [ ] كل migration ليها rollback في `supabase/rollback/`، واتجربت محليًا: تطبيق، ثم رجوع، ثم تطبيق تاني.
+- [x] `node --test tests/`: كله ينجح والـ DB المحلية شغالة. آخر تشغيل: 162 من 162 (2026-12-08).
+- [x] كل migration ليها rollback في `supabase/rollback/`، واتجربت محليًا: تطبيق، ثم رجوع، ثم تطبيق تاني.
+- [x] الـ DB المحلية اتبنت من الصفر بالـ 8 migrations بالترتيب (`npx supabase db reset`)، والاختبارات نجحت عليها.
+- [x] فحص الأمان على الـ DB المحلية: كل الجداول عليها RLS، وكل دوال security definer ليها search_path ثابت، ومفيش جدول الزوار يقدروا يكتبوا فيه مباشرة.
+- [x] الكود الحالي على الـ DB الجديدة: كل الـ RPCs اللي بيستخدمها موجودة بنفس الأسماء، والمعاملات متوافقة (`create_public_order` و`rooh_begin_bosta_checkout` وغيرهم).
 - [ ] راجع الفرق كله: `git diff codex/rou7-release-preview...feat/admin-restructure`.
 
 ## 3. قرارات محتاجة موافقتك
