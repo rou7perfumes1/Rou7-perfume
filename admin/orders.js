@@ -73,11 +73,32 @@
     return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name, 'ar') || a.size.localeCompare(b.size, 'ar'));
   }
 
-  const helpers = { NEXT, nextFor, parseItems, matchesSearch, whatsappNumber, pickList };
+  // The road an order takes; cancelled and returned orders are off it.
+  const TRACK = ['pending', 'confirmed', 'packing', 'shipped', 'delivered'];
+  const trackStep = status => TRACK.indexOf(status);
+  // The one forward move a row offers (never cancel, return or reopen: those stay on the order page).
+  const forwardStep = (status, roleList) => nextFor(status, roleList).find(s => TRACK.indexOf(s) > TRACK.indexOf(status)) || '';
+  function statusCounts(rows) {
+    const counts = {};
+    for (const r of rows) counts[r.status] = (counts[r.status] || 0) + 1;
+    return counts;
+  }
+  // Placed time, then every status change the log recorded for this order, oldest first.
+  function timeline(order, activity) {
+    const steps = [{ to: 'placed', at: order.created_at }];
+    for (const a of activity || []) {
+      if (a.target === 'orders' && String(a.target_id) === String(order.id) && a.details?.to !== undefined && a.details?.from !== undefined) {
+        steps.push({ to: a.details.to, at: a.created_at, by: a.email || '' });
+      }
+    }
+    return steps.sort((x, y) => new Date(x.at) - new Date(y.at));
+  }
+
+  const helpers = { NEXT, nextFor, parseItems, matchesSearch, whatsappNumber, pickList, trackStep, forwardStep, statusCounts, timeline };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, money, dateTime, statusPill, register, route, auth, ORDER_STATUS, roles, isAdmin } = root.RoohAdmin;
+  const { h, api, toast, money, dateTime, statusPill, register, route, auth, ORDER_STATUS, roles, isAdmin, imageUrl } = root.RoohAdmin;
   const LIST = 'id,order_number,customer_name,phone,total,status,created_at,bosta_state,items';
   const BOSTA_ERRORS = {
     BOSTA_NOT_CONFIGURED: 'مفتاح بوسطة مش متفعّل على السيرفر.',
@@ -134,33 +155,62 @@
   const bostaPill = order => order.bosta_state === 'created' ? h('span', { class: 'pill delivered' }, 'بوسطة')
     : order.bosta_state ? h('span', { class: 'pill warn' }, 'بوسطة: مراجعة') : null;
 
+  // Five dots on one line: done, current, still ahead. Off-road orders show none.
+  function track(status) {
+    const at = trackStep(status);
+    if (at < 0) return null;
+    return h('ol', { class: 'track', 'aria-label': `المرحلة: ${ORDER_STATUS[status]}` }, TRACK.map((s, i) =>
+      h('li', { class: i < at ? 'done' : i === at ? 'now' : '' }, h('span', {}, ORDER_STATUS[s]))));
+  }
+
   let listFilter = { status: '', query: '' };
 
   register({
     id: 'orders', title: 'الطلبات', icon: '▦', roles: ['packer', 'support'],
     async render(page, [id]) {
       if (id) return renderOrder(page, id);
-      const statusSelect = h('select', { 'aria-label': 'الحالة' },
-        h('option', { value: '' }, 'كل الحالات'),
-        Object.entries(ORDER_STATUS).map(([value, label]) => h('option', { value, selected: value === listFilter.status }, label)));
       const search = h('input', { type: 'search', value: listFilter.query, placeholder: 'رقم الطلب أو الاسم أو الموبايل', 'aria-label': 'بحث في الطلبات' });
       const list = h('div', { class: 'product-list table-list' });
       // shortcut: loads the latest 200 orders for the chosen status; add paging once that stops being enough.
-      const orders = await api(`orders?select=${LIST}&order=created_at.desc&limit=200${listFilter.status ? `&status=eq.${listFilter.status}` : ''}`);
+      const [orders, all] = await Promise.all([
+        api(`orders?select=${LIST}&order=created_at.desc&limit=200${listFilter.status ? `&status=eq.${listFilter.status}` : ''}`),
+        api('orders?select=status'),
+      ]);
+      const counts = statusCounts(all);
+      const chip = (value, label, n) => {
+        const b = h('button', { type: 'button', class: 'status-chip', 'aria-pressed': String(listFilter.status === value) }, label, h('b', {}, n));
+        b.addEventListener('click', () => { listFilter.status = value; route(); });
+        return b;
+      };
+      const chips = h('div', { class: 'status-chips', role: 'group', 'aria-label': 'الحالة' },
+        chip('', 'الكل', all.length),
+        Object.entries(ORDER_STATUS).filter(([v]) => counts[v] || v === listFilter.status).map(([v, label]) => chip(v, label, counts[v] || 0)));
+      const row = o => {
+        const next = forwardStep(o.status, roles());
+        let advance = null;
+        if (next) {
+          advance = h('button', { class: 'btn small row-advance', type: 'button' }, `${ACTION[next]} ←`);
+          advance.addEventListener('click', async () => {
+            advance.disabled = true;
+            try { if (await setStatus(o, next)) route(); else advance.disabled = false; } catch (e) { toast(e.message, 'error'); advance.disabled = false; }
+          });
+        }
+        return h('div', { class: 'product-row order-row glass' },
+          h('div', { class: 'names' }, h('a', { class: 'row-link', href: `#orders/${o.id}` }, h('strong', {}, o.order_number)), h('span', {}, `${o.customer_name || ''} · ${dateTime(o.created_at)}`),
+            h('span', {}, parseItems(o.items).map(i => `${itemLabel(i)} ×${i.qty || 1}`).join('، '))),
+          h('div', { class: 'price' }, h('strong', {}, money(o.total)), h('div', { class: 'chips' }, statusPill(o.status), bostaPill(o)), advance),
+          track(o.status));
+      };
       const draw = () => {
         const shown = orders.filter(o => matchesSearch(o, listFilter.query));
-        list.replaceChildren(...(shown.length ? [h('div', { class: 'list-head', 'aria-hidden': 'true' }, h('div', { class: 'names' }, h('span', {}, 'الطلب'), h('span', {}, 'العميل والتاريخ'), h('span', {}, 'العطور')), h('span', {}, 'الإجمالي والحالة')), ...shown.map(o => h('a', { class: 'product-row order-row glass', href: `#orders/${o.id}` },
-          h('div', { class: 'names' }, h('strong', {}, o.order_number), h('span', {}, `${o.customer_name || ''} · ${dateTime(o.created_at)}`),
-            h('span', {}, parseItems(o.items).map(i => `${itemLabel(i)} ×${i.qty || 1}`).join('، '))),
-          h('div', { class: 'price' }, h('strong', {}, money(o.total)), h('div', { class: 'chips' }, statusPill(o.status), bostaPill(o))),
-        ))] : [h('p', { class: 'empty' }, 'مفيش طلبات بالشكل ده.')]));
+        list.replaceChildren(...(shown.length ? [h('div', { class: 'list-head', 'aria-hidden': 'true' }, h('div', { class: 'names' }, h('span', {}, 'الطلب'), h('span', {}, 'العميل والتاريخ'), h('span', {}, 'العطور')), h('span', {}, 'الإجمالي والحالة')), ...shown.map(row)] : [h('p', { class: 'empty' }, 'مفيش طلبات بالشكل ده.')]));
       };
-      statusSelect.addEventListener('change', () => { listFilter.status = statusSelect.value; route(); });
       search.addEventListener('input', () => { listFilter.query = search.value; draw(); });
       draw();
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'الطلبات'), h('a', { class: 'btn small', href: '#packing' }, 'قايمة التجهيز')),
-        h('div', { class: 'toolbar' }, search, statusSelect),
+        chips,
+        h('div', { class: 'toolbar' }, search),
         list,
       );
     },
@@ -170,6 +220,12 @@
     const [order] = await api(`orders?select=*&id=eq.${encodeURIComponent(id)}`);
     if (!order) throw new Error('الطلب ده مش موجود.');
     const items = parseItems(order.items);
+    const ids = [...new Set(items.map(i => i.product_id || i.id).filter(v => /^[\w-]+$/.test(String(v || ''))))];
+    const [photos, activity] = await Promise.all([
+      ids.length ? api(`products?select=id,image_url&id=in.(${ids.join(',')})`).catch(() => []) : [],
+      isAdmin() ? api(`admin_activity?select=action,target,target_id,details,email,created_at&target=eq.orders&target_id=eq.${encodeURIComponent(order.id)}&order=created_at`).catch(() => []) : [],
+    ]);
+    const photo = new Map(photos.map(p => [String(p.id), p.image_url]));
     const wa = whatsappNumber(order.phone);
     const waText = encodeURIComponent(`مرحباً، معك فريق رُوح بخصوص طلبك رقم ${order.order_number}`);
     page.append(
@@ -193,22 +249,25 @@
           h('h2', {}, 'الحالة'),
           statusButtons(order),
           NEXT[order.status]?.length ? null : h('p', { class: 'muted' }, 'الطلب مقفول.'),
+          track(order.status),
+          h('ol', { class: 'timeline' }, timeline(order, activity).map(t => h('li', {},
+            h('strong', {}, t.to === 'placed' ? 'اتعمل' : ORDER_STATUS[t.to] || t.to), h('span', { class: 'muted' }, ` · ${dateTime(t.at)}${t.by ? ` · ${t.by}` : ''}`)))),
           isAdmin() ? bostaPanel(order) : null,
         ),
       ),
       h('section', { class: 'panel glass' },
         h('h2', {}, 'المنتجات'),
-        h('table', { class: 'sizes-table' },
-          h('thead', {}, h('tr', {}, ['المنتج', 'الكمية', 'السعر', 'الإجمالي'].map(t => h('th', { scope: 'col' }, t)))),
-          h('tbody', {}, items.map(item => h('tr', {},
-            h('td', { 'data-label': 'المنتج' }, itemLabel(item),
+        h('ul', { class: 'receipt' }, items.map(item => {
+          const src = imageUrl(photo.get(String(item.product_id || item.id)) || item.image || '');
+          return h('li', {},
+            h('div', { class: 'receipt-pic' }, src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'seller-none' })),
+            h('div', { class: 'receipt-name' }, h('strong', {}, itemLabel(item)),
+              h('span', { class: 'muted' }, `${item.qty || 1} × ${money(item.price)}`),
               item.box_items?.length ? h('div', { class: 'muted' }, `جوه البوكس: ${item.box_items.join('، ')}`) : null,
               item.card_message ? h('div', { class: 'muted' }, `الكارت: ${item.card_message}`) : null),
-            h('td', { 'data-label': 'الكمية' }, item.qty || 1),
-            h('td', { 'data-label': 'السعر' }, money(item.price)),
-            h('td', { 'data-label': 'الإجمالي' }, money(Number(item.price || 0) * Number(item.qty || 1))),
-          )))),
-        h('p', {}, h('strong', {}, `الإجمالي: ${money(order.total)}`),
+            h('strong', { class: 'receipt-sum' }, money(Number(item.price || 0) * Number(item.qty || 1))));
+        })),
+        h('p', { class: 'receipt-total' }, h('strong', {}, `الإجمالي: ${money(order.total)}`),
           order.bosta_checkout_fee != null ? h('span', { class: 'muted' }, ` · شحن بوسطة وقت الطلب: ${money(order.bosta_checkout_fee)}`) : null),
       ),
     );

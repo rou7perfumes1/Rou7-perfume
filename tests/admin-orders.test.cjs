@@ -36,3 +36,23 @@ test('status steps: closed orders have no next step except reopening a cancelled
   assert.deepEqual(NEXT.cancelled, ['pending']);
   assert.ok(NEXT.packing.includes('shipped'));
 });
+
+test('orders: track step, forward move, counts and timeline', () => {
+  const { trackStep, forwardStep, statusCounts, timeline } = require('../admin/orders.js');
+  assert.equal(trackStep('packing'), 2);
+  assert.equal(trackStep('cancelled'), -1);
+  assert.equal(forwardStep('pending', ['admin']), 'confirmed');
+  assert.equal(forwardStep('delivered', ['admin']), '');
+  assert.equal(forwardStep('pending', ['packer']), '');
+  assert.equal(forwardStep('confirmed', ['packer']), 'packing');
+  assert.deepEqual(statusCounts([{ status: 'pending' }, { status: 'pending' }, { status: 'shipped' }]), { pending: 2, shipped: 1 });
+  const order = { id: 7, created_at: '2026-12-01T10:00:00Z' };
+  const steps = timeline(order, [
+    { target: 'orders', target_id: '7', created_at: '2026-12-02T10:00:00Z', details: { from: 'confirmed', to: 'packing' }, email: 'a@x' },
+    { target: 'orders', target_id: '7', created_at: '2026-12-01T12:00:00Z', details: { from: 'pending', to: 'confirmed' } },
+    { target: 'orders', target_id: '8', created_at: '2026-12-01T11:00:00Z', details: { from: 'pending', to: 'confirmed' } },
+    { target: 'orders', target_id: '7', created_at: '2026-12-01T11:00:00Z', details: { changed: ['notes'] } },
+  ]);
+  assert.deepEqual(steps.map(s => s.to), ['placed', 'confirmed', 'packing']);
+  assert.equal(steps[2].by, 'a@x');
+});
