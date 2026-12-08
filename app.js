@@ -3889,8 +3889,9 @@
     $('#checkoutDiscountCode').textContent = discount ? appliedCoupon.code : '';
     $('#checkoutDiscount').textContent = discount ? `− ${money(discount)}` : '';
     $('#checkoutPageSubtotal').textContent = pendingProducts ? '—' : money(total);
-    $('#checkoutBostaFee').textContent = money(DELIVERY_FEE);
-    $('#checkoutBostaTotal').textContent = pendingProducts ? '—' : money(total - discount + DELIVERY_FEE);
+    const fee = checkoutFee();
+    $('#checkoutBostaFee').textContent = fee === null ? '—' : money(fee);
+    $('#checkoutBostaTotal').textContent = pendingProducts || fee === null ? '—' : money(total - discount + fee);
     syncCheckoutSubmit();
     const rows = cart.map(row => {
       const product = products.find(p => String(p.id) === String(row.id));
@@ -3934,6 +3935,13 @@
     event.preventDefault();
     applyCoupon(event.currentTarget.value);
   });
+
+  // The fee of the chosen governorate, from the delivery directory; null until one is chosen.
+  function checkoutFee() {
+    const option = $('#checkoutForm')?.elements.governorate?.selectedOptions[0];
+    const fee = Number(option?.dataset.fee);
+    return option?.value && option.dataset.fee !== '' && Number.isFinite(fee) ? fee : null;
+  }
 
   async function requestCheckout(input, options = {}) {
     const headers = { 'Content-Type': 'application/json' };
@@ -4819,6 +4827,7 @@
           const option = new Option(currentLang === 'ar' ? item.nameAr : item.name, item.id);
           option.dataset.locationName = item.name;
           option.dataset.locationNameAr = item.nameAr;
+          if (kind === 'cities') option.dataset.fee = item.fee ?? '';
           select.add(option);
         }
         select.disabled = false;
@@ -4831,6 +4840,7 @@
     }
 
     governorate.addEventListener('change', () => {
+      updateCart();
       district.length = 1;
       district.disabled = true;
       if (governorate.value) {
@@ -4929,7 +4939,7 @@
       try {
         serverOrder = await requestCheckout({
           action: 'checkout-place', requestId, cityId: governorate.value, districtId: district.value,
-          subtotal: checkoutSubtotal - (appliedCoupon?.subtotal === checkoutSubtotal ? appliedCoupon.discount : 0), fee: DELIVERY_FEE,
+          subtotal: checkoutSubtotal - (appliedCoupon?.subtotal === checkoutSubtotal ? appliedCoupon.discount : 0), fee: checkoutFee(),
           coupon: appliedCoupon?.code || null,
           name: validated.customer_name, phone: validated.phone, address: address.value, items: validated.items,
           whatsappOptIn: !$('#checkoutWhatsAppConsent').hidden && form.elements.whatsappOptIn.checked, language: currentLang,
@@ -4988,6 +4998,9 @@
         phone.setAttribute('aria-describedby', feedback.id);
         phone.focus();
       } else if (err?.code === 'CHECKOUT_FEE_CHANGED') {
+        const option = form.elements.governorate.selectedOptions[0];
+        if (option && Number.isFinite(err.fee)) option.dataset.fee = err.fee;
+        updateCart();
         feedback.textContent = I18N[currentLang].checkout_bosta_changed;
       } else if (err?.code === 'CHECKOUT_TOTAL_CHANGED') {
         feedback.textContent = I18N[currentLang].checkout_bosta_changed;

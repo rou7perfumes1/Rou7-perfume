@@ -16,7 +16,7 @@ const checkoutInput = {
   items: [{ product_id: 'item-1', qty: 2 }],
 };
 
-function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 }, whatsapp = false } = {}) {
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 }, whatsapp = false, rates = [] } = {}) {
   const calls = [];
   let checkoutOrderCreated = false;
   const order = {
@@ -29,6 +29,7 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     const body = init.body && JSON.parse(init.body);
     calls.push({ url, method: init.method, body, headers: init.headers });
     if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(admin);
+    if (url.pathname === '/rest/v1/shipping_rates') return Response.json(rates);
     if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
     if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
       if (checkoutOrderCreated) return Response.json({ order_number: order.order_number, trackingNumber: order.bosta_tracking_number, total: order.total });
@@ -115,14 +116,33 @@ test('an unset server-side Bosta key leaves shipping inactive', async () => {
 test('checkout can read only public Bosta location data without an admin session or key', async () => {
   const service = fixture({ key: '', admin: false });
   assert.deepEqual(await service.run(null, '', '?directory=cities'), {
-    status: 200, body: { cities: [{ id: 'city-1', name: 'Cairo', nameAr: 'Cairo' }] },
+    status: 200, body: { cities: [{ id: 'city-1', name: 'Cairo', nameAr: 'Cairo', fee: 100 }] },
   });
   assert.deepEqual(await service.run(null, '', '?directory=districts&cityId=city-1'), {
     status: 200, body: { districts: [{ id: 'district-1', name: 'Example', nameAr: 'Example' }] },
   });
   assert.equal((await service.run(null, '', '?directory=create')).status, 405);
-  assert.equal(service.calls.length, 3);
-  assert.ok(service.calls.every(call => call.method === 'GET' && !call.headers.Authorization));
+  assert.equal(service.calls.length, 4);
+  assert.ok(service.calls.every(call => call.method === 'GET'));
+  // Bosta itself is read without a key; only the public fee table goes to Supabase.
+  assert.ok(service.calls.filter(call => call.url.pathname.startsWith('/api/v2/')).every(call => !call.headers.Authorization));
+});
+
+test('the delivery fee follows the governorate: own fee, the default row, or no delivery', async () => {
+  const rates = [{ city_id: 'default', fee: 90, is_active: true }, { city_id: 'city-1', fee: 120, is_active: true }];
+  const fields = { cityId: 'city-1', districtId: 'district-1', subtotal: 1000 };
+  const service = fixture({ rates });
+  assert.equal((await service.run(null, '', '?directory=cities')).body.cities[0].fee, 120);
+  assert.deepEqual(await service.run({ ...fields, action: 'checkout-quote' }, ''), { status: 200, body: { fee: 120 } });
+  assert.deepEqual(await service.run({ action: 'checkout-quote' }, ''), { status: 200, body: { fee: 90 } });
+  assert.deepEqual(await service.run({ ...checkoutInput, fee: 100 }, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 120 } });
+  assert.equal((await service.run({ ...checkoutInput, fee: 120 }, '')).body.order_number, 'RO-00001');
+  assert.equal(service.deliveries()[0].body.cod, 1120);
+
+  const closed = fixture({ rates: [{ city_id: 'city-1', fee: null, is_active: false }] });
+  assert.deepEqual((await closed.run(null, '', '?directory=cities')).body, { cities: [] });
+  assert.deepEqual(await closed.run(checkoutInput, ''), { status: 422, body: { code: 'INVALID_DESTINATION' } });
+  assert.equal(closed.calls.some(call => call.body?.p_order), false);
 });
 
 test('connection check reads pickup locations without booking a shipment', async () => {
@@ -284,6 +304,7 @@ test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bost
         return Response.json(user);
       }
       if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
+      if (url.pathname === '/rest/v1/shipping_rates') return Response.json([]);
       if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
         if (!body.p_order) return Response.json(null);
         if (rejectBeginOnceWith401 && !rejectedBeginOnce) {

@@ -67,10 +67,11 @@ const GIFT_TIERS = {
 // ──────────────────────────────────────────────
 // Thresholds & Limits
 // ──────────────────────────────────────────────
+// Used only when the admin has not set a default fee (shipping_rates row 'default').
 const DELIVERY_FEE = 100;
 const DELIVERY_TERMS = {
-  ar: { fee: `الشحن ${DELIVERY_FEE.toLocaleString('ar-EG')} جنيه لكل المحافظات.`, timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
-  en: { fee: `Delivery is EGP ${DELIVERY_FEE} to all governorates.`, timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
+  ar: { fee: 'الشحن حسب المحافظة، وبيظهر في صفحة الدفع قبل تأكيد الطلب.', timing: 'التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.', payment: 'الدفع عند الاستلام.' },
+  en: { fee: 'The delivery fee depends on the governorate and is shown at checkout before you confirm.', timing: 'Delivery takes 2–3 business days, and up to 4 business days in Upper Egypt.', payment: 'Cash on delivery.' },
 };
 
 const THRESHOLDS = {

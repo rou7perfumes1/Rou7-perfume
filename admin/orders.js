@@ -99,6 +99,7 @@
     if (!res.ok) throw new Error(BOSTA_ERRORS[data.code] || `بوسطة: حصل خطأ (${data.code || res.status})`);
     return data;
   }
+  root.RoohAdmin.bosta = bosta; // the shipping section lists Bosta's cities with it
 
   // Conditional on the old status: if someone else changed it first, nothing is written.
   async function setStatus(order, status) {

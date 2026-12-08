@@ -121,6 +121,13 @@ function shipment(order) {
   };
 }
 
+// The delivery fee for a Bosta city from shipping_rates rows, or null when the store does not deliver there.
+export function cityFee(rates, cityId) {
+  const own = rates.find(rate => rate.city_id === cityId);
+  if (own && own.is_active === false) return null;
+  return Number(own?.fee ?? rates.find(rate => rate.city_id === 'default')?.fee ?? constants.DELIVERY_FEE);
+}
+
 export async function resolveCustomerAuth(req, requestImpl) {
   const authorization = req?.headers?.authorization;
   if (typeof authorization !== 'string' || !BEARER_TOKEN.test(authorization)) return null;
@@ -184,6 +191,11 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
   }
 
   const anonAuthorization = `Bearer ${constants.SUPABASE_ANON}`;
+  async function shippingRates() {
+    const result = await database(anonAuthorization, 'shipping_rates?select=city_id,fee,is_active');
+    if (!result.ok || !Array.isArray(result.data)) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
+    return result.data;
+  }
   const checkoutSecret = key => createHmac('sha256', key).update('rou7-bosta-checkout-v1').digest('hex');
   // Bosta sends this back in the Authorization header of every status webhook; derived, so no extra env var.
   const webhookSecret = key => createHmac('sha256', key).update('rou7-bosta-webhook-v1').digest('hex');
@@ -249,11 +261,15 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     const key = text(env.BOSTA_API_KEY);
     if (!key) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
     const secret = checkoutSecret(key);
-    const fee = constants.DELIVERY_FEE;
+    const cityFeeOrFail = async cityId => {
+      const fee = cityFee(await shippingRates(), cityId);
+      if (fee === null) throw new RequestError(422, 'INVALID_DESTINATION');
+      return fee;
+    };
     if (input.action === 'checkout-quote') {
       const active = await checkoutRpc('rooh_bosta_checkout_status', { p_secret: secret });
       if (!active) throw new RequestError(503, 'CHECKOUT_SHIPPING_DISABLED');
-      return { fee };
+      return { fee: await cityFeeOrFail(input.cityId ? id(input.cityId) : 'default') };
     }
     const sourceIp = text(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for']).split(',')[0].trim();
     if (!isIP(sourceIp)) throw new RequestError(503, 'CHECKOUT_SHIPPING_UNAVAILABLE');
@@ -265,6 +281,8 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     if (!(await checkoutRpc('rooh_bosta_quote_limit', { p_secret: secret, p_source: source }))) {
       throw new RequestError(429, 'RATE_LIMITED');
     }
+    // After the retry lookup: an order already placed is returned even if its city was turned off since.
+    const fee = await cityFeeOrFail(id(input.cityId));
 
     const subtotal = input.subtotal;
     if (typeof subtotal !== 'number' || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 30000) throw new RequestError(422, 'INVALID_COD');
@@ -368,7 +386,14 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       const action = params.get('directory');
       const cache = 'public, max-age=300, s-maxage=600, stale-while-revalidate=600';
       try {
-        if (action === 'cities') return output(res, 200, { cities: await cities() }, cache);
+        if (action === 'cities') {
+          const [list, rates] = await Promise.all([cities(), shippingRates()]);
+          // Each city carries its delivery fee; cities the store does not deliver to are left out.
+          return output(res, 200, { cities: list.flatMap(city => {
+            const fee = cityFee(rates, city.id);
+            return fee === null ? [] : [{ ...city, fee }];
+          }) }, cache);
+        }
         if (action === 'districts') {
           const cityId = id(params.get('cityId'));
           if (!(await cities()).some(city => city.id === cityId)) throw new RequestError(422, 'INVALID_DESTINATION');
