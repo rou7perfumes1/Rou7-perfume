@@ -212,3 +212,49 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 .review-text { white-space: pre-line; overflow-wrap: anywhere; }
 .day-bar .bar { display: block; block-size: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .day-bar .bar > span { display: block; block-size: 100%; background: var(--accent); border-radius: inherit; }
+
+/* ── Dashboard (home) ─────────────────────────────────────────────── */
+.dash { display: grid; gap: 16px; }
+.dash-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .6); border: 1px solid var(--line); }
+.seg button { font: inherit; font-weight: 600; border: 0; background: transparent; color: var(--muted); padding: .3rem .9rem; border-radius: 999px; cursor: pointer; min-height: 34px; }
+.seg button[aria-pressed="true"] { background: var(--slate); color: #fff; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpi { border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
+.kpi .label { color: var(--muted); font-size: .9rem; }
+.kpi .value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-strong); }
+.kpi.slate { background: var(--slate); border-color: var(--slate-2); }
+.kpi.slate .value { color: var(--mint); }
+.kpi.slate .label, .kpi.slate .muted { color: #B7C4BF; }
+.delta { font-size: .82rem; font-weight: 600; width: fit-content; padding: 0 .5rem; border-radius: 999px; }
+.delta.up { color: var(--ok); background: rgba(22, 121, 90, .1); }
+.delta.down { color: var(--danger); background: rgba(184, 66, 58, .1); }
+.dash-mid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .bar { fill: var(--ink); }
+.chart .bar:hover { fill: var(--slate); }
+.chart .line { fill: none; stroke: var(--mint); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.chart .grid { stroke: var(--line); }
+.chart-legend { display: flex; gap: 14px; font-size: .82rem; color: var(--muted); }
+.chart-legend .key::before { content: ''; display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 3px; margin-inline-end: 6px; background: var(--ink); vertical-align: middle; }
+.chart-legend .key.orders::before { background: var(--mint); }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.board-col { border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
+.board-col h2 { font-size: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.board-col .count { font-size: .85rem; background: rgba(19, 94, 86, .1); color: var(--ink); border-radius: 999px; padding: 0 .55rem; }
+.board-col.late { border-color: rgba(183, 121, 31, .55); }
+.board-col.late .count { background: rgba(183, 121, 31, .16); color: #7A4F12; }
+.late-note { margin: 0; font-size: .8rem; color: #7A4F12; }
+.board-col .empty { padding: 4px 0; }
+.board-card { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .85); border: 1px solid var(--line); border-inline-start: 3px solid transparent; text-decoration: none; color: inherit; }
+.board-card:hover { border-color: var(--ink); }
+.board-card .card-foot { display: flex; justify-content: space-between; gap: 8px; }
+.board-card.fresh { border-inline-start-color: var(--mint); animation: fresh-order 1.6s ease-out 1; }
+@keyframes fresh-order { from { background: rgba(110, 231, 183, .45); } to { background: rgba(255, 255, 255, .85); } }
+@media (max-width: 860px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-mid { grid-template-columns: 1fr; }
+  .board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .board-col { scroll-snap-align: start; }
+}

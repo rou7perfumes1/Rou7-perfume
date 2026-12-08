@@ -1,4 +1,5 @@
-// Dashboard: today, orders waiting for action, 30-day sales, stock alerts, latest orders.
+// Dashboard: period switch, sales/orders/average/profit with change against the previous period, sales chart,
+// stock alerts, and the open orders on a board by status.
 (function (root) {
   'use strict';
   const CLOSED = ['cancelled', 'returned'];
@@ -67,53 +68,139 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, rpc, money, dateTime, statusPill, register } = root.RoohAdmin;
-  const COUNTED = order => !['cancelled', 'returned'].includes(order.status);
+  const { h, api, rpc, money, toast, register } = root.RoohAdmin;
+  const COLUMNS = [['pending', 'قيد المراجعة'], ['confirmed', 'مؤكد'], ['packing', 'بيتجهز'], ['shipped', 'اتشحن (آخر 7 أيام)']];
+  const PERIODS = [['today', 'النهارده'], ['7', '7 أيام'], ['30', '30 يوم']];
+  const PERIOD_KEY = 'rou7.dash.period';
+  const CARDS = 30;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs = {}, ...kids) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    el.append(...kids);
+    return el;
+  };
+  const clock = d => d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
 
-  function tile(value, label, attention = false) {
-    return h('div', { class: `tile glass${attention ? ' attention' : ''}` }, h('span', { class: 'value' }, value), h('span', { class: 'label' }, label));
+  async function load(period) {
+    const now = new Date();
+    const { from, prevFrom } = periodRange(period, now);
+    // shortcut: one request of up to 1000 orders across both periods; page like reports.js all() when the shop outgrows it.
+    const [orders, open, alerts] = await Promise.all([
+      api(`orders?select=id,order_number,status,total,discount,bosta_checkout_fee,created_at,customer_name,items&created_at=gte.${encodeURIComponent(prevFrom.toISOString())}&order=created_at.desc&limit=1000`),
+      api('orders?select=id,order_number,status,total,created_at,customer_name&status=in.(pending,confirmed,packing,shipped)&order=created_at.desc&limit=500'),
+      rpc('rooh_admin_inventory_alerts'),
+    ]);
+    const current = orders.filter(o => new Date(o.created_at) >= from);
+    const previous = orders.filter(o => new Date(o.created_at) < from);
+    const movements = [];
+    for (let i = 0; i < current.length; i += 100) {
+      movements.push(...await api(`stock_movements?select=order_id,cost&order_id=in.(${current.slice(i, i + 100).map(o => o.id).join(',')})`));
+    }
+    const { buildReport } = root.RoohAdmin.report;
+    return {
+      now,
+      summary: buildReport(current, movements).summary,
+      prev: buildReport(previous, []).summary,
+      points: series(current, period, now),
+      board: boardColumns(open, now),
+      alerts,
+      signature: JSON.stringify([orders.map(o => [o.id, o.status, o.total]), open.map(o => [o.id, o.status]), movements.map(m => m.cost), alerts]),
+    };
+  }
+
+  function kpi(label, value, delta, note, extra = '') {
+    return h('div', { class: `kpi glass ${extra}` },
+      h('span', { class: 'label' }, label),
+      h('span', { class: 'value' }, value),
+      delta === null || delta === undefined ? null
+        : h('span', { class: `delta ${delta >= 0 ? 'up' : 'down'}`, title: 'عن الفترة اللي قبلها' }, `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%`),
+      note ? h('span', { class: 'muted small' }, note) : null);
+  }
+
+  // Bars = sales, line = number of orders, each on its own scale. Time runs left to right.
+  function chart(points, total) {
+    const W = 600, H = 180, base = H - 22, top = 8;
+    const slot = W / points.length;
+    const maxR = Math.max(1, ...points.map(p => p.revenue));
+    const maxO = Math.max(1, ...points.map(p => p.orders));
+    const step = Math.ceil(points.length / 8);
+    const el = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', direction: 'ltr', 'aria-label': `المبيعات في الفترة ${money(total)}` },
+      svg('line', { class: 'grid', x1: 0, x2: W, y1: base, y2: base }));
+    const line = [];
+    points.forEach((p, i) => {
+      const x = i * slot;
+      const bh = (p.revenue / maxR) * (base - top);
+      el.append(svg('rect', { class: 'bar', x: x + slot * 0.15, y: base - bh, width: slot * 0.7, height: bh, rx: Math.min(4, slot * 0.2) },
+        svg('title', {}, `${p.label}: ${money(p.revenue)} · ${p.orders} طلب`)));
+      line.push(`${x + slot / 2},${base - (p.orders / maxO) * (base - top)}`);
+      if (i % step === 0) el.append(svg('text', { class: 'axis', x: x + slot / 2, y: H - 6, 'text-anchor': 'middle' }, p.label));
+    });
+    el.append(svg('polyline', { class: 'line', points: line.join(' ') }));
+    return el;
+  }
+
+  function board(columns, now, fresh) {
+    return h('section', { class: 'board', 'aria-label': 'الطلبات حسب الحالة' }, COLUMNS.map(([status, title]) => {
+      const list = columns[status];
+      const late = columns.late[status];
+      return h('div', { class: `board-col glass${late ? ' late' : ''}` },
+        h('h2', {}, title, h('span', { class: 'count' }, list.length)),
+        late ? h('p', { class: 'late-note' }, 'فيه طلب مستني أكتر من يوم') : null,
+        list.length ? list.slice(0, CARDS).map(o => h('a', { class: `board-card${fresh.has(o.id) ? ' fresh' : ''}`, href: `#orders/${o.id}` },
+          h('strong', {}, o.order_number),
+          h('span', { class: 'muted' }, o.customer_name || ''),
+          h('span', { class: 'card-foot' }, h('span', { class: 'num' }, money(o.total)), h('span', { class: 'muted small' }, ago(o.created_at, now)))))
+          : h('p', { class: 'empty' }, 'مفيش'),
+        list.length > CARDS ? h('a', { href: '#orders', class: 'muted small' }, `و ${list.length - CARDS} كمان`) : null);
+    }));
   }
 
   register({
     id: 'dashboard', title: 'الرئيسية', icon: '◧',
-    async render(root) {
-      const since = new Date(Date.now() - 30 * 864e5).toISOString();
-      const [recent, open, alerts] = await Promise.all([
-        api(`orders?select=id,order_number,status,total,created_at,customer_name&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc`),
-        api('orders?select=status&status=in.(pending,confirmed,packing)'),
-        rpc('rooh_admin_inventory_alerts'),
-      ]);
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
-      const today = recent.filter(o => new Date(o.created_at) >= startOfDay && COUNTED(o));
-      const sales30 = recent.filter(COUNTED);
-      const waiting = status => open.filter(o => o.status === status).length;
+    async render(page) {
+      let period = sessionStorage.getItem(PERIOD_KEY) || '7';
+      if (!PERIOD_DAYS[period]) period = '7';
+      let data = await load(period);
+      const status = h('span', { class: 'muted small' });
+      const body = h('div', { class: 'dash' });
+      const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'الفترة' }, PERIODS.map(([id, label]) => h('button', { type: 'button', 'data-period': id, onclick: () => switchTo(id) }, label)));
 
-      root.append(
-        h('div', { class: 'page-head' }, h('h1', {}, 'الرئيسية')),
-        h('section', { class: 'tiles', 'aria-label': 'ملخص' },
-          tile(today.length, `طلب النهارده · ${money(today.reduce((s, o) => s + Number(o.total), 0))}`),
-          tile(waiting('pending'), 'محتاجة تأكيد', waiting('pending') > 0),
-          tile(waiting('confirmed') + waiting('packing'), 'مؤكدة ومستنية الشحن'),
-          tile(money(sales30.reduce((s, o) => s + Number(o.total), 0)), `مبيعات آخر 30 يوم · ${sales30.length} طلب`),
-        ),
-        h('div', { class: 'two-col' },
-          h('section', { class: 'panel glass' },
-            h('h2', {}, 'تنبيهات المخزون'),
-            alertRows(alerts),
-          ),
-          h('section', { class: 'panel glass' },
-            h('h2', {}, 'آخر الطلبات'),
-            recent.length
-              ? h('div', { class: 'rows' }, recent.slice(0, 8).map(o => h('div', { class: 'row' },
-                h('div', { class: 'grow' }, h('a', { href: `#orders/${o.id}` }, h('strong', {}, o.order_number)), h('div', { class: 'muted' }, `${o.customer_name || ''} · ${dateTime(o.created_at)}`)),
-                statusPill(o.status),
-                h('span', { class: 'num' }, money(o.total)),
-              )))
-              : h('p', { class: 'empty' }, 'مفيش طلبات في آخر 30 يوم.'),
-          ),
-        ),
-      );
+      function draw(fresh = new Set()) {
+        for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.period === period));
+        status.textContent = `آخر تحديث ${clock(data.now)}`;
+        const { summary: s, prev: p } = data;
+        body.replaceChildren(
+          h('section', { class: 'kpis', 'aria-label': 'ملخص الفترة' },
+            kpi('المبيعات', money(s.revenue), change(s.revenue, p.revenue)),
+            kpi('الطلبات', s.orders, change(s.orders, p.orders)),
+            kpi('متوسط الطلب', money(s.average), change(s.average, p.average)),
+            kpi('الربح', s.noCost === s.orders && s.orders ? '—' : money(s.profit), null, s.noCost ? `${s.noCost} طلب من غير تكلفة` : 'بعد تكلفة العطر والتغليف', 'slate')),
+          h('div', { class: 'dash-mid' },
+            h('section', { class: 'panel glass' },
+              h('div', { class: 'page-head' }, h('h2', {}, period === 'today' ? 'المبيعات بالساعة' : 'المبيعات كل يوم'),
+                h('span', { class: 'chart-legend' }, h('span', { class: 'key' }, 'مبيعات'), h('span', { class: 'key orders' }, 'عدد الطلبات'))),
+              chart(data.points, s.revenue)),
+            h('section', { class: 'panel glass' }, h('h2', {}, 'تنبيهات المخزون'), alertRows(data.alerts))),
+          board(data.board, data.now, fresh));
+      }
+
+      async function refresh() {
+        try { data = await load(period); draw(); }
+        catch (e) { toast(e.message, 'error'); }
+      }
+      function switchTo(id) {
+        if (id === period) return;
+        period = id;
+        sessionStorage.setItem(PERIOD_KEY, id);
+        refresh();
+      }
+
+      draw();
+      page.append(
+        h('div', { class: 'page-head' }, h('h1', {}, 'الرئيسية'),
+          h('div', { class: 'dash-tools' }, seg, status, h('button', { class: 'btn ghost small', type: 'button', onclick: refresh }, 'حدّث'))),
+        body);
     },
   });
 
