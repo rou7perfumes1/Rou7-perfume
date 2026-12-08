@@ -36,25 +36,27 @@
       .sort((a, b) => (a.ml ?? Infinity) - (b.ml ?? Infinity) || a.name.localeCompare(b.name, 'ar'));
   }
 
-  function validatePackaging(item) {
-    if (!String(item.name || '').trim()) return 'اكتب اسم المستلزم.';
-    const cost = Number(item.unit_cost);
-    if (item.unit_cost === '' || !(cost >= 0)) return 'سعر القطعة لازم يكون صفر أو أكتر.';
-    for (const key of ['stock_qty', 'low_stock_qty']) {
-      const n = Number(item[key]);
-      if (item[key] === '' || !Number.isInteger(n) || n < 0) return 'الكمية وحد التنبيه لازم يكونوا أرقام صحيحة.';
-    }
-    return '';
+  // One packaging price per type: full bottle (every size), and each decant size sold.
+  // cost starts from what the old item+rule setup adds up to, so nothing jumps on first save.
+  function packagingTypes(variants, rules, items) {
+    const active = new Map(items.filter(i => i.is_active).map(i => [i.id, Number(i.unit_cost)]));
+    const sizes = [...new Set([...variants, ...rules.map(r => ({ kind: r.variant_kind, size_ml: r.size_ml }))]
+      .filter(v => v.kind === 'decant' && Number(v.size_ml) > 0).map(v => Number(v.size_ml)))].sort((a, b) => a - b);
+    const cost = (kind, size) => Math.round(100 * rules
+      .filter(r => r.variant_kind === kind && active.has(r.packaging_item_id) && (r.size_ml == null || Number(r.size_ml) === size))
+      .reduce((sum, r) => sum + r.qty * active.get(r.packaging_item_id), 0)) / 100;
+    return [
+      { kind: 'full', size_ml: null, label: 'إزازة كاملة', name: 'تغليف إزازة كاملة', cost: cost('full', null) },
+      ...sizes.map(n => ({ kind: 'decant', size_ml: n, label: `تقسيمة ${n} مل`, name: `تغليف تقسيمة ${n} مل`, cost: cost('decant', n) })),
+    ];
   }
 
-  const helpers = { perfumeStock, validatePackaging };
+  const helpers = { perfumeStock, packagingTypes };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
   const { h, api, toast, money, dateTime, register, route } = root.RoohAdmin;
-  const KINDS = [['vial', 'فيال'], ['atomizer', 'بخاخ'], ['sticker', 'ستيكر'], ['box', 'علبة'], ['bag', 'شنطة'], ['other', 'تاني']];
   const MOVE = { sale: 'بيع', restore: 'رجوع', purchase: 'شراء', adjust: 'تعديل' };
-  const options = (pairs, selected) => pairs.map(([value, label]) => h('option', { value, selected: value === selected }, label));
   const table = (heads, rows) => h('table', { class: 'sizes-table' },
     h('thead', {}, h('tr', {}, heads.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, rows));
   const cell = (label, ...kids) => h('td', { 'data-label': label }, ...kids);
@@ -66,18 +68,18 @@
   register({
     id: 'inventory', title: 'المخزون', icon: '▤',
     async render(page) {
-      const [products, bottles, items, rules, moves] = await Promise.all([
+      const [products, bottles, items, rules, variants, moves] = await Promise.all([
         api('products?select=id,name,notes,low_stock_ml&order=name'),
         api('source_bottles?select=product_id,original_ml,remaining_ml,purchase_price,purchased_at,created_at,status&status=eq.active'),
         api('packaging_items?select=*&order=is_active.desc,name'),
         api('packaging_rules?select=id,variant_kind,size_ml,qty,packaging_item_id&order=variant_kind,size_ml.nullsfirst'),
+        api('product_variants?select=kind,size_ml&kind=eq.decant'),
         api('stock_movements?select=id,created_at,kind,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&order=created_at.desc&limit=50'),
       ]);
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'المخزون')),
         perfumePanel(perfumeStock(products, bottles)),
-        packagingPanel(items),
-        rulesPanel(rules, items),
+        packagingPanel(packagingTypes(variants, rules, items)),
         movesPanel(moves),
       );
     },
@@ -108,70 +110,30 @@
     );
   }
 
-  function packagingRow(item) {
-    const f = {
-      name: h('input', { value: item?.name ?? '', 'aria-label': 'اسم المستلزم', required: true }),
-      kind: h('select', { 'aria-label': 'النوع' }, options(KINDS, item?.kind ?? 'vial')),
-      unit_cost: h('input', { type: 'number', min: '0', step: '0.01', value: item?.unit_cost ?? '', 'aria-label': 'سعر القطعة' }),
-      stock_qty: h('input', { type: 'number', step: '1', value: item?.stock_qty ?? 0, 'aria-label': 'الكمية في المخزن' }),
-      low_stock_qty: h('input', { type: 'number', min: '0', step: '1', value: item?.low_stock_qty ?? 0, 'aria-label': 'حد التنبيه' }),
-      is_active: h('input', { type: 'checkbox', checked: item ? item.is_active : true, 'aria-label': 'شغال' }),
-    };
-    const save = h('button', { class: `btn small${item ? '' : ' primary'}`, type: 'button' }, item ? 'حفظ' : 'إضافة');
+  function packagingPanel(types) {
+    const rows = types.map(t => ({ ...t, input: h('input', { type: 'number', min: '0', max: '10000', step: '0.25', value: t.cost, 'aria-label': `سعر تغليف ${t.label}` }) }));
+    const save = h('button', { class: 'btn primary', type: 'button' }, 'حفظ أسعار التغليف');
     save.addEventListener('click', () => {
-      const body = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.type === 'checkbox' ? el.checked : el.value.trim()]));
-      const problem = validatePackaging(body);
-      if (problem) { toast(problem, 'error'); return; }
-      for (const k of ['unit_cost', 'stock_qty', 'low_stock_qty']) body[k] = Number(body[k]);
-      run(save, () => item
-        ? api(`packaging_items?id=eq.${item.id}`, { method: 'PATCH', body })
-        : api('packaging_items', { method: 'POST', body }), item ? 'المستلزم اتحفظ.' : 'المستلزم اتضاف.');
-    });
-    const low = item && item.is_active && item.stock_qty <= item.low_stock_qty;
-    return h('tr', {},
-      cell('الاسم', f.name), cell('النوع', f.kind), cell('سعر القطعة', f.unit_cost),
-      cell(low ? 'الكمية (قربت تخلص)' : 'الكمية', f.stock_qty), cell('حد التنبيه', f.low_stock_qty),
-      cell('شغال', f.is_active), h('td', {}, save));
-  }
-
-  function packagingPanel(items) {
-    return h('section', { class: 'panel glass' },
-      h('h2', {}, 'مستلزمات التغليف'),
-      h('p', { class: 'muted' }, 'لما تستلم كمية جديدة زوّد الرقم واحفظ. كل تغيير بيتسجل في سجل الحركة. المستلزم اللي مش شغال ما بيدخلش في حساب التكلفة.'),
-      table(['الاسم', 'النوع', 'سعر القطعة', 'الكمية', 'حد التنبيه', 'شغال', ''], [...items.map(packagingRow), packagingRow(null)]),
-    );
-  }
-
-  function rulesPanel(rules, items) {
-    const name = id => items.find(i => i.id === id)?.name || '—';
-    const kind = h('select', { 'aria-label': 'نوع الحجم' }, options([['decant', 'تقسيم'], ['full', 'إزازة كاملة']], 'decant'));
-    const size = h('input', { type: 'number', min: '1', step: '0.5', placeholder: 'كل الأحجام', 'aria-label': 'الحجم بالمل' });
-    const item = h('select', { 'aria-label': 'المستلزم' }, items.filter(i => i.is_active).map(i => h('option', { value: i.id }, i.name)));
-    const qty = h('input', { type: 'number', min: '1', step: '1', value: 1, 'aria-label': 'العدد' });
-    const add = h('button', { class: 'btn small primary', type: 'button' }, 'إضافة');
-    add.addEventListener('click', () => {
-      const n = Number(qty.value);
-      if (!item.value) { toast('ضيف مستلزم الأول.', 'error'); return; }
-      if (!(Number.isInteger(n) && n > 0)) { toast('العدد لازم يكون رقم صحيح أكبر من صفر.', 'error'); return; }
-      if (size.value !== '' && !(Number(size.value) > 0)) { toast('الحجم لازم يكون أكبر من صفر.', 'error'); return; }
-      run(add, () => api('packaging_rules', { method: 'POST', body: {
-        variant_kind: kind.value, size_ml: size.value === '' ? null : Number(size.value), packaging_item_id: item.value, qty: n,
-      } }), 'القاعدة اتضافت.');
+      if (rows.some(r => r.input.value === '' || !(Number(r.input.value) >= 0 && Number(r.input.value) <= 10000))) {
+        toast('سعر التغليف من 0 لـ 10000 جنيه.', 'error'); return;
+      }
+      run(save, async () => {
+        // One item per type (no stock count), one rule each; old rules stop counting and old items go off.
+        const saved = await api('packaging_items?on_conflict=name', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation',
+          body: rows.map(r => ({ name: r.name, kind: 'other', unit_cost: Number(r.input.value), is_active: true, track_stock: false })) });
+        const id = name => saved.find(i => i.name === name).id;
+        await api('packaging_rules?on_conflict=variant_kind,size_ml,packaging_item_id', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+          body: rows.map(r => ({ variant_kind: r.kind, size_ml: r.size_ml, packaging_item_id: id(r.name), qty: 1 })) });
+        const ids = rows.map(r => id(r.name)).join(',');
+        await api(`packaging_rules?packaging_item_id=not.in.(${ids})`, { method: 'DELETE' });
+        await api(`packaging_items?id=not.in.(${ids})&is_active=eq.true`, { method: 'PATCH', body: { is_active: false } });
+      }, 'أسعار التغليف اتحفظت.');
     });
     return h('section', { class: 'panel glass' },
-      h('h2', {}, 'قواعد التغليف'),
-      h('p', { class: 'muted' }, 'كل حجم بيتباع بيسحب المستلزمات دي من المخزن، وتكلفتها بتدخل في حساب الربح. الحجم الفاضي = كل الأحجام من النوع ده.'),
-      rules.length ? table(['النوع', 'الحجم', 'المستلزم', 'العدد', ''], rules.map(r => {
-        const del = h('button', { class: 'btn small ghost danger', type: 'button' }, 'امسح');
-        del.addEventListener('click', () => run(del, () => api(`packaging_rules?id=eq.${r.id}`, { method: 'DELETE' }), 'القاعدة اتمسحت.'));
-        return h('tr', {},
-          cell('النوع', r.variant_kind === 'decant' ? 'تقسيم' : 'إزازة كاملة'),
-          cell('الحجم', r.size_ml === null ? 'كل الأحجام' : `${Number(r.size_ml)} مل`),
-          cell('المستلزم', name(r.packaging_item_id)), cell('العدد', r.qty), h('td', {}, del));
-      })) : h('p', { class: 'empty' }, 'مفيش قواعد. التغليف مش داخل في حساب التكلفة.'),
-      h('div', { class: 'form-grid' },
-        h('label', {}, 'النوع', kind), h('label', {}, 'الحجم بالمل', size), h('label', {}, 'المستلزم', item), h('label', {}, 'العدد', qty)),
-      h('div', { class: 'size-actions' }, add),
+      h('h2', {}, 'سعر التغليف'),
+      h('p', { class: 'muted' }, 'تكلفة التغليف لكل قطعة بتتباع، بالجنيه: علبة وفيال وستيكر وكل حاجة مع بعض. بتدخل في حساب الربح من أول طلب بعد الحفظ. حجم تقسيمة جديد بيظهر هنا لوحده.'),
+      table(['النوع', 'سعر التغليف (جنيه)'], rows.map(r => h('tr', {}, cell('النوع', r.label), cell('سعر التغليف', r.input)))),
+      h('div', { class: 'size-actions' }, save),
     );
   }
 

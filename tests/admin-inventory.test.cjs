@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { perfumeStock, validatePackaging } = require('../admin/inventory.js');
+const { perfumeStock, packagingTypes } = require('../admin/inventory.js');
 
 test('perfume stock sums active bottles, prices ml from the oldest non-empty bottle, lowest stock first', () => {
   const products = [
@@ -25,11 +25,18 @@ test('perfume stock sums active bottles, prices ml from the oldest non-empty bot
   assert.equal(rows[1].low, false, 'default threshold is 50');
 });
 
-test('packaging validation', () => {
-  const ok = { name: 'فيال', unit_cost: '8', stock_qty: '10', low_stock_qty: '2' };
-  assert.equal(validatePackaging(ok), '');
-  assert.match(validatePackaging({ ...ok, name: ' ' }), /اسم/);
-  assert.match(validatePackaging({ ...ok, unit_cost: '-1' }), /سعر/);
-  assert.match(validatePackaging({ ...ok, stock_qty: '1.5' }), /صحيحة/);
-  assert.match(validatePackaging({ ...ok, low_stock_qty: '' }), /صحيحة/);
+test('packaging: one price per type, current price from the old rules', () => {
+  const variants = [{ kind: 'decant', size_ml: '10.0' }, { kind: 'decant', size_ml: 5 }, { kind: 'decant', size_ml: 10 }, { kind: 'full', size_ml: 100 }];
+  const items = [{ id: 'vial10', unit_cost: '12', is_active: true }, { id: 'sticker', unit_cost: '1.5', is_active: true },
+    { id: 'box', unit_cost: '25', is_active: true }, { id: 'off', unit_cost: '99', is_active: false }];
+  const rules = [{ variant_kind: 'decant', size_ml: '10.0', qty: 1, packaging_item_id: 'vial10' },
+    { variant_kind: 'decant', size_ml: null, qty: 2, packaging_item_id: 'sticker' },
+    { variant_kind: 'full', size_ml: null, qty: 1, packaging_item_id: 'box' },
+    { variant_kind: 'full', size_ml: null, qty: 1, packaging_item_id: 'off' }];
+  assert.deepEqual(packagingTypes(variants, rules, items).map(t => [t.kind, t.size_ml, t.name, t.cost]), [
+    ['full', null, 'تغليف إزازة كاملة', 25],
+    ['decant', 5, 'تغليف تقسيمة 5 مل', 3],
+    ['decant', 10, 'تغليف تقسيمة 10 مل', 15],
+  ]);
+  assert.deepEqual(packagingTypes([], [], []).map(t => t.cost), [0]);
 });
