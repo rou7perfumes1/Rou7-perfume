@@ -9,11 +9,12 @@
   function integrationRows({ meta, whatsapp, accounts }) {
     const row = (name, on, note) => ({ name, state: on === null ? 'unknown' : on ? 'on' : 'off', note });
     return [
-      row('Meta Pixel', meta ? Boolean(meta.enabled && meta.pixelId) : null, meta?.pixelId ? `Pixel ${meta.pixelId}` : 'META_PIXEL_ID'),
-      row('Meta Conversions API', meta ? Boolean(meta.capiEnabled) : null, 'META_CAPI_TOKEN'),
-      row('رسايل واتساب للتأكيد', whatsapp ? Boolean(whatsapp.whatsapp) : null, 'WhatsApp Cloud API'),
+      // The note names what is missing in plain words; the env name stays in brackets for whoever sets it up in Vercel.
+      row('تتبّع ميتا في الموقع (Pixel)', meta ? Boolean(meta.enabled && meta.pixelId) : null, meta?.pixelId ? `Pixel ${meta.pixelId}` : 'ناقصه رقم البكسل في إعدادات السيرفر (META_PIXEL_ID)'),
+      row('تتبّع ميتا من السيرفر', meta ? Boolean(meta.capiEnabled) : null, 'بيبعت الطلبات لميتا حتى لو المتصفح منعها. ناقصه مفتاح (META_CAPI_TOKEN)'),
+      row('رسايل واتساب للتأكيد', whatsapp ? Boolean(whatsapp.whatsapp) : null, 'رسالة تأكيد للعميل على واتساب بعد الطلب'),
       row('حسابات العملاء', accounts ? Boolean(accounts.enabled) : null,
-        accounts ? [accounts.google && 'Google', accounts.emailPassword && 'إيميل وكلمة سر', accounts.pushEnabled && 'إشعارات'].filter(Boolean).join('، ') || '—' : 'CUSTOMER_ACCOUNTS_ENABLED'),
+        accounts ? [accounts.google && 'Google', accounts.emailPassword && 'إيميل وكلمة سر', accounts.pushEnabled && 'إشعارات'].filter(Boolean).join('، ') || '—' : 'مش متاح من السيرفر (CUSTOMER_ACCOUNTS_ENABLED)'),
     ];
   }
 

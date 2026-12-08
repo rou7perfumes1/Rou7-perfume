@@ -20,7 +20,21 @@
     return `${ACTION[a.action] || a.action} ${what}${label ? ` ${label}` : ''}`;
   }
 
-  const helpers = { describeActivity };
+  // Database column names -> words the owner reads in the log. Bookkeeping columns and anything unknown stay out.
+  const FIELD = {
+    name: 'الاسم', latin: 'الاسم الإنجليزي', title: 'العنوان', label: 'الاسم', description: 'الوصف', slug: 'الرابط',
+    price: 'السعر', compare_at_price: 'السعر قبل الخصم', image_url: 'الصورة', logo_url: 'اللوجو', in_stock: 'متاح',
+    notes: 'المخزون والتكلفة', brand_id: 'البراند', concentration: 'التركيز', family: 'العائلة', category: 'الفئة',
+    sort_order: 'الترتيب', is_active: 'التفعيل', enabled: 'التفعيل', status: 'الحالة', size_ml: 'الحجم',
+    remaining_ml: 'المل الباقي', original_ml: 'حجم الإزازة', purchase_price: 'سعر الشراء', purchased_at: 'تاريخ الشراء',
+    supplier: 'المورد', unit_cost: 'السعر', stock_qty: 'الكمية', qty: 'الكمية', low_stock_qty: 'حد التنبيه',
+    low_stock_ml: 'حد التنبيه', track_stock: 'تتبع المخزون', variant_kind: 'النوع', fee: 'سعر الشحن', code: 'الكود',
+    value: 'القيمة', starts_at: 'البداية', ends_at: 'النهاية', max_uses: 'عدد مرات الاستخدام', rating: 'التقييم',
+    body: 'النص', comment: 'النص', approved: 'الموافقة', is_approved: 'الموافقة', content: 'المحتوى', data: 'المحتوى',
+  };
+  const changedFields = list => [...new Set((list || []).map(f => FIELD[f]).filter(Boolean))].join('، ');
+
+  const helpers = { describeActivity, changedFields };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -86,7 +100,7 @@
           h('div', { class: 'grow' },
             a.target === 'orders' && a.target_id ? h('a', { href: `#orders/${a.target_id}` }, describeActivity(a, s => ORDER_STATUS[s] || s)) : describeActivity(a, s => ORDER_STATUS[s] || s),
             h('div', { class: 'muted small' }, h('bdi', {}, a.email || '—'), ' · ', dateTime(a.created_at),
-              a.details?.changed && a.details.from === undefined ? ` · ${a.details.changed.join(', ')}` : ''))))))
+              a.details?.changed && a.details.from === undefined && changedFields(a.details.changed) ? ` · ${changedFields(a.details.changed)}` : ''))))))
           : h('p', { class: 'empty' }, 'لسه مفيش نشاط متسجل.'),
       );
     },

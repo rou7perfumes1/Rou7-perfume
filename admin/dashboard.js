@@ -86,7 +86,7 @@
     el.append(...kids);
     return el;
   };
-  const clock = d => d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+  const clock = d => d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
   const TITLE = 'الرئيسية · لوحة رُوح';
   const LIVE_MS = 30e3;
   const boardIds = b => COLUMNS.flatMap(([status]) => b[status].map(o => o.id));
@@ -162,25 +162,21 @@
       h('span', { class: 'muted small' }, s.noCost ? `${s.noCost} طلب من غير تكلفة` : 'بعد تكلفة العطر والتغليف'));
   }
 
-  // Bars = sales, line = number of orders, each on its own scale. Time runs left to right.
+  // Bars = sales only (one scale); the order count is in each bar's tooltip and the KPI above. Time runs left to right.
   function chart(points, total) {
     const W = 600, H = 180, base = H - 22, top = 8;
     const slot = W / points.length;
     const maxR = Math.max(1, ...points.map(p => p.revenue));
-    const maxO = Math.max(1, ...points.map(p => p.orders));
     const step = Math.ceil(points.length / 8);
     const el = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', direction: 'ltr', 'aria-label': `المبيعات في الفترة ${money(total)}` },
       svg('line', { class: 'grid', x1: 0, x2: W, y1: base, y2: base }));
-    const line = [];
     points.forEach((p, i) => {
       const x = i * slot;
       const bh = (p.revenue / maxR) * (base - top);
       el.append(svg('rect', { class: 'bar', x: x + slot * 0.15, y: base - bh, width: slot * 0.7, height: bh, rx: Math.min(4, slot * 0.2) },
         svg('title', {}, `${p.label}: ${money(p.revenue)} · ${p.orders} طلب`)));
-      line.push(`${x + slot / 2},${base - (p.orders / maxO) * (base - top)}`);
       if (i % step === 0) el.append(svg('text', { class: 'axis', x: x + slot / 2, y: H - 6, 'text-anchor': 'middle' }, p.label));
     });
-    el.append(svg('polyline', { class: 'line', points: line.join(' ') }));
     return el;
   }
 
@@ -223,8 +219,7 @@
             profitCard(s)),
           h('div', { class: 'dash-mid' },
             h('section', { class: 'panel glass' },
-              h('div', { class: 'page-head' }, h('h2', {}, period === 'today' ? 'المبيعات بالساعة' : 'المبيعات كل يوم'),
-                h('span', { class: 'chart-legend' }, h('span', { class: 'key' }, 'مبيعات'), h('span', { class: 'key orders' }, 'عدد الطلبات'))),
+              h('div', { class: 'page-head' }, h('h2', {}, period === 'today' ? 'المبيعات بالساعة' : 'المبيعات كل يوم')),
               chart(data.points, s.revenue)),
             h('section', { class: 'panel glass' }, h('h2', {}, 'تنبيهات المخزون'), alertRows(data.alerts))),
           board(data.board, data.now, fresh));
@@ -287,22 +282,26 @@
     },
   });
 
+  const ALERTS = 6;
   function alertRows(alerts) {
     const perfumes = alerts?.perfumes || [];
     const packaging = alerts?.packaging || [];
     if (!perfumes.length && !packaging.length) return h('p', { class: 'empty' }, 'المخزون تمام، مفيش حاجة قربت تخلص.');
+    // Only the first few, out-of-stock first; the full list lives on the inventory shelf.
+    const more = perfumes.length - ALERTS;
     return h('div', { class: 'rows' },
-      perfumes.map(p => h('div', { class: 'row' },
+      perfumes.slice(0, ALERTS).map(p => h('div', { class: 'row' },
         h('div', { class: 'grow' },
           h('a', { href: `#products/${encodeURIComponent(p.product_id)}` }, p.name),
           p.locked_sizes?.length ? h('div', { class: 'muted' }, `اتقفل: ${p.locked_sizes.join('، ')}`) : null),
-        h('span', { class: `pill ${p.state === 'out' ? 'off' : 'warn'}` }, [p.ml === null ? null : `${Math.round(p.ml).toLocaleString('ar-EG')} مل`,
-          p.pieces === null ? null : `${p.pieces.toLocaleString('ar-EG')} إزازة`].filter(Boolean).join(' · ')),
+        h('span', { class: `pill ${p.state === 'out' ? 'off' : 'warn'}` }, [p.ml === null ? null : `${Math.round(p.ml).toLocaleString('ar-EG-u-nu-latn')} مل`,
+          p.pieces === null ? null : `${p.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة`].filter(Boolean).join(' · ')),
       )),
       packaging.map(i => h('div', { class: 'row' },
         h('div', { class: 'grow' }, i.name, h('div', { class: 'muted' }, 'تغليف')),
         h('span', { class: `pill ${i.stock_qty <= 0 ? 'off' : 'warn'}` }, `${i.stock_qty} قطعة`),
       )),
+      more > 0 ? h('a', { class: 'muted small', href: '#inventory' }, `و ${more} كمان في المخزون`) : null,
     );
   }
 })(typeof window === 'undefined' ? null : window);

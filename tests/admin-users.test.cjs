@@ -51,3 +51,10 @@ test('authenticator setup left half done is removed before a new one', async () 
   assert.equal((await auth.enrollTotp()).id, 'new1');
   assert.deepEqual(calls.slice(-2), ['DELETE /factors/old1', 'POST /factors']);
 });
+
+test('log shows changed columns as Arabic words and hides bookkeeping ones', () => {
+  const { changedFields } = require('../admin/users.js');
+  assert.equal(changedFields(['remaining_ml', 'updated_at', 'notes']), 'المل الباقي، المخزون والتكلفة');
+  assert.equal(changedFields(['updated_at', 'mystery_col']), '');
+  assert.equal(changedFields(['is_active', 'enabled']), 'التفعيل');
+});

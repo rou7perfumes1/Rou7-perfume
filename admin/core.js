@@ -108,8 +108,8 @@
     toastTimer = setTimeout(() => { box.hidden = true; }, 3500);
   }
 
-  const money = value => `${Number(value || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ج.م`;
-  const dateTime = value => new Date(value).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const money = value => `${Number(value || 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })} ج.م`;
+  const dateTime = value => new Date(value).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
   const ORDER_STATUS = {
     pending: 'قيد المراجعة', confirmed: 'مؤكد', packing: 'بيتجهز', shipped: 'اتشحن',
