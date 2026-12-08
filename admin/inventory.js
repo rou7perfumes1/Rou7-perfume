@@ -51,7 +51,54 @@
     ];
   }
 
-  const helpers = { perfumeStock, packagingTypes };
+  const MOVE_DAYS = 30;
+  const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  // Last 30 days, local midnight to now: totals by direction, and the cost of stock sold per day.
+  function moveStats(moves, now = new Date()) {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - MOVE_DAYS + 1);
+    const days = Array.from({ length: MOVE_DAYS }, (_, i) => {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      return { key: dayKey(d), label: `${d.getDate()}/${d.getMonth() + 1}`, cost: 0 };
+    });
+    const byDay = new Map(days.map(d => [d.key, d]));
+    const zero = () => ({ ml: 0, units: 0, cost: 0 });
+    const out = zero(), added = zero(), restored = zero();
+    const round = n => Math.round(n * 100) / 100;
+    for (const m of moves) {
+      const at = new Date(m.created_at);
+      if (at < start) continue;
+      const total = m.kind === 'sale' ? out : m.kind === 'restore' ? restored : m.kind === 'purchase' ? added : null;
+      if (!total) continue;
+      total.ml = round(total.ml + Math.abs(Number(m.qty_ml) || 0));
+      total.units += Math.abs(Number(m.qty_units) || 0);
+      total.cost = round(total.cost + Number(m.cost || 0));
+      const day = m.kind === 'sale' && byDay.get(dayKey(at));
+      if (day) day.cost = round(day.cost + Number(m.cost || 0));
+    }
+    return { days, out, added, restored };
+  }
+
+  // Sale and restore lines of one order become one row; purchases and adjustments stay one row each.
+  function groupMoves(moves) {
+    const rows = [], byOrder = new Map();
+    for (const m of moves) {
+      const key = m.order_number && (m.kind === 'sale' || m.kind === 'restore') ? `${m.kind}:${m.order_number}` : null;
+      let row = key && byOrder.get(key);
+      if (!row) {
+        row = { kind: m.kind, title: key ? m.order_number : (m.products?.name || m.packaging_items?.name || '—'),
+          order_id: m.order_id || null, note: m.note || '', at: m.created_at, ml: 0, units: 0, cost: 0, count: 0 };
+        rows.push(row);
+        if (key) byOrder.set(key, row);
+      }
+      row.ml = Math.round((row.ml + Math.abs(Number(m.qty_ml) || 0)) * 100) / 100;
+      row.units += Math.abs(Number(m.qty_units) || 0);
+      row.cost = Math.round((row.cost + Number(m.cost || 0)) * 100) / 100;
+      row.count += 1;
+    }
+    return rows;
+  }
+
+  const helpers = { perfumeStock, packagingTypes, moveStats, groupMoves };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -74,7 +121,8 @@
         api('packaging_items?select=*&order=is_active.desc,name'),
         api('packaging_rules?select=id,variant_kind,size_ml,qty,packaging_item_id&order=variant_kind,size_ml.nullsfirst'),
         api('product_variants?select=kind,size_ml&kind=eq.decant'),
-        api('stock_movements?select=id,created_at,kind,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&order=created_at.desc&limit=50'),
+        // shortcut: 2000 rows covers 30 days for a small shop; page it if the chart ever looks cut off.
+        api(`stock_movements?select=created_at,kind,order_id,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&created_at=gte.${since().toISOString()}&order=created_at.desc&limit=2000`),
       ]);
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'المخزون')),
@@ -137,18 +185,55 @@
     );
   }
 
+  const since = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - MOVE_DAYS + 1);
+  const svg = (tag, attrs = {}, ...kids) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.append(...kids);
+    return el;
+  };
+  const amount = r => [r.ml ? `${r.ml.toLocaleString('ar-EG')} مل` : '', r.units ? `${r.units.toLocaleString('ar-EG')} قطعة` : ''].filter(Boolean).join('، ');
+
+  function costChart(days) {
+    const W = 600, H = 170, base = H - 22, top = 10, slot = W / days.length;
+    const max = Math.max(1, ...days.map(d => d.cost));
+    const el = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', direction: 'ltr',
+      'aria-label': `تكلفة اللي خرج كل يوم، أعلى يوم ${money(max)}` },
+      svg('line', { class: 'grid', x1: 0, x2: W, y1: base, y2: base }));
+    days.forEach((d, i) => {
+      const x = i * slot, bh = (d.cost / max) * (base - top);
+      // The hover target is the whole day column, so short bars are easy to point at.
+      el.append(svg('g', { class: 'day' },
+        svg('rect', { class: 'hit', x, y: top, width: slot, height: base - top }),
+        svg('rect', { class: 'bar', x: x + slot * 0.18, y: base - bh, width: slot * 0.64, height: bh, rx: Math.min(4, slot * 0.2) }),
+        svg('title', {}, `${d.label}: ${money(d.cost)}`)));
+      if (i % 5 === 4 || i === days.length - 1) el.append(svg('text', { class: 'axis', x: x + slot / 2, y: H - 6, 'text-anchor': 'middle' }, d.label));
+    });
+    return el;
+  }
+
   function movesPanel(moves) {
-    return h('section', { class: 'panel glass' },
-      h('h2', {}, 'سجل الحركة'),
-      h('p', { class: 'muted' }, 'آخر 50 حركة: البيع والرجوع من الطلبات، والشراء والتعديل من اللوحة.'),
-      moves.length ? table(['الوقت', 'الحركة', 'الصنف', 'الكمية', 'التكلفة', 'الطلب'], moves.map(m => {
-        const amount = Number(m.qty_ml) ? `${Number(m.qty_ml) > 0 ? '+' : ''}${Number(m.qty_ml)} مل` : `${m.qty_units > 0 ? '+' : ''}${m.qty_units} قطعة`;
-        return h('tr', {},
-          cell('الوقت', dateTime(m.created_at)),
-          cell('الحركة', h('span', { class: `pill ${m.kind === 'sale' ? '' : m.kind === 'restore' ? 'returned' : 'delivered'}` }, MOVE[m.kind] || m.kind)),
-          cell('الصنف', m.products?.name || m.packaging_items?.name || '—'),
-          cell('الكمية', amount), cell('التكلفة', money(m.cost)), cell('الطلب', m.order_number || '—'));
-      })) : h('p', { class: 'empty' }, 'مفيش حركة لسه.'),
+    const stats = moveStats(moves);
+    const rows = groupMoves(moves).slice(0, 20);
+    const tile = (label, r, note) => h('div', { class: 'kpi glass' },
+      h('span', { class: 'label' }, label), h('span', { class: 'value' }, money(r.cost)), h('span', { class: 'muted small' }, note || amount(r) || 'مفيش'));
+    return h('section', { class: 'panel glass moves' },
+      h('div', { class: 'page-head' }, h('h2', {}, 'حركة المخزون'), h('span', { class: 'muted small' }, `آخر ${MOVE_DAYS} يوم`)),
+      h('div', { class: 'kpis move-kpis' },
+        tile('خرج للطلبات', stats.out),
+        tile('رجع من طلبات ملغية أو مرتجعة', stats.restored),
+        tile('اشتريت', stats.added)),
+      h('h3', {}, 'تكلفة اللي خرج كل يوم'),
+      costChart(stats.days),
+      h('h3', {}, 'آخر الحركات'),
+      rows.length ? h('ul', { class: 'move-list' }, rows.map(r => h('li', {},
+        h('span', { class: `pill ${r.kind === 'sale' ? '' : r.kind === 'restore' ? 'returned' : 'delivered'}` }, MOVE[r.kind] || r.kind),
+        h('span', { class: 'move-what' },
+          r.order_id ? h('a', { href: `#orders/${r.order_id}` }, r.title) : h('strong', {}, r.title),
+          h('span', { class: 'muted small' }, [r.order_id ? `${r.count.toLocaleString('ar-EG')} صنف` : '', amount(r), r.note].filter(Boolean).join('، '))),
+        h('span', { class: 'num' }, money(r.cost)),
+        h('span', { class: 'muted small' }, dateTime(r.at)))))
+        : h('p', { class: 'empty' }, 'مفيش حركة في آخر 30 يوم.'),
     );
   }
 })(typeof window === 'undefined' ? null : window);

@@ -308,3 +308,21 @@ html.cool-liquid :is(.topbar, .nav) {
 .store-editor :is(input, select, textarea) { background: #fff; color: var(--editor-ink); border-color: var(--editor-line); }
 .store-editor .btn { background: #fff; color: var(--editor-ink); border-color: var(--editor-line); box-shadow: none; }
 .store-editor .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* Inventory: stock movements as totals, a daily cost chart and a short list grouped by order */
+.moves h3 { margin: 18px 0 8px; font-size: 1rem; }
+.kpis.move-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
+.chart .day .hit { fill: transparent; }
+.chart .day:hover .bar { fill: var(--accent); }
+.move-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.move-list li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto 9rem; align-items: center; gap: 12px; padding: 10px 4px; border-block-end: 1px solid var(--line); }
+.move-list li:last-child { border-block-end: 0; }
+.move-list .pill { justify-self: start; }
+.move-what { display: grid; gap: 2px; min-width: 0; }
+.move-what a, .move-what strong { color: var(--ink-strong); font-weight: 600; }
+.move-list .num { font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .kpis.move-kpis { grid-template-columns: minmax(0, 1fr); }
+  .move-list li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .move-list li > :last-child { grid-column: 2 / -1; }
+}

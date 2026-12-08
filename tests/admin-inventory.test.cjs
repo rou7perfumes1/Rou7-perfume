@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { perfumeStock, packagingTypes } = require('../admin/inventory.js');
+const { perfumeStock, packagingTypes, moveStats, groupMoves } = require('../admin/inventory.js');
 
 test('perfume stock sums active bottles, prices ml from the oldest non-empty bottle, lowest stock first', () => {
   const products = [
@@ -39,4 +39,35 @@ test('packaging: one price per type, current price from the old rules', () => {
     ['decant', 10, 'تغليف تقسيمة 10 مل', 15],
   ]);
   assert.deepEqual(packagingTypes([], [], []).map(t => t.cost), [0]);
+});
+
+test('movements: 30 day totals and cost of stock out per day', () => {
+  const now = new Date(2026, 11, 8, 15);
+  const at = (d, h = 12) => new Date(2026, 11, d, h).toISOString();
+  const s = moveStats([
+    { kind: 'sale', created_at: at(8), qty_ml: -10, qty_units: 0, cost: '40.5' },
+    { kind: 'sale', created_at: at(8, 9), qty_ml: 0, qty_units: -1, cost: 15 },
+    { kind: 'restore', created_at: at(7), qty_ml: 5, qty_units: 0, cost: 20 },
+    { kind: 'purchase', created_at: at(3), qty_ml: 100, qty_units: 0, cost: 1500 },
+    { kind: 'sale', created_at: new Date(2026, 10, 1).toISOString(), qty_ml: -99, qty_units: 0, cost: 999 },
+  ], now);
+  assert.equal(s.days.length, 30);
+  assert.deepEqual([s.days[0].label, s.days[29].label, s.days[29].cost], ['9/11', '8/12', 55.5]);
+  assert.deepEqual(s.out, { ml: 10, units: 1, cost: 55.5 });
+  assert.deepEqual(s.added, { ml: 100, units: 0, cost: 1500 });
+  assert.deepEqual(s.restored, { ml: 5, units: 0, cost: 20 });
+});
+
+test('movements: one row per order, other moves stay single', () => {
+  const rows = groupMoves([
+    { kind: 'sale', order_number: 'RO-2', created_at: 't3', qty_ml: -10, qty_units: 0, cost: 40, products: { name: 'A' } },
+    { kind: 'sale', order_number: 'RO-2', created_at: 't3', qty_ml: 0, qty_units: -1, cost: 8, packaging_items: { name: 'P' } },
+    { kind: 'purchase', order_number: null, created_at: 't2', qty_ml: 100, qty_units: 0, cost: 900, products: { name: 'A' } },
+    { kind: 'restore', order_number: 'RO-2', created_at: 't1', qty_ml: 10, qty_units: 0, cost: 40, products: { name: 'A' } },
+  ]);
+  assert.deepEqual(rows.map(r => [r.kind, r.title, r.ml, r.units, r.cost, r.count]), [
+    ['sale', 'RO-2', 10, 1, 48, 2],
+    ['purchase', 'A', 100, 0, 900, 1],
+    ['restore', 'RO-2', 10, 0, 40, 1],
+  ]);
 });
