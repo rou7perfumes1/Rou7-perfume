@@ -2021,6 +2021,13 @@ html[dir="ltr"] .hero-editorial-stage .hstage-pyramid-tier .hstage-note-tier {
   -webkit-backdrop-filter: blur(10px) !important;
 }
 
+/* On the checkout page the modal sits inside the page: no dark overlay behind the card's rounded corners. */
+.checkout-page-section #checkoutModal {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .modal-card {
   background: rgba(249, 251, 250, 0.98) !important;
   backdrop-filter: blur(26px) saturate(145%) !important;
