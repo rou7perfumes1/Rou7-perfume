@@ -1,9 +1,12 @@
 -- Admin writes made the way /admin makes them: role authenticated with an aal2 admin JWT. Rolled back.
 \set ON_ERROR_STOP on
 begin;
--- No write as postgres before this point: plpgsql caches the trigger plan (and its permission check) per session.
+-- The admin check reads roles from auth.users, so the test admin is a real (rolled back) user.
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000ad999', 'authenticated', 'authenticated', 'test-admin@rou7.test', now(), '{"role":"admin"}', '{}', now(), now());
+-- No other write as postgres before this point: plpgsql caches the trigger plan (and its permission check) per session.
 set local role authenticated;
-set local request.jwt.claims = '{"role":"authenticated","aal":"aal2","app_metadata":{"role":"admin"}}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000ad999","role":"authenticated","aal":"aal2","app_metadata":{"role":"admin"}}';
 
 do $$
 declare pid uuid := '5643bd83-8f44-45b8-adc4-ff480a7581c8';

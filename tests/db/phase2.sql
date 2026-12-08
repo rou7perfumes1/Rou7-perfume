@@ -1,6 +1,9 @@
 -- Runs inside a transaction that is rolled back (see tests/db-phase2.test.mjs).
 \set ON_ERROR_STOP on
 begin;
+-- The admin check reads roles from auth.users, so the test admin is a real (rolled back) user.
+insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-0000000ad999', 'authenticated', 'authenticated', 'test-admin@rou7.test', now(), '{"role":"admin"}', '{}', now(), now());
 -- packaging rules from the dev seed would change the numbers below (rolled back at the end)
 delete from public.packaging_rules;
 
@@ -124,7 +127,7 @@ end $$;
 reset role;
 
 -- admin view: alerts and margins
-set local request.jwt.claims = '{"aal":"aal2","app_metadata":{"role":"admin"}}';
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000ad999","aal":"aal2","app_metadata":{"role":"admin"}}';
 do $$
 declare a jsonb; m jsonb;
 begin

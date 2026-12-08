@@ -101,7 +101,7 @@
   }
 
   register({
-    id: 'customers', title: 'العملاء', icon: '◍',
+    id: 'customers', title: 'العملاء', icon: '◍', roles: ['support'],
     async render(page, [key]) {
       const customers = await load();
       if (key) return renderCustomer(page, customers.find(c => c.key === key));

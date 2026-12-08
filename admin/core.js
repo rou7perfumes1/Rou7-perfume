@@ -5,7 +5,13 @@
   const sections = [];
   const $ = sel => document.querySelector(sel);
 
-  const auth = window.RoohAdminAuth.createAdminAuth({ onAuthLost: () => window.RoohAdmin.onAuthLost?.() });
+  const { staffRoles } = window.RoohAdminAuth;
+  const auth = window.RoohAdminAuth.createAdminAuth({ onAuthLost: () => window.RoohAdmin.onAuthLost?.(), isAllowedUser: user => staffRoles(user).length > 0 });
+  // Roles only pick what the page shows; the database checks them again on every request.
+  const roles = () => staffRoles(auth.getCurrentSession()?.user);
+  const isAdmin = () => roles().includes('admin');
+  // A section without roles is admin only.
+  const can = section => isAdmin() || (section.roles || []).some(r => roles().includes(r));
 
   // Builds elements with textContent only, so data from the DB is never parsed as HTML.
   function h(tag, props, ...kids) {
@@ -29,6 +35,12 @@
     '23505': 'القيمة دي موجودة قبل كده.',
     '23514': 'قيمة مش مسموحة في أحد الحقول.',
     '42501': 'مالكش صلاحية للعملية دي.',
+    STAFF_STATUS_NOT_ALLOWED: 'دورك مايسمحش بالحالة دي.',
+    STAFF_FIELD_NOT_ALLOWED: 'دورك بيغيّر حالة الطلب بس.',
+    USER_NOT_FOUND: 'مفيش حساب بالإيميل ده. لازم يعمل حساب من صفحة الحساب الأول.',
+    EMAIL_NOT_CONFIRMED: 'الحساب ده لسه ماأكدش الإيميل.',
+    CANNOT_REMOVE_OWN_ADMIN: 'مينفعش تشيل دور الأدمن من حسابك.',
+    INVALID_ROLE: 'دور مش معروف.',
   };
 
   async function api(path, { method = 'GET', body, prefer } = {}) {
@@ -119,15 +131,17 @@
   function renderNav() {
     const nav = $('#nav');
     nav.replaceChildren(
-      ...sections.map(s => h('a', { href: `#${s.id}`, 'data-id': s.id }, h('span', { 'aria-hidden': 'true' }, s.icon), s.title)),
-      h('a', { class: 'nav-old', href: '/admin.html' }, 'اللوحة القديمة'),
+      ...sections.filter(can).map(s => h('a', { href: `#${s.id}`, 'data-id': s.id }, h('span', { 'aria-hidden': 'true' }, s.icon), s.title)),
+      isAdmin() ? h('a', { class: 'nav-old', href: '/admin.html' }, 'اللوحة القديمة') : null,
     );
   }
 
   let renderToken = 0;
   async function route() {
     const [id = 'dashboard', ...rest] = location.hash.replace(/^#/, '').split('/');
-    const section = sections.find(s => s.id === id) || sections[0];
+    const allowed = sections.filter(can);
+    const section = allowed.find(s => s.id === id) || allowed[0];
+    if (!section) { $('#content').replaceChildren(h('p', { class: 'form-error' }, 'الحساب ده مالوش أقسام.')); return; }
     for (const link of document.querySelectorAll('#nav a[data-id]')) {
       if (link.dataset.id === section.id) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -150,5 +164,5 @@
     }
   }
 
-  window.RoohAdmin = { h, api, rpc, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
+  window.RoohAdmin = { h, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
 })();

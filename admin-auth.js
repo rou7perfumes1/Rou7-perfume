@@ -32,6 +32,16 @@
   }
 
   /**
+   * Staff roles from server-signed app_metadata: admin, packer, support. The legacy role 'admin' counts.
+   */
+  function staffRoles(user) {
+    const appMeta = user && typeof user === 'object' ? user.app_metadata : null;
+    if (!appMeta || typeof appMeta !== 'object') return [];
+    const list = (Array.isArray(appMeta.roles) ? appMeta.roles : []).concat(appMeta.role || []).map(r => String(r || '').toLowerCase());
+    return ['admin', 'packer', 'support'].filter(r => list.includes(r));
+  }
+
+  /**
    * Computes session expiration epoch milliseconds from Supabase token payload.
    */
   function parseExpiryMs(session) {
@@ -95,6 +105,8 @@
     const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     const nowMs = options.nowMs || (() => Date.now());
     const onAuthLost = typeof options.onAuthLost === 'function' ? options.onAuthLost : () => {};
+    // /admin lets staff roles in too (staffRoles below); the old admin.html keeps admin only. The DB checks roles again on every request.
+    const isAllowedUser = typeof options.isAllowedUser === 'function' ? options.isAllowedUser : isAdminUser;
 
     let activeSession = null;
     let refreshPromise = null;
@@ -214,7 +226,7 @@
         }
         const verifiedUser = await verifyUserOnServer(payload.access_token);
         assertActiveVersion(version);
-        if (!isAdminUser(verifiedUser)) {
+        if (!isAllowedUser(verifiedUser)) {
           await revokeTokenBestEffort(payload.access_token);
           throw createAuthError('NOT_ADMIN', 'Admin privilege revoked');
         }
@@ -276,7 +288,7 @@
 
       const verifiedUser = await verifyUserOnServer(payload.access_token);
       assertActiveVersion(version);
-      if (!isAdminUser(verifiedUser)) {
+      if (!isAllowedUser(verifiedUser)) {
         await revokeTokenBestEffort(payload.access_token);
         throw createAuthError('NOT_ADMIN', 'This account does not have administrator permissions');
       }
@@ -313,7 +325,7 @@
 
         const verifiedUser = await verifyUserOnServer(candidate.access_token);
         assertActiveVersion(version);
-        if (!isAdminUser(verifiedUser)) {
+        if (!isAllowedUser(verifiedUser)) {
           await revokeTokenBestEffort(candidate.access_token);
           assertActiveVersion(version);
           clearSession();
@@ -368,7 +380,7 @@
         }
       }
 
-      if (!isAdminUser(current.user)) {
+      if (!isAllowedUser(current.user)) {
         clearSession();
         onAuthLost('forbidden');
         throw createAuthError('NOT_ADMIN', 'Admin role required');
@@ -404,6 +416,15 @@
       const version = sessionVersion;
       const token = await getValidAccessToken();
       assertActiveVersion(version);
+      // A setup left half done blocks a new one (Supabase: mfa_factor_name_conflict), so it is removed first.
+      const user = (activeSession || readStoredSession())?.user;
+      for (const old of (Array.isArray(user?.factors) ? user.factors : []).filter(f => f.factor_type === 'totp' && f.status !== 'verified')) {
+        const res = await fetchImpl(`${supabaseUrl}/auth/v1/factors/${encodeURIComponent(old.id)}`, {
+          method: 'DELETE', cache: 'no-store', headers: { 'apikey': supabaseAnon, 'Authorization': `Bearer ${token}` },
+        });
+        assertActiveVersion(version);
+        if (!res.ok && res.status !== 404) throw createAuthError('MFA_REQUEST_FAILED', 'Could not reset the authenticator setup');
+      }
       const factor = await factorRequest('', { factor_type: 'totp', issuer: 'Rou7 Perfume' }, token, version);
       if (!factor?.id || !factor.totp?.secret || !factor.totp?.qr_code) {
         throw createAuthError('MFA_REQUEST_FAILED', 'Incomplete authenticator setup response');
@@ -433,7 +454,7 @@
       }
       const user = await verifyUserOnServer(payload.access_token);
       assertActiveVersion(version);
-      if (!isAdminUser(user)) throw createAuthError('NOT_ADMIN', 'Admin role required');
+      if (!isAllowedUser(user)) throw createAuthError('NOT_ADMIN', 'Admin role required');
       const session = {
         access_token: payload.access_token,
         refresh_token: payload.refresh_token,
@@ -498,6 +519,7 @@
   return {
     SESSION_KEY,
     isAdminUser,
+    staffRoles,
     parseExpiryMs,
     createAdminAuth,
   };

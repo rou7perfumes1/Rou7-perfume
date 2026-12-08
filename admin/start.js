@@ -43,7 +43,9 @@
     if (hasFactor) return showShell(result.user);
     const enrollment = await A.auth.enrollTotp();
     factorId = enrollment.id;
-    $('#mfaQr').src = enrollment.qrCode;
+    // GoTrue returns either a data: URL or raw SVG markup (an xml header and a comment before <svg>).
+    const qr = String(enrollment.qrCode || '').trim();
+    $('#mfaQr').src = qr.startsWith('data:image/') ? qr : `data:image/svg+xml,${encodeURIComponent(qr)}`;
     $('#mfaQr').hidden = false;
     $('#mfaHint').textContent = 'امسح الكود بتطبيق المصادقة (Google Authenticator مثلًا)، وبعدين اكتب الكود اللي هيظهر.';
     showGate(mfaForm);

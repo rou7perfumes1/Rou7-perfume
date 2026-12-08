@@ -13,6 +13,12 @@
     cancelled: ['pending'],
     returned: [],
   };
+  // What packer and support may do; the database enforces the same (rou7_orders_staff_guard).
+  const STAFF_NEXT = { packer: { confirmed: ['packing'], packing: ['shipped'] }, support: { pending: ['confirmed', 'cancelled'] } };
+  function nextFor(status, roles) {
+    if (roles.includes('admin')) return NEXT[status] || [];
+    return (NEXT[status] || []).filter(s => roles.some(r => STAFF_NEXT[r]?.[status]?.includes(s)));
+  }
   const ACTION = {
     confirmed: 'تأكيد الطلب', packing: 'ابدأ التجهيز', shipped: 'اتشحن', delivered: 'اتسلم',
     cancelled: 'إلغاء الطلب', returned: 'مرتجع', pending: 'إعادة فتح الطلب',
@@ -67,11 +73,11 @@
     return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name, 'ar') || a.size.localeCompare(b.size, 'ar'));
   }
 
-  const helpers = { NEXT, parseItems, matchesSearch, whatsappNumber, pickList };
+  const helpers = { NEXT, nextFor, parseItems, matchesSearch, whatsappNumber, pickList };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, money, dateTime, statusPill, register, route, auth, ORDER_STATUS } = root.RoohAdmin;
+  const { h, api, toast, money, dateTime, statusPill, register, route, auth, ORDER_STATUS, roles, isAdmin } = root.RoohAdmin;
   const LIST = 'id,order_number,customer_name,phone,total,status,created_at,bosta_state,items';
   const BOSTA_ERRORS = {
     BOSTA_NOT_CONFIGURED: 'مفتاح بوسطة مش متفعّل على السيرفر.',
@@ -114,7 +120,7 @@
   }
 
   function statusButtons(order) {
-    return h('div', { class: 'size-actions' }, NEXT[order.status]?.map(status => {
+    return h('div', { class: 'size-actions' }, nextFor(order.status, roles()).map(status => {
       const button = h('button', { class: `btn small${['cancelled', 'returned'].includes(status) ? ' ghost danger' : ' primary'}`, type: 'button' }, ACTION[status]);
       button.addEventListener('click', async () => {
         button.disabled = true;
@@ -131,7 +137,7 @@
   let listFilter = { status: '', query: '' };
 
   register({
-    id: 'orders', title: 'الطلبات', icon: '▦',
+    id: 'orders', title: 'الطلبات', icon: '▦', roles: ['packer', 'support'],
     async render(page, [id]) {
       if (id) return renderOrder(page, id);
       const statusSelect = h('select', { 'aria-label': 'الحالة' },
@@ -187,7 +193,7 @@
           h('h2', {}, 'الحالة'),
           statusButtons(order),
           NEXT[order.status]?.length ? null : h('p', { class: 'muted' }, 'الطلب مقفول.'),
-          bostaPanel(order),
+          isAdmin() ? bostaPanel(order) : null,
         ),
       ),
       h('section', { class: 'panel glass' },
@@ -289,7 +295,7 @@
   }
 
   register({
-    id: 'packing', title: 'التجهيز', icon: '▣',
+    id: 'packing', title: 'التجهيز', icon: '▣', roles: ['packer'],
     async render(page) {
       const orders = await api(`orders?select=${LIST},address,notes&status=in.(confirmed,packing)&order=created_at`);
       const lines = pickList(orders);
