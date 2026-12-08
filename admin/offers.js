@@ -51,7 +51,42 @@
     return usage;
   }
 
-  const helpers = { couponFromForm, couponState, couponUsage };
+  const on = v => v === true || v === 'true';
+  // The three store offers as status cards: tone ok / warn / off, and one line saying what the shopper gets.
+  // v holds the form's current values, so the cards follow the form before it is saved.
+  function offerSummary(v, products, now = new Date()) {
+    const pct = num(v.storewide_discount_percent);
+    const store = on(v.storewide_discount_active) && pct > 0
+      ? { tone: 'ok', state: 'شغال', text: `${pct}% على ${v.storewide_discount_scope === 'all' ? 'كل العطور' : 'العطور اللي مالهاش خصم'}` }
+      : { tone: 'off', state: 'مقفول', text: 'مفيش خصم على المتجر' };
+    const pick = products.find(p => p.id === v.spotlight_perfume_id) || products[0];
+    const special = num(v.spotlight_price);
+    const spot = v.spotlight_active === false || v.spotlight_active === 'false'
+      ? { tone: 'off', state: 'مخفي', text: 'عطر اليوم مش ظاهر' }
+      : { tone: 'ok', state: 'ظاهر', text: (pick ? pick.name : 'مفيش عطر متاح') + (special > 0 ? ` بـ ${special} ج.م` : '') };
+    let promo = { tone: 'off', state: 'مخفي', text: 'البانر مش ظاهر' };
+    if (on(v.promo_active)) {
+      const starts = v.promo_starts_at ? new Date(v.promo_starts_at) : null;
+      const ends = v.promo_ends_at ? new Date(v.promo_ends_at) : null;
+      const title = String(v.promo_title || '').trim() || 'من غير عنوان';
+      const daysTo = d => Math.ceil((d - now) / 86400000);
+      if (ends && ends <= now) promo = { tone: 'off', state: 'خلص', text: title };
+      else if (starts && starts > now) promo = { tone: 'warn', state: 'لسه ما بدأش', text: `${title} · يبدأ بعد ${daysTo(starts)} يوم` };
+      else if (ends && daysTo(ends) <= 3) promo = { tone: 'warn', state: 'قرب يخلص', text: `${title} · بينتهي بعد ${daysTo(ends)} يوم` };
+      else promo = { tone: 'ok', state: 'ظاهر', text: title };
+    }
+    return [{ key: 'store', title: 'خصم المتجر', ...store }, { key: 'spot', title: 'عطر اليوم', ...spot }, { key: 'promo', title: 'البانر', ...promo }];
+  }
+
+  // The price the store shows first for a product: its first size (sale price wins), or the product price.
+  function basePrice(p) {
+    let notes = {};
+    try { notes = JSON.parse(p?.notes || '{}') || {}; } catch (_) { notes = {}; }
+    const first = Array.isArray(notes.sizes) ? notes.sizes[0] : null;
+    return num(first?.sale_price) || num(first?.price) || num(p?.price) || null;
+  }
+
+  const helpers = { couponFromForm, couponState, couponUsage, offerSummary, basePrice };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -75,13 +110,22 @@
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'الكوبونات'), h('a', { class: 'btn primary small', href: '#coupons/new' }, 'كوبون جديد')),
         h('p', { class: 'muted' }, 'العميل بيكتب الكود في صفحة الدفع. الخصم بيتحسب على الأسعار النهائية بعد العروض، والطلب الملغي أو المرتجع بيرجّع مرة الاستخدام.'),
-        coupons.length ? h('div', { class: 'product-list' }, coupons.map(c => {
+        coupons.length ? h('div', { class: 'tickets' }, coupons.map(c => {
           const u = usage[c.code] || { uses: 0, discount: 0, sales: 0 };
           const [tone, label] = couponState(c, u.uses);
-          return h('a', { class: 'product-row order-row glass', href: `#coupons/${c.id}` },
-            h('div', { class: 'names' }, h('strong', { dir: 'ltr' }, c.code), h('span', {}, describe(c)), c.note ? h('span', {}, c.note) : null),
-            h('div', { class: 'price' }, h('span', { class: `pill ${tone}` }, label),
-              h('span', { class: 'muted' }, `${u.uses}${c.max_uses ? ` من ${c.max_uses}` : ''} استخدام · خصم ${money(u.discount)}`)));
+          const copy = h('button', { class: 'ticket-copy', type: 'button', 'aria-label': `انسخ الكود ${c.code}` }, 'نسخ');
+          copy.addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(c.code); toast(`الكود ${c.code} اتنسخ.`); } catch (_) { toast('مقدرتش أنسخ. انسخه بإيدك.', 'error'); }
+          });
+          const used = h('span', { class: 'ticket-used', 'aria-hidden': 'true' }, h('i'));
+          if (c.max_uses) used.firstChild.style.inlineSize = `${Math.min(100, Math.round((u.uses / c.max_uses) * 100))}%`;
+          return h('div', { class: `ticket glass ${tone}` },
+            h('div', { class: 'ticket-body' },
+              h('div', { class: 'ticket-top' }, h('a', { class: 'row-link ticket-code', href: `#coupons/${c.id}`, dir: 'ltr' }, c.code), h('span', { class: `pill ${tone}` }, label)),
+              h('span', { class: 'muted small' }, describe(c)), c.note ? h('span', { class: 'muted small' }, c.note) : null,
+              c.max_uses ? used : null,
+              h('span', { class: 'small' }, `${u.uses}${c.max_uses ? ` من ${c.max_uses}` : ''} استخدام · خصم ${money(u.discount)} · جاب ${money(u.sales)}`)),
+            copy);
         })) : root.RoohAdmin.emptyState('مفيش كوبونات لسه. اعمل كود خصم تديه لعميل أو تنشره.', '#coupons/new', 'كوبون جديد'),
       );
     },
@@ -148,7 +192,7 @@
     async render(page) {
       const [data, products] = await Promise.all([
         loadAnnouncements(),
-        api('products?select=id,name&name=not.like.__system_*&in_stock=is.true&order=name'),
+        api('products?select=id,name,image_url,price,notes&name=not.like.__system_*&in_stock=is.true&order=name'),
       ]);
       const check = (key, fallback) => h('input', { type: 'checkbox', checked: data[key] === undefined ? fallback : data[key] !== false && data[key] !== 'false' });
       const text = (key, attrs = {}) => h('input', { value: data[key] ?? '', ...attrs });
@@ -174,17 +218,48 @@
       };
       const error = h('p', { class: 'form-error', role: 'alert' });
       const save = h('button', { class: 'btn primary', type: 'submit' }, 'حفظ ونشر');
+      // Status cards and the store preview, both drawn from the form as it is now (not as last saved).
+      const current = () => Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.type === 'checkbox' ? el.checked : el.value.trim()]));
+      const sections = {};
+      const cards = h('section', { class: 'offer-cards', 'aria-label': 'العروض الشغالة' });
+      const preview = h('section', { class: 'panel glass offer-preview', 'aria-label': 'معاينة في المتجر' });
+      function drawLive() {
+        const v = current();
+        cards.replaceChildren(...offerSummary(v, products).map(o => h('button', { type: 'button', class: `offer-card glass ${o.tone}`,
+          onclick: () => sections[o.key]?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+          h('span', { class: 'offer-card-head' }, h('strong', {}, o.title), h('span', { class: `pill ${o.tone === 'ok' ? 'delivered' : o.tone}` }, o.state)),
+          h('span', { class: 'muted small' }, o.text))));
+        const pick = products.find(p => p.id === v.spotlight_perfume_id) || products[0];
+        const base = basePrice(pick);
+        const special = num(v.spotlight_price);
+        const src = pick ? root.RoohAdmin.imageUrl(pick.image_url) : '';
+        const promoOn = v.promo_active && v.promo_title;
+        const storeOn = v.storewide_discount_active && num(v.storewide_discount_percent) > 0;
+        preview.replaceChildren(h('span', { class: 'muted small' }, 'زي ما العميل هيشوفه'),
+          promoOn ? h('div', { class: 'preview-banner' }, h('strong', {}, v.promo_title), v.promo_details ? h('span', {}, v.promo_details) : null)
+            : h('div', { class: 'preview-banner off' }, 'البانر مش ظاهر'),
+          v.spotlight_active && pick ? h('div', { class: 'preview-spot' },
+            h('div', { class: 'receipt-pic' }, src ? h('img', { src, alt: '' }) : h('span', { class: 'seller-none' })),
+            h('div', { class: 'stack-tight' },
+              h('span', { class: 'spot-badge' }, v.spotlight_badge || 'عطر اليوم'),
+              h('strong', {}, v.spotlight_title || pick.name),
+              h('span', {}, special > 0 && base && special < base ? [h('s', { class: 'muted' }, money(base)), ' ', h('b', {}, money(special))] : (base ? money(base) : '')),
+              storeOn ? h('span', { class: 'pill warn' }, v.storewide_discount_badge || `خصم ${num(v.storewide_discount_percent)}%`) : null))
+            : h('p', { class: 'muted small' }, 'عطر اليوم مش ظاهر'));
+      }
       const form = h('form', { class: 'stack' },
-        h('section', { class: 'panel glass' }, h('h2', {}, 'خصم على المتجر كله'),
+        cards,
+        preview,
+        sections.store = h('section', { class: 'panel glass' }, h('h2', {}, 'خصم على المتجر كله'),
           h('label', { class: 'check' }, f.storewide_discount_active, 'شغال'),
           h('div', { class: 'form-grid' }, field('النسبة %', f.storewide_discount_percent), field('على', f.storewide_discount_scope), field('الشارة على المنتج', f.storewide_discount_badge)),
           h('p', { class: 'muted' }, 'مش بيتطبق على صناديق الهدايا.')),
-        h('section', { class: 'panel glass' }, h('h2', {}, 'عطر اليوم'),
+        sections.spot = h('section', { class: 'panel glass' }, h('h2', {}, 'عطر اليوم'),
           h('label', { class: 'check' }, f.spotlight_active, 'ظاهر'),
           h('div', { class: 'form-grid' }, field('العطر', f.spotlight_perfume_id), field('سعر خاص (ج.م)', f.spotlight_price, 'للحجم الأول بس، ولازم يكون أقل من سعره'),
             field('العنوان', f.spotlight_title), field('الشارة', f.spotlight_badge)),
           field('الوصف', f.spotlight_desc)),
-        h('section', { class: 'panel glass' }, h('h2', {}, 'بانر العرض'),
+        sections.promo = h('section', { class: 'panel glass' }, h('h2', {}, 'بانر العرض'),
           h('label', { class: 'check' }, f.promo_active, 'ظاهر'),
           h('div', { class: 'form-grid' }, field('العنوان', f.promo_title), field('التفاصيل', f.promo_details), field('يبدأ', f.promo_starts_at), field('ينتهي', f.promo_ends_at))),
         h('div', { class: 'sticky-save glass' }, error, save));
@@ -205,6 +280,9 @@
           route();
         } catch (e) { error.textContent = e.message; save.disabled = false; }
       });
+      form.addEventListener('input', drawLive);
+      form.addEventListener('change', drawLive);
+      drawLive();
       page.append(h('div', { class: 'page-head' }, h('h1', {}, 'العروض'), h('a', { class: 'btn small', href: '#coupons' }, 'الكوبونات')), form);
     },
   });

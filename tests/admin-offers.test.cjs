@@ -33,3 +33,22 @@ test('coupon state and usage skip cancelled and returned orders', () => {
   ]);
   assert.deepEqual(usage, { A: { uses: 1, discount: 50, sales: 450 } });
 });
+
+test('offers: status cards follow the form, and the store price of a product', () => {
+  const { offerSummary, basePrice } = require('../admin/offers.js');
+  const now = new Date('2026-12-09T12:00:00Z');
+  const products = [{ id: 'a', name: 'عود' }, { id: 'b', name: 'مسك' }];
+  const [store, spot, promo] = offerSummary({ storewide_discount_active: true, storewide_discount_percent: '15', storewide_discount_scope: 'all',
+    spotlight_active: true, spotlight_perfume_id: 'b', spotlight_price: '520',
+    promo_active: true, promo_title: 'الجمعة', promo_ends_at: '2026-12-11T10:00:00Z' }, products, now);
+  assert.equal(store.tone, 'ok'); assert.equal(store.text, '15% على كل العطور');
+  assert.equal(spot.text, 'مسك بـ 520 ج.م');
+  assert.equal(promo.tone, 'warn'); assert.equal(promo.text, 'الجمعة · بينتهي بعد 2 يوم');
+  const off = offerSummary({ storewide_discount_active: false, spotlight_active: false, promo_active: true, promo_ends_at: '2026-12-01T00:00:00Z' }, products, now);
+  assert.deepEqual(off.map(o => o.tone), ['off', 'off', 'off']);
+  assert.equal(off[2].state, 'خلص');
+  assert.equal(offerSummary({ spotlight_active: true }, products, now)[1].text, 'عود');
+  assert.equal(offerSummary({ promo_active: true, promo_title: 'x', promo_starts_at: '2026-12-12T12:00:00Z' }, products, now)[2].state, 'لسه ما بدأش');
+  assert.equal(basePrice({ notes: JSON.stringify({ sizes: [{ price: 300, sale_price: 250 }] }), price: 999 }), 250);
+  assert.equal(basePrice({ notes: 'قديم', price: 400 }), 400);
+});
