@@ -52,6 +52,20 @@
 
   const rpc = (name, body = {}) => api(`rpc/${name}`, { method: 'POST', body });
 
+  // The __system_announcements__ row: offers, texts and the store layout, all in one JSON object.
+  const ANNOUNCEMENTS = '__system_announcements__';
+  async function loadAnnouncements() {
+    const [row] = await api(`products?select=notes&name=eq.${ANNOUNCEMENTS}`);
+    try { const data = JSON.parse(row?.notes || '{}'); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; } catch (_) { return {}; }
+  }
+  // Re-reads right before writing, so keys edited on another page are kept.
+  async function saveAnnouncements(changes) {
+    const next = { ...(await loadAnnouncements()), ...changes };
+    const rows = await api(`products?name=eq.${ANNOUNCEMENTS}`, { method: 'PATCH', body: { notes: JSON.stringify(next) }, prefer: 'return=representation' });
+    if (!rows?.[0]) throw new Error('التعديلات ما اتحفظتش.');
+    return next;
+  }
+
   // Same checks and bucket as the old admin (upload-security.js): type read from the file bytes, safe random name.
   async function uploadImage(file, prefix) {
     const sec = window.RoohUploadSecurity;
@@ -136,5 +150,5 @@
     }
   }
 
-  window.RoohAdmin = { h, api, rpc, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
+  window.RoohAdmin = { h, api, rpc, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
 })();

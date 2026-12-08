@@ -3,7 +3,6 @@
 // The order RPC reads the same row, so the price the customer sees is the price they pay.
 (function (root) {
   'use strict';
-  const ANNOUNCEMENTS = '__system_announcements__';
   const CLOSED = ['cancelled', 'returned'];
 
   const num = value => (String(value ?? '').trim() === '' ? null : Number(value));
@@ -56,7 +55,7 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, money, dateTime, register, go, route } = root.RoohAdmin;
+  const { h, api, toast, money, dateTime, register, go, route, loadAnnouncements, saveAnnouncements } = root.RoohAdmin;
   const field = (label, el, hint) => h('label', {}, label, el, hint ? h('span', { class: 'muted small' }, hint) : null);
   // datetime-local wants "YYYY-MM-DDTHH:mm" in local time.
   const localInput = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
@@ -144,11 +143,6 @@
   }
 
   // ── Offers ──────────────────────────────────────────────────────────
-  async function loadAnnouncements() {
-    const [row] = await api(`products?select=notes&name=eq.${ANNOUNCEMENTS}`);
-    try { const data = JSON.parse(row?.notes || '{}'); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; } catch (_) { return {}; }
-  }
-
   register({
     id: 'offers', title: 'العروض', icon: '✦',
     async render(page) {
@@ -206,10 +200,7 @@
         const changes = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.type === 'checkbox' ? el.checked : el.value.trim()]));
         changes.storewide_discount_percent = pct ?? '';
         try {
-          // Re-read right before writing: the row also holds the store layout and texts edited elsewhere.
-          const latest = await loadAnnouncements();
-          const rows = await api(`products?name=eq.${ANNOUNCEMENTS}`, { method: 'PATCH', body: { notes: JSON.stringify({ ...latest, ...changes }) }, prefer: 'return=representation' });
-          if (!rows?.[0]) throw new Error('العروض ما اتحفظتش.');
+          await saveAnnouncements(changes);
           toast('العروض اتحفظت وظهرت في المتجر.');
           route();
         } catch (e) { error.textContent = e.message; save.disabled = false; }
