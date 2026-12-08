@@ -47,25 +47,60 @@
     return [c.name, c.email].some(v => String(v || '').toLowerCase().includes(q)) || (qDigits.length >= 3 && phoneKey(c.phone).includes(qDigits));
   }
 
-  const helpers = { buildCustomers, matchesCustomer, phoneKey };
+  const DAY = 86400000;
+  const DORMANT_DAYS = 60;
+  const RHYTHM_DAYS = 180;
+  const SEGMENTS = { vip: 'مميز', dormant: 'بقاله فترة', returning: 'راجع', new: 'جديد' };
+
+  // The spend that puts a customer in the top tenth; 0 when nobody has spent.
+  function topSpend(customers) {
+    const spends = customers.map(c => c.spent).filter(v => v > 0).sort((a, b) => b - a);
+    return spends.length ? spends[Math.max(0, Math.ceil(spends.length * 0.1) - 1)] : 0;
+  }
+
+  // One label per customer, first match wins: vip, dormant, returning, new; '' for an account that never ordered.
+  function segment(c, now, top) {
+    if (!c.orderCount) return '';
+    if (c.orderCount >= 5 || (top > 0 && c.spent >= top && c.orderCount > 1)) return 'vip';
+    const last = Math.max(...c.orders.filter(o => !CLOSED.includes(o.status)).map(o => new Date(o.created_at).getTime()));
+    if (now - last > DORMANT_DAYS * DAY) return 'dormant';
+    return c.orderCount >= 2 ? 'returning' : 'new';
+  }
+
+  // Orders of the last six months as points: pos 0 = six months ago, 1 = now; share = total against the largest one.
+  function rhythm(orders, now) {
+    const start = now - RHYTHM_DAYS * DAY;
+    const points = orders.filter(o => !CLOSED.includes(o.status))
+      .map(o => ({ at: new Date(o.created_at).getTime(), total: Number(o.total || 0) }))
+      .filter(p => p.at >= start && p.at <= now);
+    const max = Math.max(1, ...points.map(p => p.total));
+    return points.map(p => ({ pos: (p.at - start) / (RHYTHM_DAYS * DAY), share: p.total / max }));
+  }
+
+  const helpers = { buildCustomers, matchesCustomer, phoneKey, topSpend, segment, rhythm };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, rpc, toast, money, dateTime, statusPill, register, route, auth, isAdmin } = root.RoohAdmin;
+  const { h, api, rpc, toast, money, dateTime, statusPill, register, route, auth, isAdmin, imageUrl, topSellers } = root.RoohAdmin;
   const messaging = root.RoohAdminMessaging;
   const SEND_ERRORS = {
     INVALID_TITLE: 'العنوان لازم يكون من 1 لـ 160 حرف.', INVALID_BODY: 'الرسالة لازم تكون من 1 لـ 2000 حرف.',
     INVALID_RECIPIENT: 'العميل ده مالوش حساب مفعّل.', INVALID_ORDER: 'الطلب ده مش بتاع العميل ده.', ADMIN_REQUIRED: 'ادخل اللوحة بكود التحقق.',
   };
   let query = '';
+  let picked = '';
 
   async function load() {
     // shortcut: the latest 1000 orders build the customer list; move this into a database view when orders pass that.
     const [orders, accounts] = await Promise.all([
-      api('orders?select=id,order_number,customer_name,phone,total,status,created_at,user_id&order=created_at.desc&limit=1000'),
+      api('orders?select=id,order_number,customer_name,phone,total,status,created_at,user_id,items&order=created_at.desc&limit=1000'),
       rpc('rooh_admin_list_customers'),
     ]);
-    return buildCustomers(orders, accounts || []);
+    const customers = buildCustomers(orders, accounts || []);
+    const now = Date.now();
+    const top = topSpend(customers);
+    for (const c of customers) c.segment = segment(c, now, top);
+    return customers;
   }
 
   function messageForm({ userId, orders, broadcast }) {
@@ -100,6 +135,24 @@
     return form;
   }
 
+  const initial = c => (String(c.name || c.email || '؟').trim()[0] || '؟').toUpperCase();
+  const avatar = (c, big) => h('span', { class: `avatar${big ? ' big' : ''}${c.segment ? ` seg-${c.segment}` : ''}`, 'aria-hidden': 'true' }, initial(c));
+
+  // Six months on one line, a dot per order, larger for bigger orders. Hidden from screen readers: the row says the count.
+  function rhythmLine(orders, now) {
+    const points = rhythm(orders, now);
+    if (!points.length) return null;
+    const line = h('span', { class: 'rhythm', 'aria-hidden': 'true' });
+    for (const p of points) {
+      const dot = h('i');
+      const size = 6 + Math.round(p.share * 6);
+      dot.style.insetInlineEnd = `calc(${(p.pos * 100).toFixed(1)}% - ${size / 2}px)`;
+      dot.style.inlineSize = dot.style.blockSize = `${size}px`;
+      line.append(dot);
+    }
+    return line;
+  }
+
   register({
     id: 'customers', title: 'العملاء', icon: '◍', roles: ['support'],
     async render(page, [key]) {
@@ -107,14 +160,26 @@
       if (key) return renderCustomer(page, customers.find(c => c.key === key));
       const search = h('input', { type: 'search', value: query, placeholder: 'الاسم أو الموبايل أو الإيميل', 'aria-label': 'بحث في العملاء' });
       const list = h('div', { class: 'product-list table-list' });
+      const counts = {};
+      for (const c of customers) if (c.segment) counts[c.segment] = (counts[c.segment] || 0) + 1;
+      const chip = (value, label, n) => {
+        const b = h('button', { type: 'button', class: 'status-chip', 'aria-pressed': String(picked === value) }, label, h('b', {}, n));
+        b.addEventListener('click', () => { picked = value; chips.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); });
+        return b;
+      };
+      const chips = h('div', { class: 'status-chips', role: 'group', 'aria-label': 'فئة العميل' },
+        chip('', 'الكل', customers.length), Object.entries(SEGMENTS).map(([v, label]) => chip(v, label, counts[v] || 0)));
+      const now = Date.now();
       const draw = () => {
-        const shown = customers.filter(c => matchesCustomer(c, query));
-        list.replaceChildren(...(shown.length ? [h('div', { class: 'list-head', 'aria-hidden': 'true' }, h('div', { class: 'names' }, h('span', {}, 'العميل'), h('span', {}, 'التواصل'), h('span', {}, 'آخر نشاط')), h('span', {}, 'إجمالي الشراء')), ...shown.slice(0, 200).map(c => h('a', { class: 'product-row order-row glass', href: `#customers/${encodeURIComponent(c.key)}` },
+        const shown = customers.filter(c => matchesCustomer(c, query) && (!picked || c.segment === picked));
+        list.replaceChildren(...(shown.length ? [h('div', { class: 'list-head customer-head', 'aria-hidden': 'true' }, h('span'), h('div', { class: 'names' }, h('span', {}, 'العميل'), h('span', {}, 'التواصل'), h('span', {}, 'آخر نشاط')), h('span', {}, 'إجمالي الشراء')), ...shown.slice(0, 200).map(c => h('a', { class: 'product-row order-row customer-row glass', href: `#customers/${encodeURIComponent(c.key)}` },
+          avatar(c),
           h('div', { class: 'names' }, h('strong', {}, c.name || c.email || 'من غير اسم'),
             h('span', {}, [c.phone, c.email].filter(Boolean).join(' · ') || '—'),
-            h('span', {}, c.lastActivity ? `آخر نشاط: ${dateTime(c.lastActivity)}` : '')),
+            h('span', {}, c.lastActivity ? `آخر نشاط: ${dateTime(c.lastActivity)}` : ''),
+            rhythmLine(c.orders, now)),
           h('div', { class: 'price' }, h('strong', {}, money(c.spent)),
-            h('div', { class: 'chips' }, h('span', { class: 'pill' }, `${c.orderCount} طلب`),
+            h('div', { class: 'chips' }, c.segment ? h('span', { class: `pill seg-${c.segment}` }, SEGMENTS[c.segment]) : null, h('span', { class: 'pill' }, `${c.orderCount} طلب`),
               c.userId ? h('span', { class: 'pill delivered' }, 'عنده حساب') : null,
               c.unread ? h('span', { class: 'pill warn' }, `${c.unread} مش مقروءة`) : null)),
         ))] : [h('p', { class: 'empty' }, 'مفيش عملاء بالشكل ده.')]));
@@ -128,6 +193,7 @@
           h('div', { class: 'tile glass' }, h('span', { class: 'value' }, customers.length), h('span', { class: 'label' }, 'عميل')),
           h('div', { class: 'tile glass' }, h('span', { class: 'value' }, accounts), h('span', { class: 'label' }, 'عندهم حساب')),
           h('div', { class: 'tile glass' }, h('span', { class: 'value' }, customers.filter(c => c.orderCount > 1).length), h('span', { class: 'label' }, 'طلبوا أكتر من مرة'))),
+        chips,
         h('div', { class: 'toolbar' }, search),
         list,
         accounts && isAdmin() ? h('details', { class: 'panel glass' }, h('summary', {}, h('strong', {}, 'رسالة لكل أصحاب الحسابات')),
@@ -143,15 +209,34 @@
       ? await api(`customer_messages?select=id,category,title,body,is_read,created_at,order_number&user_id=eq.${c.userId}&order=created_at.desc&limit=30`)
       : [];
     const wa = phoneKey(c.phone);
+    const favs = topSellers(c.orders, 4);
+    const ids = favs.map(f => f.id).filter(id => /^[\w-]+$/.test(id));
+    const photos = ids.length ? await api(`products?select=id,image_url&id=in.(${ids.join(',')})`).catch(() => []) : [];
+    const photo = new Map(photos.map(p => [String(p.id), p.image_url]));
+    const since = c.orders.length ? c.orders[c.orders.length - 1].created_at : c.createdAt;
     page.append(
       h('div', { class: 'page-head' }, h('h1', {}, c.name || c.email || 'عميل'), h('a', { class: 'btn small ghost', href: '#customers' }, 'كل العملاء')),
+      h('section', { class: 'member-card panel glass' },
+        h('div', { class: 'member-head' }, avatar(c, true),
+          h('div', {}, h('strong', {}, c.name || c.email || 'عميل'),
+            h('div', { class: 'muted' }, since ? `عميل من ${new Date(since).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })}` : ''),
+            c.segment ? h('span', { class: `pill seg-${c.segment}` }, SEGMENTS[c.segment]) : null)),
+        h('div', { class: 'member-stats' },
+          h('div', {}, h('b', {}, c.orderCount), h('span', {}, 'طلب')),
+          h('div', {}, h('b', {}, money(c.spent)), h('span', {}, 'إجمالي')),
+          h('div', {}, h('b', {}, c.orderCount ? money(c.spent / c.orderCount) : '—'), h('span', {}, 'متوسط الطلب'))),
+        favs.length ? h('div', {}, h('h3', {}, 'عطوره المفضلة'),
+          h('div', { class: 'favs' }, favs.map(f => {
+            const src = imageUrl(photo.get(f.id) || '');
+            return h('div', { class: 'fav' }, h('div', { class: 'receipt-pic' }, src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'seller-none' })),
+              h('span', {}, f.name || 'عطر'), h('small', { class: 'muted' }, `${f.units} مرة`));
+          }))) : null),
       h('div', { class: 'two-col' },
         h('section', { class: 'panel glass' },
           h('h2', {}, 'البيانات'),
           c.phone ? h('p', {}, h('bdi', {}, c.phone)) : null,
           c.email ? h('p', {}, h('bdi', {}, c.email)) : null,
           h('p', { class: 'muted' }, c.userId ? `عنده حساب من ${dateTime(c.createdAt)}` : 'بيطلب من غير حساب'),
-          h('p', {}, `${c.orderCount} طلب · ${money(c.spent)}`, c.orderCount ? ` · متوسط ${money(c.spent / c.orderCount)}` : ''),
           h('div', { class: 'size-actions' },
             c.phone ? h('a', { class: 'btn small', href: `tel:${digits(c.phone)}` }, 'اتصال') : null,
             /^01[0125]\d{8}$/.test(wa) ? h('a', { class: 'btn small', href: `https://wa.me/2${wa}`, target: '_blank', rel: 'noopener noreferrer' }, 'واتساب') : null)),

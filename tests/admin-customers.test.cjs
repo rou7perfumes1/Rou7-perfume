@@ -31,3 +31,26 @@ test('customer search by name, email or phone digits', () => {
   assert.ok(!matchesCustomer(c, 'ali'));
   assert.equal(phoneKey('00201001234567'), '01001234567');
 });
+
+test('customers: top spend, segment and order rhythm', () => {
+  const { topSpend, segment, rhythm } = require('../admin/customers.js');
+  const now = Date.parse('2026-12-09T00:00:00Z');
+  const day = 86400000;
+  const iso = d => new Date(now - d * day).toISOString();
+  const cust = (orders) => ({ orders, orderCount: orders.filter(o => !['cancelled', 'returned'].includes(o.status)).length,
+    spent: orders.filter(o => !['cancelled', 'returned'].includes(o.status)).reduce((s, o) => s + o.total, 0) });
+  assert.equal(topSpend([{ spent: 0 }]), 0);
+  assert.equal(topSpend([{ spent: 100 }, { spent: 900 }, { spent: 300 }]), 900);
+  const five = cust([1, 2, 3, 4, 5].map(d => ({ status: 'delivered', total: 100, created_at: iso(d) })));
+  assert.equal(segment(five, now, 10000), 'vip');
+  assert.equal(segment(cust([{ status: 'delivered', total: 100, created_at: iso(90) }]), now, 10000), 'dormant');
+  assert.equal(segment(cust([{ status: 'delivered', total: 100, created_at: iso(3) }, { status: 'pending', total: 50, created_at: iso(1) }]), now, 10000), 'returning');
+  assert.equal(segment(cust([{ status: 'pending', total: 50, created_at: iso(1) }]), now, 10000), 'new');
+  assert.equal(segment(cust([{ status: 'cancelled', total: 50, created_at: iso(1) }]), now, 10000), '');
+  const r = rhythm([{ status: 'delivered', total: 200, created_at: iso(0) }, { status: 'delivered', total: 100, created_at: iso(90) },
+    { status: 'cancelled', total: 999, created_at: iso(10) }, { status: 'delivered', total: 50, created_at: iso(400) }], now);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].pos, 1);
+  assert.equal(r[0].share, 1);
+  assert.equal(r[1].share, 0.5);
+});

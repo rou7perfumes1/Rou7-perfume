@@ -95,6 +95,7 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
+  root.RoohAdmin.topSellers = topSellers; // the customer page lists each customer's favourites with it
   const { h, api, rpc, money, toast, register, imageUrl } = root.RoohAdmin;
   const TOP = 4;
   const COLUMNS = [['pending', 'قيد المراجعة'], ['confirmed', 'مؤكد'], ['packing', 'بيتجهز'], ['shipped', 'اتشحن (آخر 7 أيام)']];
