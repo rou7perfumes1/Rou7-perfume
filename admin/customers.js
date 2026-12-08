@@ -51,7 +51,7 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, rpc, toast, money, dateTime, statusPill, register, route, auth } = root.RoohAdmin;
+  const { h, api, rpc, toast, money, dateTime, statusPill, register, route, auth, isAdmin } = root.RoohAdmin;
   const messaging = root.RoohAdminMessaging;
   const SEND_ERRORS = {
     INVALID_TITLE: 'العنوان لازم يكون من 1 لـ 160 حرف.', INVALID_BODY: 'الرسالة لازم تكون من 1 لـ 2000 حرف.',
@@ -130,7 +130,7 @@
           h('div', { class: 'tile glass' }, h('span', { class: 'value' }, customers.filter(c => c.orderCount > 1).length), h('span', { class: 'label' }, 'طلبوا أكتر من مرة'))),
         h('div', { class: 'toolbar' }, search),
         list,
-        accounts ? h('details', { class: 'panel glass' }, h('summary', {}, h('strong', {}, 'رسالة لكل أصحاب الحسابات')),
+        accounts && isAdmin() ? h('details', { class: 'panel glass' }, h('summary', {}, h('strong', {}, 'رسالة لكل أصحاب الحسابات')),
           h('p', { class: 'muted' }, 'بتظهر في صفحة حساب كل عميل، ومعاها إشعار لو العميل مفعّل الإشعارات.'),
           messageForm({ broadcast: true })) : null,
       );
@@ -163,7 +163,7 @@
             : h('p', { class: 'empty' }, 'مفيش طلبات.'))),
       c.userId ? h('section', { class: 'panel glass' },
         h('h2', {}, 'الرسائل'),
-        messageForm({ userId: c.userId, orders: c.orders.filter(o => o.user_id === c.userId) }),
+        isAdmin() ? messageForm({ userId: c.userId, orders: c.orders.filter(o => o.user_id === c.userId) }) : null,
         messages.length ? h('div', { class: 'rows' }, messages.map(m => h('div', { class: 'row' },
           h('div', { class: 'grow' }, h('strong', {}, m.title), h('div', {}, m.body),
             h('div', { class: 'muted' }, [messaging.getCategoryMeta(m.category, 'ar').label, m.order_number, dateTime(m.created_at)].filter(Boolean).join(' · '))),
