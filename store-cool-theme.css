@@ -2781,8 +2781,8 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 }
 
 /* Safari draws backdrop blur as a square box, ignoring border-radius (grey corners
-   behind the hero card). Clip to the rounded shape where the lens isn't supported */
-@supports not (backdrop-filter: url(#a)) {
+   behind the hero card). Clip to the rounded shape, Safari only (it also claims url() support) */
+@supports (font: -apple-system-body) or (-webkit-touch-callout: none) {
   .hero-editorial-stage {
     clip-path: inset(0 round 34px);
   }
