@@ -222,6 +222,46 @@
         run(save, () => api(`products?id=eq.${r.id}`, { method: 'PATCH', body: { low_stock_ml: n } }), 'حد التنبيه اتحفظ.');
       });
       const fact = (label, value) => h('div', {}, h('span', { class: 'muted small' }, label), h('strong', {}, value));
+
+      // Full bottles: the piece count lives in notes.stock_quantity; empty = not tracked. Same rule as the sale trigger: 0 = not in stock.
+      const piecesInput = h('input', { type: 'number', min: '0', step: '1', value: r.pieces ?? '', placeholder: 'مش متتبع', 'aria-label': `عدد الإزايز الكاملة لـ ${r.name}` });
+      const piecesSave = h('button', { class: 'btn small', type: 'button' }, 'حفظ العدد');
+      piecesSave.addEventListener('click', () => {
+        const n = piecesInput.value === '' ? null : Number(piecesInput.value);
+        if (n !== null && !(Number.isInteger(n) && n >= 0)) { toast('عدد الإزايز لازم يكون رقم صحيح.', 'error'); return; }
+        run(piecesSave, async () => {
+          const [p] = await api(`products?select=notes&id=eq.${r.id}`);
+          if (p.notes && !String(p.notes).trim().startsWith('{')) throw new Error('بيانات العطر ده قديمة. عدّل العدد من صفحة المنتج.');
+          const notes = parseNotes(p.notes);
+          if (n === null) delete notes.stock_quantity; else notes.stock_quantity = n;
+          await api(`products?id=eq.${r.id}`, { method: 'PATCH', body: n === null ? { notes: JSON.stringify(notes) } : { notes: JSON.stringify(notes), in_stock: n > 0 } });
+        }, 'عدد الإزايز اتحفظ.');
+      });
+
+      // Decants: fix the ml left in each original bottle (logged as an 'adjust' movement by the database), or add a new one.
+      const bottlesBox = h('div', { class: 'stack' });
+      if (r.ml !== null) {
+        api(`source_bottles?select=id,original_ml,remaining_ml,purchased_at&product_id=eq.${r.id}&status=eq.active&order=purchased_at,created_at`)
+          .then(list => bottlesBox.replaceChildren(...list.map(b => {
+            const left = h('input', { type: 'number', min: '0', max: String(Number(b.original_ml)), step: '0.5', value: Number(b.remaining_ml), 'aria-label': `المل الباقي في إزازة ${b.purchased_at}` });
+            const fix = h('button', { class: 'btn small', type: 'button' }, 'حفظ');
+            fix.addEventListener('click', () => {
+              const ml = Number(left.value);
+              if (left.value === '' || !(ml >= 0 && ml <= Number(b.original_ml))) { toast('الباقي لازم يكون بين صفر وحجم الإزازة.', 'error'); return; }
+              run(fix, () => api(`source_bottles?id=eq.${b.id}`, { method: 'PATCH', body: { remaining_ml: ml } }), 'الباقي اتعدّل.');
+            });
+            return h('div', { class: 'size-actions' }, h('label', {}, `إزازة ${Number(b.original_ml).toLocaleString('ar-EG')} مل · ${b.purchased_at}: الباقي (مل)`, left), fix);
+          })), e => toast(e.message, 'error'));
+      }
+      const addMl = h('input', { type: 'number', min: '1', step: '0.5', 'aria-label': 'كام مل' });
+      const addPrice = h('input', { type: 'number', min: '0', step: '0.01', 'aria-label': 'سعر الشراء' });
+      const addBtn = h('button', { class: 'btn small', type: 'button' }, 'إضافة إزازة للتقسيم');
+      addBtn.addEventListener('click', () => {
+        const ml = Number(addMl.value), price = Number(addPrice.value);
+        if (!(ml > 0)) { toast('اكتب كام مل في الإزازة.', 'error'); return; }
+        if (addPrice.value === '' || !(price >= 0)) { toast('اكتب سعر شراء الإزازة.', 'error'); return; }
+        run(addBtn, () => api('source_bottles', { method: 'POST', body: { product_id: r.id, original_ml: ml, remaining_ml: ml, purchase_price: price } }), 'الإزازة اتضافت للتقسيم.');
+      });
       detail.replaceChildren(h('div', { class: 'panel glass shelf-open' },
         h('div', { class: 'page-head' }, h('h2', {}, r.name), h('span', { class: `pill ${r.state === 'ok' ? 'delivered' : r.state === 'low' ? 'warn' : 'off'}` }, STATE_LABEL[r.state])),
         h('div', { class: 'facts' },
@@ -229,10 +269,15 @@
           r.ml_cost === null ? null : fact('تكلفة المل', money(r.ml_cost)),
           r.ml === null ? null : fact('قيمة المتاح', money(r.value)),
           r.pieces === null ? null : fact('إزايز كاملة', `${r.pieces.toLocaleString('ar-EG')} قطعة`)),
+        h('h3', {}, 'الإزايز الكاملة'),
+        h('div', { class: 'size-actions' }, h('label', {}, 'العدد في المخزن', piecesInput), piecesSave),
+        h('h3', {}, 'التقسيمات'),
+        bottlesBox,
+        h('div', { class: 'size-actions' }, h('label', {}, 'إزازة جديدة: كام مل', addMl), h('label', {}, 'سعر شرائها', addPrice), addBtn),
         h('div', { class: 'size-actions' },
           r.ml === null ? null : h('label', {}, 'نبّهني لما يقل عن (مل)', limit),
           r.ml === null ? null : save,
-          h('a', { class: 'btn small ghost', href: `#products/${encodeURIComponent(r.id)}` }, 'افتح المنتج وزوّد إزازة'))));
+          h('a', { class: 'btn small ghost', href: `#products/${encodeURIComponent(r.id)}` }, 'افتح المنتج'))));
     }
 
     function draw() {
@@ -260,7 +305,7 @@
         reorderChips(low, r => { open = r.id; draw(); detail.scrollIntoView({ block: 'nearest' }); })) : null,
       h('section', { class: 'panel glass' },
         h('div', { class: 'page-head' }, h('h2', {}, 'الرف'), search),
-        h('p', { class: 'muted small' }, 'التقسيمات: السايل على قد المل المتاح. الإزايز الكاملة: كل غطا في الكرتونة إزازة. اضغط على أي عطر تشوف تفاصيله.'),
+        h('p', { class: 'muted small' }, 'التقسيمات: السايل على قد المل المتاح. الإزايز الكاملة: كل غطا في الكرتونة إزازة. اضغط على أي عطر تعدّل مخزونه.'),
         detail, empty, decantBox, fullBox));
   }
 
