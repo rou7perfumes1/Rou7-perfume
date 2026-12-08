@@ -52,6 +52,26 @@
 
   const rpc = (name, body = {}) => api(`rpc/${name}`, { method: 'POST', body });
 
+  // Same checks and bucket as the old admin (upload-security.js): type read from the file bytes, safe random name.
+  async function uploadImage(file, prefix) {
+    const sec = window.RoohUploadSecurity;
+    const check = await sec.validateImageFile(file, { prefix });
+    if (!check.ok) throw new Error(check.message);
+    const req = sec.validateStorageUploadRequest(check.safeFilename, check.mime, file);
+    if (!req.ok) throw new Error(req.message);
+    let headers;
+    try {
+      headers = await auth.getAuthHeaders({ 'Content-Type': req.contentType, 'cache-control': '31536000', 'x-upsert': 'false' });
+    } catch (_) {
+      window.RoohAdmin.onAuthLost?.();
+      throw new Error('الجلسة انتهت. ادخل تاني.');
+    }
+    const res = await fetch(`${BASE}/storage/v1/object/products/${req.filePath}`, { method: 'POST', headers, body: file });
+    if (auth.handleAuthHttpStatus(res.status, headers.Authorization)) throw new Error('الجلسة انتهت. ادخل تاني.');
+    if (!res.ok) throw new Error('الصورة ما اترفعتش. جرّب تاني.');
+    return `${BASE}/storage/v1/object/public/products/${req.filePath}`;
+  }
+
   let toastTimer = 0;
   function toast(message, kind = 'ok') {
     const box = $('#toast');
@@ -116,5 +136,5 @@
     }
   }
 
-  window.RoohAdmin = { h, api, rpc, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
+  window.RoohAdmin = { h, api, rpc, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
 })();

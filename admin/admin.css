@@ -152,6 +152,14 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 .size-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .sticky-save { position: sticky; bottom: 12px; display: flex; gap: 10px; justify-content: flex-end; padding: 10px 14px; border-radius: var(--radius); }
 
+/* ── Categories & brands ─────────────────────────────────────────── */
+.child-row { margin-inline-start: 28px; }
+.brand-row .names { text-decoration: none; color: inherit; }
+.brand-row .size-actions { flex-wrap: nowrap; }
+.logo-preview { height: 56px; max-width: 160px; object-fit: contain; border-radius: var(--radius-sm); background: #fff; padding: 4px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sticky-save .form-error { margin-inline-end: auto; align-self: center; }
+
 /* ── Orders & packing ─────────────────────────────────────────────── */
 .order-row { grid-template-columns: 1fr auto; }
 .order-row .names span:last-child { white-space: normal; }
@@ -190,6 +198,7 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
   .sizes-table td[data-label]::before { content: attr(data-label); display: block; font-size: .8rem; color: var(--muted); }
   .product-row { grid-template-columns: 48px 1fr; }
   .product-row .price { grid-column: 2; justify-items: start; text-align: start; }
+  .brand-row .size-actions { grid-column: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
