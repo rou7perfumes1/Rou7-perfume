@@ -1746,22 +1746,37 @@
   }
 
   $$('[data-refine]').forEach(sel => sel.addEventListener('change', () => {
-    const key = sel.dataset.refine;
-    refine[key] = sel.value;
-    // Outside the shop, a filter picked in the search bar opens the shop with it applied.
-    if (storePage !== 'shop') {
-      const params = new URLSearchParams({ page: 'shop' });
-      for (const [name, value] of Object.entries(refine)) if (value) params.set(name, value);
-      const href = `index.html?${params}#collection`;
-      location.assign(storeLayout?.previewHref(href, storeLayoutPreview) || href);
-      return;
-    }
-    const url = new URL(location.href);
-    if (sel.value) url.searchParams.set(key, sel.value);
-    else url.searchParams.delete(key);
-    history.replaceState(history.state, '', url);
+    refine[sel.dataset.refine] = sel.value;
+    syncRefineUrl();
     renderProducts();
+    // Suggestions for the picks appear right under the search input.
+    renderSearchDropdown($('#searchInput')?.value || '');
   }));
+
+  function syncRefineUrl() {
+    if (storePage !== 'shop') return;
+    const url = new URL(location.href);
+    for (const [name, value] of Object.entries(refine)) {
+      if (value) url.searchParams.set(name, value);
+      else url.searchParams.delete(name);
+    }
+    history.replaceState(history.state, '', url);
+  }
+
+  function clearRefine() {
+    for (const key of ['family', 'type', 'size', 'price']) refine[key] = '';
+    $$('[data-refine]').forEach(sel => { sel.value = refine[sel.dataset.refine] || ''; });
+    syncRefineUrl();
+  }
+
+  // From pages without the collection, "view all" opens the shop with the search and picks applied.
+  function openShopWithFilters() {
+    const params = new URLSearchParams({ page: 'shop' });
+    if (query) params.set('q', query);
+    for (const [name, value] of Object.entries(refine)) if (value) params.set(name, value);
+    const href = `index.html?${params}#collection`;
+    location.assign(storeLayout?.previewHref(href, storeLayoutPreview) || href);
+  }
 
   loadAnnouncements(true);
   loadBrands();
@@ -3071,17 +3086,18 @@
     if (!dropdown) return;
 
     const trimmed = (queryText || '').trim();
-    if (!trimmed) {
+    // Filters picked under the search input show their perfumes here too, even with no text typed.
+    const filtersOn = Boolean(refine.family || refine.type || refine.size || refine.price);
+    if (clearBtn) clearBtn.hidden = !trimmed;
+    if (!trimmed && !filtersOn) {
       dropdown.hidden = true;
-      if (clearBtn) clearBtn.hidden = true;
       return;
     }
 
-    if (clearBtn) clearBtn.hidden = false;
-
     const matches = products.filter(p => {
-      if (p.name === '__system_announcements__' || p.in_stock === false) return false;
-      return productMatchesQuery(p, trimmed);
+      if (p.name.startsWith('__system_') || p.in_stock === false) return false;
+      if (trimmed && !productMatchesQuery(p, trimmed)) return false;
+      return matchesRefine(p, refine, computeProductPrice(p).price, null);
     });
 
     dropdown.hidden = false;
@@ -3091,7 +3107,7 @@
     if (matches.length > 0) {
       if (header) {
         header.innerHTML = `
-          <span>${isAr ? 'عطور مطابقة لبحثك' : 'Matching Fragrances'}</span>
+          <span>${trimmed ? (isAr ? 'عطور مطابقة لبحثك' : 'Matching Fragrances') : (isAr ? 'عطور مطابقة لاختيارك' : 'Fragrances for your picks')}</span>
           <span class="badge">${isAr ? fragranceCount(matches.length) : `${matches.length} results`}</span>
         `;
       }
@@ -3172,6 +3188,10 @@
           dropdown.hidden = true;
           $('#searchBar')?.classList.remove('open');
           query = trimmed;
+          if (storePage !== 'home' && storePage !== 'shop') {
+            openShopWithFilters();
+            return;
+          }
           renderProducts();
           scrollToCollection();
         });
@@ -3185,8 +3205,12 @@
         list.innerHTML = `
           <div class="search-empty-state">
             <span class="search-empty-icon">🔍</span>
-            <h4 class="search-empty-title">${isAr ? `لم نجد عطراً يطابق "${escapeHtml(trimmed)}"` : `No perfumes match "${escapeHtml(trimmed)}"`}</h4>
-            <p class="search-empty-desc">${isAr ? 'تأكد من كتابة الاسم بشكل صحيح، أو جرّب البحث باسم البراند أو مكونات العطر.' : 'Check the spelling, or try searching by brand or notes.'}</p>
+            <h4 class="search-empty-title">${trimmed
+              ? (isAr ? `لم نجد عطراً يطابق "${escapeHtml(trimmed)}"` : `No perfumes match "${escapeHtml(trimmed)}"`)
+              : (isAr ? 'مفيش عطور بالاختيارات دي' : 'No perfumes match these picks')}</h4>
+            <p class="search-empty-desc">${trimmed
+              ? (isAr ? 'تأكد من كتابة الاسم بشكل صحيح، أو جرّب البحث باسم البراند أو مكونات العطر.' : 'Check the spelling, or try searching by brand or notes.')
+              : (isAr ? 'غيّر العائلة أو الحجم أو السعر.' : 'Change the family, size or price.')}</p>
             <div class="search-suggestions-title">${isAr ? 'عطور مميزة قد تناسبك:' : 'Suggested perfumes:'}</div>
             <div class="search-suggestions-chips">
               ${topSugg.map(sp => `
@@ -3224,6 +3248,7 @@
           const input = $('#searchInput');
           if (input) input.value = '';
           query = '';
+          clearRefine();
           renderProducts();
           scrollToCollection();
         });
@@ -4522,7 +4547,7 @@
     $('#searchToggle').setAttribute('aria-expanded', 'true');
     const input = $('#searchInput');
     input.focus();
-    if (input.value.trim()) renderSearchDropdown(input.value.trim());
+    renderSearchDropdown(input.value);
   });
 
   let metaSearchTimer = null;
