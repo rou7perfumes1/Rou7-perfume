@@ -1414,21 +1414,19 @@
       cartItems.innerHTML = cart.map((item, idx) => {
         const title = currentLang === 'en' ? (item.latin || item.name) : item.name;
         return `
-          <div class="cart-item">
-            <div class="cart-thumb">
-              ${safeMediaUrl(item.image_url, '') ? `<img src="${escapeHtml(safeMediaUrl(item.image_url, ''))}" alt="${escapeHtml(title)}">` : '🧴'}
-            </div>
-            <div class="cart-item-info">
-              <h4>${escapeHtml(title)}</h4>
-              ${item.selectedSize ? `<span class="cart-item-size-badge">🧴 ${escapeHtml(localizeSizeLabel(item.selectedSize, currentLang))}</span>` : ''}
-              <span class="cart-item-price">${money(resolvePdpCartPrice(item))}</span>
-              <div class="cart-qty-row">
-                <button type="button" class="cart-qty-btn" data-cart-idx="${idx}" data-qty-change="${escapeHtml(item.id)}" data-step="-1">−</button>
-                <span class="cart-qty-num">${currentLang === 'ar' ? arabicDigits(item.qty) : item.qty}</span>
-                <button type="button" class="cart-qty-btn" data-cart-idx="${idx}" data-qty-change="${escapeHtml(item.id)}" data-step="1">+</button>
-                <button type="button" class="cart-remove-btn" data-cart-rm="${idx}" data-remove="${escapeHtml(item.id)}" title="إزالة">×</button>
+          <div class="cart-row">
+            <div class="cart-thumb">${safeMediaUrl(item.image_url, '') ? `<img src="${escapeHtml(safeMediaUrl(item.image_url, ''))}" alt="" loading="lazy">` : ''}</div>
+            <div>
+              <h3>${escapeHtml(title)}</h3>
+              ${item.selectedSize ? `<div class="cart-item-size-wrap"><span class="cart-item-size-badge">${escapeHtml(localizeSizeLabel(item.selectedSize, currentLang))}</span></div>` : ''}
+              <p>${money(resolvePdpCartPrice(item))}</p>
+              <div class="qty">
+                <button type="button" data-cart-idx="${idx}" data-qty-change="${escapeHtml(item.id)}" data-step="-1" aria-label="تقليل">−</button>
+                <span>${currentLang === 'ar' ? arabicDigits(item.qty) : item.qty}</span>
+                <button type="button" data-cart-idx="${idx}" data-qty-change="${escapeHtml(item.id)}" data-step="1" aria-label="زيادة">+</button>
               </div>
             </div>
+            <button type="button" class="remove-item" data-cart-rm="${idx}" data-remove="${escapeHtml(item.id)}" aria-label="حذف ${escapeHtml(title)}">×</button>
           </div>
         `;
       }).join('');
