@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { perfumeStock, packagingTypes, moveStats, groupMoves } = require('../admin/inventory.js');
+const { perfumeStock, shelfState, packagingTypes, moveStats, groupMoves } = require('../admin/inventory.js');
 
 test('perfume stock sums active bottles, prices ml from the oldest non-empty bottle, lowest stock first', () => {
   const products = [
@@ -23,6 +23,8 @@ test('perfume stock sums active bottles, prices ml from the oldest non-empty bot
   assert.equal(rows[1].ml_cost, 15, 'empty oldest bottle skipped');
   assert.equal(rows[1].pieces, 3);
   assert.equal(rows[1].low, false, 'default threshold is 50');
+  assert.equal(rows[1].capacity, 200);
+  assert.equal(rows[1].value, 900, '60 ml left at 15 per ml');
 });
 
 test('packaging: one price per type, current price from the old rules', () => {
@@ -70,4 +72,14 @@ test('movements: one row per order, other moves stay single', () => {
     ['purchase', 'A', 100, 0, 900, 1],
     ['restore', 'RO-2', 10, 0, 40, 1],
   ]);
+});
+
+test('shelf: level and state per perfume', () => {
+  assert.deepEqual(shelfState({ ml: 60, capacity: 200, low: false, pieces: null }), { level: 0.3, state: 'ok' });
+  assert.deepEqual(shelfState({ ml: 20, capacity: 100, low: true, pieces: null }), { level: 0.2, state: 'low' });
+  assert.deepEqual(shelfState({ ml: 0, capacity: 100, low: true, pieces: null }), { level: 0, state: 'out' });
+  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 3 }), { level: 0.5, state: 'ok' });
+  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 1 }).state, 'low');
+  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 0 }), { level: 0, state: 'out' });
+  assert.equal(shelfState({ ml: 80, capacity: 100, low: false, pieces: 0 }).state, 'low', 'decant fine but full bottles gone');
 });
