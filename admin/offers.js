@@ -82,7 +82,7 @@
             h('div', { class: 'names' }, h('strong', { dir: 'ltr' }, c.code), h('span', {}, describe(c)), c.note ? h('span', {}, c.note) : null),
             h('div', { class: 'price' }, h('span', { class: `pill ${tone}` }, label),
               h('span', { class: 'muted' }, `${u.uses}${c.max_uses ? ` من ${c.max_uses}` : ''} استخدام · خصم ${money(u.discount)}`)));
-        })) : h('p', { class: 'empty' }, 'مفيش كوبونات لسه.'),
+        })) : root.RoohAdmin.emptyState('مفيش كوبونات لسه. اعمل كود خصم تديه لعميل أو تنشره.', '#coupons/new', 'كوبون جديد'),
       );
     },
   });

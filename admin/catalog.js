@@ -202,7 +202,7 @@
           h('div', { class: 'size-actions' },
             h('button', { class: 'btn small ghost', type: 'button', disabled: i === 0, 'aria-label': `${b.name_ar || b.name_en} لفوق`, onclick: step(i, -1) }, '↑'),
             h('button', { class: 'btn small ghost', type: 'button', disabled: i === list.length - 1, 'aria-label': `${b.name_ar || b.name_en} لتحت`, onclick: step(i, 1) }, '↓')),
-        ))) : h('p', { class: 'empty' }, 'مفيش براندات لسه.'),
+        ))) : root.RoohAdmin.emptyState('مفيش براندات لسه. ضيف البراند وبعدين اربط العطور بيه من صفحة المنتج.', '#brands/new', 'براند جديد'),
       );
     },
   });

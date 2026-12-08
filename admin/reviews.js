@@ -71,7 +71,7 @@
             h('p', { class: 'muted small' }, r.author_name, ' · ', r.source === 'customer' ? 'عميل اشترى العطر' : 'اتضاف من اللوحة', ' · ', dateTime(r.created_at),
               order ? [' · ', h('a', { href: `#orders/${r.order_id}`, dir: 'ltr' }, order)] : null),
             actions);
-        })) : h('p', { class: 'empty' }, filter === 'pending' ? 'مفيش تقييمات مستنية موافقتك.' : 'مفيش تقييمات هنا.'),
+        })) : (filter === 'pending' ? h('p', { class: 'empty' }, 'مفيش تقييمات مستنية موافقتك.') : root.RoohAdmin.emptyState('مفيش تقييمات هنا. لو عميل قالك رأيه برّه الموقع، تقدر تضيفه.', '#reviews/new', 'إضافة تقييم')),
       );
     },
   });

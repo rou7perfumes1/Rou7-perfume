@@ -301,7 +301,7 @@
     draw();
 
     const tile = (label, value, extra = '') => h('div', { class: `kpi glass ${extra}` }, h('span', { class: 'label' }, label), h('span', { class: 'value' }, value));
-    if (!shelf.length) return h('section', { class: 'panel glass' }, h('p', { class: 'empty' }, 'مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.'));
+    if (!shelf.length) return root.RoohAdmin.emptyState('مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.', '#products', 'افتح المنتجات');
     return h('div', { class: 'stack' },
       h('section', { class: 'kpis move-kpis', 'aria-label': 'ملخص المخزون' },
         tile('قيمة المل المتاح', money(value), 'accent'),

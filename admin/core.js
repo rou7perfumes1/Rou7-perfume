@@ -143,7 +143,6 @@
     const link = (href, id, title, extra = {}) => h('a', { href, 'data-label': title, ...extra }, navIcon(id), h('span', { class: 'nav-label' }, title));
     nav.replaceChildren(
       ...sections.filter(s => can(s) && !s.hidden).map(s => link(`#${s.id}`, s.id, s.title, { 'data-id': s.id })),
-      isAdmin() ? link('/admin.html', 'old', 'اللوحة القديمة', { class: 'nav-old' }) : null,
     );
   }
 
@@ -175,5 +174,8 @@
     }
   }
 
-  window.RoohAdmin = { h, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
+  // An empty list says what goes here and offers the one action that fills it.
+  const emptyState = (text, href, label) => h('div', { class: 'empty-state panel glass' }, h('p', {}, text), h('a', { class: 'btn primary small', href }, label));
+
+  window.RoohAdmin = { h, emptyState, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
 })();

@@ -144,16 +144,16 @@
         h('option', { value: '' }, 'كل الحالات'),
         Object.entries(ORDER_STATUS).map(([value, label]) => h('option', { value, selected: value === listFilter.status }, label)));
       const search = h('input', { type: 'search', value: listFilter.query, placeholder: 'رقم الطلب أو الاسم أو الموبايل', 'aria-label': 'بحث في الطلبات' });
-      const list = h('div', { class: 'product-list' });
+      const list = h('div', { class: 'product-list table-list' });
       // shortcut: loads the latest 200 orders for the chosen status; add paging once that stops being enough.
       const orders = await api(`orders?select=${LIST}&order=created_at.desc&limit=200${listFilter.status ? `&status=eq.${listFilter.status}` : ''}`);
       const draw = () => {
         const shown = orders.filter(o => matchesSearch(o, listFilter.query));
-        list.replaceChildren(...(shown.length ? shown.map(o => h('a', { class: 'product-row order-row glass', href: `#orders/${o.id}` },
+        list.replaceChildren(...(shown.length ? [h('div', { class: 'list-head', 'aria-hidden': 'true' }, h('div', { class: 'names' }, h('span', {}, 'الطلب'), h('span', {}, 'العميل والتاريخ'), h('span', {}, 'العطور')), h('span', {}, 'الإجمالي والحالة')), ...shown.map(o => h('a', { class: 'product-row order-row glass', href: `#orders/${o.id}` },
           h('div', { class: 'names' }, h('strong', {}, o.order_number), h('span', {}, `${o.customer_name || ''} · ${dateTime(o.created_at)}`),
             h('span', {}, parseItems(o.items).map(i => `${itemLabel(i)} ×${i.qty || 1}`).join('، '))),
           h('div', { class: 'price' }, h('strong', {}, money(o.total)), h('div', { class: 'chips' }, statusPill(o.status), bostaPill(o))),
-        )) : [h('p', { class: 'empty' }, 'مفيش طلبات بالشكل ده.')]));
+        ))] : [h('p', { class: 'empty' }, 'مفيش طلبات بالشكل ده.')]));
       };
       statusSelect.addEventListener('change', () => { listFilter.status = statusSelect.value; route(); });
       search.addEventListener('input', () => { listFilter.query = search.value; draw(); });

@@ -106,10 +106,10 @@
       const customers = await load();
       if (key) return renderCustomer(page, customers.find(c => c.key === key));
       const search = h('input', { type: 'search', value: query, placeholder: 'الاسم أو الموبايل أو الإيميل', 'aria-label': 'بحث في العملاء' });
-      const list = h('div', { class: 'product-list' });
+      const list = h('div', { class: 'product-list table-list' });
       const draw = () => {
         const shown = customers.filter(c => matchesCustomer(c, query));
-        list.replaceChildren(...(shown.length ? shown.slice(0, 200).map(c => h('a', { class: 'product-row order-row glass', href: `#customers/${encodeURIComponent(c.key)}` },
+        list.replaceChildren(...(shown.length ? [h('div', { class: 'list-head', 'aria-hidden': 'true' }, h('div', { class: 'names' }, h('span', {}, 'العميل'), h('span', {}, 'التواصل'), h('span', {}, 'آخر نشاط')), h('span', {}, 'إجمالي الشراء')), ...shown.slice(0, 200).map(c => h('a', { class: 'product-row order-row glass', href: `#customers/${encodeURIComponent(c.key)}` },
           h('div', { class: 'names' }, h('strong', {}, c.name || c.email || 'من غير اسم'),
             h('span', {}, [c.phone, c.email].filter(Boolean).join(' · ') || '—'),
             h('span', {}, c.lastActivity ? `آخر نشاط: ${dateTime(c.lastActivity)}` : '')),
@@ -117,7 +117,7 @@
             h('div', { class: 'chips' }, h('span', { class: 'pill' }, `${c.orderCount} طلب`),
               c.userId ? h('span', { class: 'pill delivered' }, 'عنده حساب') : null,
               c.unread ? h('span', { class: 'pill warn' }, `${c.unread} مش مقروءة`) : null)),
-        )) : [h('p', { class: 'empty' }, 'مفيش عملاء بالشكل ده.')]));
+        ))] : [h('p', { class: 'empty' }, 'مفيش عملاء بالشكل ده.')]));
       };
       search.addEventListener('input', () => { query = search.value; draw(); });
       draw();
