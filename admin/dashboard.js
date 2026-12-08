@@ -81,6 +81,10 @@
     return el;
   };
   const clock = d => d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+  const TITLE = 'الرئيسية · لوحة رُوح';
+  const LIVE_MS = 30e3;
+  const boardIds = b => COLUMNS.flatMap(([status]) => b[status].map(o => o.id));
+  let stopLive = null;
 
   async function load(period) {
     const now = new Date();
@@ -159,6 +163,7 @@
   register({
     id: 'dashboard', title: 'الرئيسية', icon: '◧',
     async render(page) {
+      stopLive?.();
       let period = sessionStorage.getItem(PERIOD_KEY) || '7';
       if (!PERIOD_DAYS[period]) period = '7';
       let data = await load(period);
@@ -185,10 +190,30 @@
           board(data.board, data.now, fresh));
       }
 
-      async function refresh() {
-        try { data = await load(period); draw(); }
-        catch (e) { toast(e.message, 'error'); }
+      let seen = new Set(boardIds(data.board));
+      let unseen = 0;
+      // Polls keep running in a background tab (browsers slow them down), so the tab title can count new orders.
+      async function update(manual = false) {
+        try {
+          const next = await load(period);
+          if (!body.isConnected && !manual) return stopLive?.();
+          const ids = boardIds(next.board);
+          const fresh = new Set(ids.filter(id => !seen.has(id)));
+          const changed = manual || next.signature !== data.signature;
+          data = next;
+          seen = new Set(ids);
+          if (changed) draw(fresh);
+          else status.textContent = `آخر تحديث ${clock(data.now)}`;
+          if (fresh.size && document.visibilityState !== 'visible') {
+            unseen += fresh.size;
+            document.title = `(${unseen}) ${TITLE}`;
+          }
+        } catch (e) {
+          if (manual) toast(e.message, 'error');
+          else status.textContent = 'مش قادرين نحدّث دلوقتي';
+        }
       }
+      const refresh = () => update(true);
       function switchTo(id) {
         if (id === period) return;
         period = id;
@@ -197,6 +222,15 @@
       }
 
       draw();
+      const onVisible = () => {
+        if (document.visibilityState !== 'visible') return;
+        unseen = 0;
+        if (document.title.startsWith('(')) document.title = TITLE;
+        update();
+      };
+      const timer = setInterval(() => (body.isConnected ? update() : stopLive?.()), LIVE_MS);
+      document.addEventListener('visibilitychange', onVisible);
+      stopLive = () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); stopLive = null; };
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'الرئيسية'),
           h('div', { class: 'dash-tools' }, seg, status, h('button', { class: 'btn ghost small', type: 'button', onclick: refresh }, 'حدّث'))),
