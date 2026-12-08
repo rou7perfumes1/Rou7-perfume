@@ -250,7 +250,13 @@
               if (left.value === '' || !(ml >= 0 && ml <= Number(b.original_ml))) { toast('الباقي لازم يكون بين صفر وحجم الإزازة.', 'error'); return; }
               run(fix, () => api(`source_bottles?id=eq.${b.id}`, { method: 'PATCH', body: { remaining_ml: ml } }), 'الباقي اتعدّل.');
             });
-            return h('div', { class: 'size-actions' }, h('label', {}, `إزازة ${Number(b.original_ml).toLocaleString('ar-EG')} مل · ${b.purchased_at}: الباقي (مل)`, left), fix);
+            // Delete = archive, like "شيلها" on the product page: the bottle leaves the stock but its cost history stays.
+            const drop = h('button', { class: 'btn small ghost danger', type: 'button' }, 'حذف');
+            drop.addEventListener('click', () => {
+              if (!confirm(`تحذف الإزازة دي (${Number(b.remaining_ml).toLocaleString('ar-EG')} مل باقيين) من المخزون؟`)) return;
+              run(drop, () => api(`source_bottles?id=eq.${b.id}`, { method: 'PATCH', body: { status: 'archived' } }), 'الإزازة اتشالت من المخزون.');
+            });
+            return h('div', { class: 'size-actions' }, h('label', {}, `إزازة ${Number(b.original_ml).toLocaleString('ar-EG')} مل · ${b.purchased_at}: الباقي (مل)`, left), fix, drop);
           })), e => toast(e.message, 'error'));
       }
       const addMl = h('input', { type: 'number', min: '1', step: '0.5', 'aria-label': 'كام مل' });
