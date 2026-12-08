@@ -380,8 +380,8 @@ html.cool-liquid :is(.topbar, .nav) {
 .shelf-part h3 { margin: 0 0 10px; font-size: 1rem; color: var(--ink-strong); }
 .crate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; inline-size: 88px; margin-block: 8px 4px; padding: 7px; border: 2px solid rgba(255, 255, 255, .38); border-radius: 8px; background: rgba(186, 117, 23, .16); }
 .cap { aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .35); }
-.cap.on { border: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .45) 0 28%, var(--mint) 30%); }
-.shelf-card.low .cap.on { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .45) 0 28%, var(--amber) 30%); }
+.cap.on { border: 0; background: radial-gradient(circle, rgba(255, 255, 255, .55) 0 30%, transparent 32%) var(--mint); }
+.shelf-card.low .cap.on { background-color: var(--amber); }
 .shelf-detail:empty { display: none; }
 .shelf-open { margin-block-end: 12px; border: 1px solid var(--primary); }
 .shelf-open .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block: 8px 14px; }
