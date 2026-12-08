@@ -112,14 +112,15 @@
 
   register({
     id: 'products', title: 'المنتجات والأحجام', icon: '◈',
-    render(root, [id]) { return id ? renderEditor(root, id) : renderList(root); },
+    // #products/new/<id> opens the editor filled from that product (the "تكرار" button).
+    render(root, [id, from]) { return id ? renderEditor(root, id, from) : renderList(root); },
   });
 
   async function renderList(root) {
     const rows = await api(`products?select=${SELECT}&name=not.like.__system_*&order=sort_order.asc.nullslast,created_at.desc`);
     const search = h('input', { type: 'search', placeholder: 'دوّر بالاسم العربي أو الإنجليزي', 'aria-label': 'بحث في المنتجات' });
     const filter = h('select', { 'aria-label': 'فلتر المنتجات' }, options([['all', 'كل المنتجات'], ['hidden', 'فيها أحجام مخفية'], ['out', 'مش متاحة للبيع']], 'all'));
-    const list = h('div', { class: 'product-list' });
+    const list = h('div', { class: 'product-grid' });
 
     function draw() {
       const q = search.value.trim().toLowerCase();
@@ -147,16 +148,34 @@
     const active = variants.filter(v => v.status === 'active');
     const prices = active.map(v => Number(v.sale_price || v.price)).filter(n => n > 0);
     const src = imageUrl(p.image_url);
-    return h('a', { class: 'product-row glass', href: `#products/${encodeURIComponent(p.id)}` },
-      src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb-empty', 'aria-hidden': 'true' }),
-      h('div', { class: 'names' },
-        h('strong', {}, p.name), h('span', {}, p.latin || ''),
-        h('div', { class: 'chips' }, variants.map(v => h('span', { class: `chip${v.status === 'hidden' ? ' hidden-size' : ''}`, title: v.status === 'hidden' ? 'مخفي' : null }, v.label))),
-      ),
-      h('div', { class: 'price' },
-        prices.length ? h('span', { class: 'num' }, prices.length > 1 ? `من ${money(Math.min(...prices))}` : money(prices[0])) : null,
-        p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null,
-      ),
+    const edit = `#products/${encodeURIComponent(p.id)}`;
+    const remove = h('button', { class: 'btn small ghost danger', type: 'button' }, 'امسح');
+    remove.addEventListener('click', async () => {
+      if (!root.confirm(`هتمسح "${p.name}" نهائيًا من المتجر، بأحجامه وتقييماته. الطلبات القديمة مش هتتأثر. متأكد؟`)) return;
+      remove.disabled = true;
+      try {
+        await api(`products?id=eq.${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+        toast(`"${p.name}" اتمسح.`);
+        window.RoohAdmin.route();
+      } catch (e) {
+        // source_bottles blocks the delete: its cost history must stay.
+        toast(/source_bottles|foreign key/i.test(e.message) ? 'العطر ده ليه إزايز أصلية في المخزون، فمينفعش يتمسح. خلّيه "مش متاح" بدل المسح.' : e.message, 'error');
+        remove.disabled = false;
+      }
+    });
+    return h('article', { class: 'product-card glass' },
+      h('a', { class: 'product-card-main', href: edit },
+        src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb-empty', 'aria-hidden': 'true' }),
+        h('span', { class: 'names' },
+          h('strong', {}, p.name), h('span', {}, p.latin || ''),
+          h('span', { class: 'chips' }, variants.map(v => h('span', { class: `chip${v.status === 'hidden' ? ' hidden-size' : ''}`, title: v.status === 'hidden' ? 'مخفي' : null }, v.label))),
+          h('span', { class: 'price' },
+            prices.length ? h('span', { class: 'num' }, prices.length > 1 ? `من ${money(Math.min(...prices))}` : money(prices[0])) : null,
+            p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null))),
+      h('div', { class: 'product-card-actions' },
+        h('a', { class: 'btn small', href: edit }, 'تعديل'),
+        h('a', { class: 'btn small ghost', href: `#products/new/${encodeURIComponent(p.id)}` }, 'تكرار'),
+        remove),
     );
   }
 
@@ -198,20 +217,26 @@
       others.length ? groupBox('تانية (موجودة قبل كده)', others) : null);
   }
 
-  async function renderEditor(root, id) {
+  async function renderEditor(root, id, from) {
     const isNew = id === 'new';
+    const copyOf = isNew && from ? from : null;
     const [brands, categories, rows] = await Promise.all([
       api('brands?select=id,name_ar,name_en&order=sort_order,name_en'),
       api('categories?select=id,parent_id,name_ar&order=sort_order,name_ar'),
-      isNew ? Promise.resolve([]) : api(`products?select=${SELECT}&id=eq.${encodeURIComponent(id)}`),
+      isNew && !copyOf ? Promise.resolve([]) : api(`products?select=${SELECT}&id=eq.${encodeURIComponent(copyOf || id)}`),
     ]);
-    const product = rows[0] || null;
-    if (!isNew && !product) {
+    const source = rows[0] || null;
+    // A copy starts as an unsaved new product: same sizes, prices and families, no stock count.
+    const product = copyOf && source
+      ? { ...source, id: undefined, name: `${source.name} (نسخة)`, latin: source.latin ? `${source.latin} (Copy)` : '' }
+      : source;
+    if ((!isNew || copyOf) && !product) {
       root.append(h('div', { class: 'panel glass' }, h('p', {}, 'المنتج ده مش موجود.'), h('a', { href: '#products' }, 'رجوع للمنتجات')));
       return;
     }
     const notes = parseNotes(product?.notes);
-    const implicitSizes = !isNew && !(Array.isArray(notes.sizes) && notes.sizes.length);
+    if (copyOf) delete notes.stock_quantity;
+    const implicitSizes = (!isNew || copyOf) && !(Array.isArray(notes.sizes) && notes.sizes.length);
     const variantByLabel = new Map(liveVariants(product || {}).map(v => [v.label.trim(), v]));
     const sourceSizes = implicitSizes
       ? [{ size: FULL, price: product.price, sale_price: notes.sale_price ?? '' }]
@@ -220,7 +245,7 @@
       const variant = variantByLabel.get(String(entry.size || '').trim());
       return { ...entry, sale_price: entry.sale_price ?? '', hidden: variant?.status === 'hidden', weight_g: variant?.weight_g ?? '' };
     });
-    if (isNew) sizes.push({ size: FULL, price: '', sale_price: '', hidden: false, weight_g: '' });
+    if (isNew && !copyOf) sizes.push({ size: FULL, price: '', sale_price: '', hidden: false, weight_g: '' });
 
     const brandSelect = h('select', { name: 'brand' },
       h('option', { value: '' }, 'بدون براند'),
@@ -238,6 +263,7 @@
     const inStock = h('input', { type: 'checkbox', checked: product ? product.in_stock !== false : true });
 
     const selectedCats = new Set((product?.product_categories || []).map(c => c.category_id));
+    const savedCats = copyOf ? new Set() : selectedCats;
     const catBoxes = categories.map(c => {
       const box = h('input', { type: 'checkbox', value: c.id, checked: selectedCats.has(c.id) });
       return { box, el: h('label', { class: `check${c.parent_id ? ' child' : ''}` }, box, c.name_ar), parent: c.parent_id, id: c.id };
@@ -310,7 +336,7 @@
 
     const form = h('form', { class: 'stack', novalidate: true },
       h('div', { class: 'page-head' },
-        h('h1', {}, isNew ? 'منتج جديد' : product.name),
+        h('h1', {}, copyOf ? `نسخة من ${source.name}` : isNew ? 'منتج جديد' : product.name),
         h('a', { href: '#products' }, 'رجوع للمنتجات')),
       h('section', { class: 'panel glass' },
         h('h2', {}, 'البيانات الأساسية'),
@@ -361,7 +387,7 @@
       saveBtn.disabled = true;
       try {
         const saved = isNew
-          ? await api('products', { method: 'POST', body, prefer: 'return=representation' })
+          ? await api('products', { method: 'POST', body: copyOf ? { ...body, image_url: product.image_url } : body, prefer: 'return=representation' })
           : await api(`products?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body, prefer: 'return=representation' });
         const pid = saved[0].id;
         // The trigger has just created/updated the variants; now apply show/hide and weight per size.
@@ -375,8 +401,8 @@
           }
         }
         const wanted = new Set(catBoxes.filter(c => c.box.checked).map(c => c.id));
-        const removed = [...selectedCats].filter(c => !wanted.has(c));
-        const added = [...wanted].filter(c => !selectedCats.has(c));
+        const removed = [...savedCats].filter(c => !wanted.has(c));
+        const added = [...wanted].filter(c => !savedCats.has(c));
         if (removed.length) await api(`product_categories?product_id=eq.${pid}&category_id=in.(${removed.join(',')})`, { method: 'DELETE' });
         if (added.length) await api('product_categories', { method: 'POST', body: added.map(category_id => ({ product_id: pid, category_id })) });
         toast(isNew ? 'المنتج اتضاف.' : 'التعديلات اتحفظت.');

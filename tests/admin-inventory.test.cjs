@@ -70,4 +70,5 @@ test('movements: one row per order, other moves stay single', () => {
     ['purchase', 'A', 100, 0, 900, 1],
     ['restore', 'RO-2', 10, 0, 40, 1],
   ]);
+  assert.deepEqual(rows[0].lines, [{ name: 'A', ml: 10, units: 0, cost: 40 }, { name: 'P', ml: 0, units: 1, cost: 8 }]);
 });
