@@ -585,3 +585,31 @@ input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; }
 .ticket-copy { position: relative; z-index: 1; border: 0; border-inline-start: 2px dashed var(--line); background: transparent; color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; }
 .ticket-copy:hover { background: var(--hover); }
 .ticket-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+/* Reviews: the average with its star spread, perfumes ranked by rating, and pending reviews one at a time. */
+.review-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.score { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+.score-big { display: grid; justify-items: center; gap: 2px; }
+.score-big b { font-size: 2.4rem; line-height: 1; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.review-stars { color: #F2C46B; letter-spacing: 2px; }
+.review-stars.bad { color: #FFBDB3; }
+.dist { display: grid; gap: 4px; }
+.dist-row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 2rem; gap: 8px; align-items: center; min-height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; }
+.dist-row:hover { background: var(--hover); }
+.dist-row[aria-pressed="true"], .rank-row[aria-pressed="true"] { border-color: var(--accent); background: rgba(127, 168, 255, .14); }
+.dist-track { display: block; block-size: 8px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.dist-track i { display: block; block-size: 100%; background: #F2C46B; }
+.dist-row.bad .dist-track i { background: #FF8A7A; }
+.dist-row b { text-align: end; font-variant-numeric: tabular-nums; }
+.rank { display: grid; gap: 4px; max-block-size: 240px; overflow-y: auto; }
+.rank-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: .9rem; text-align: start; cursor: pointer; }
+.rank-row .receipt-pic { inline-size: 36px; block-size: 36px; border-radius: 8px; }
+.rank-row .receipt-pic .seller-none { block-size: 20px; inline-size: 12px; }
+.rank-row:hover { background: var(--hover); }
+.rank-row.low { background: rgba(255, 138, 122, .12); color: #FFBDB3; }
+.dist-row:focus-visible, .rank-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.review-queue { display: grid; gap: 10px; }
+.queue-card { font-size: 1.05rem; }
+.queue-card .review-text { font-size: 1.1rem; line-height: 1.8; }
+.queue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.queue-actions .btn { min-height: 48px; justify-content: center; gap: 10px; }
+kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; opacity: .7; }
