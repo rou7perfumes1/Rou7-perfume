@@ -96,11 +96,22 @@
     const now = new Date();
     const { from, prevFrom } = periodRange(period, now);
     // shortcut: one request of up to 1000 orders across both periods; page like reports.js all() when the shop outgrows it.
-    const [orders, open, alerts] = await Promise.all([
+    const [orders, open, rpcAlerts, products, bottles] = await Promise.all([
       api(`orders?select=id,order_number,status,total,discount,bosta_checkout_fee,created_at,customer_name,items&created_at=gte.${encodeURIComponent(prevFrom.toISOString())}&order=created_at.desc&limit=1000`),
       api('orders?select=id,order_number,status,total,created_at,customer_name&status=in.(pending,confirmed,packing,shipped)&order=created_at.desc&limit=500'),
       rpc('rooh_admin_inventory_alerts'),
+      api('products?select=id,name,notes,low_stock_ml'),
+      api('source_bottles?select=product_id,original_ml,remaining_ml,purchase_price,purchased_at,created_at,status&status=eq.active'),
     ]);
+    // Perfume alerts follow the inventory shelf (decant ml and full-bottle count); the RPC adds the locked sizes and packaging.
+    const { perfumeStock, shelfState } = root.RoohAdmin.inventory;
+    const locked = new Map((rpcAlerts?.perfumes || []).map(p => [p.product_id, p.locked_sizes]));
+    const alerts = {
+      packaging: rpcAlerts?.packaging || [],
+      perfumes: perfumeStock(products, bottles).map(r => ({ ...r, ...shelfState(r) })).filter(r => r.state !== 'ok')
+        .sort((a, b) => (a.state === 'out' ? 0 : 1) - (b.state === 'out' ? 0 : 1))
+        .map(r => ({ product_id: r.id, name: r.name, ml: r.ml, pieces: r.pieces, state: r.state, locked_sizes: locked.get(r.id) || [] })),
+    };
     const current = orders.filter(o => new Date(o.created_at) >= from);
     const previous = orders.filter(o => new Date(o.created_at) < from);
     const movements = [];
@@ -285,7 +296,8 @@
         h('div', { class: 'grow' },
           h('a', { href: `#products/${encodeURIComponent(p.product_id)}` }, p.name),
           p.locked_sizes?.length ? h('div', { class: 'muted' }, `اتقفل: ${p.locked_sizes.join('، ')}`) : null),
-        h('span', { class: 'pill warn' }, `${Number(p.remaining_ml)} مل`),
+        h('span', { class: `pill ${p.state === 'out' ? 'off' : 'warn'}` }, [p.ml === null ? null : `${Math.round(p.ml).toLocaleString('ar-EG')} مل`,
+          p.pieces === null ? null : `${p.pieces.toLocaleString('ar-EG')} إزازة`].filter(Boolean).join(' · ')),
       )),
       packaging.map(i => h('div', { class: 'row' },
         h('div', { class: 'grow' }, i.name, h('div', { class: 'muted' }, 'تغليف')),

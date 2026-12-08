@@ -118,6 +118,7 @@
   const helpers = { perfumeStock, shelfState, packagingTypes, moveStats, groupMoves };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
+  root.RoohAdmin.inventory = helpers; // the dashboard's stock alerts use the same rules as the shelf
 
   const { h, api, toast, money, dateTime, register, route } = root.RoohAdmin;
   const MOVE = { sale: 'بيع', restore: 'رجوع', purchase: 'شراء', adjust: 'تعديل' };
