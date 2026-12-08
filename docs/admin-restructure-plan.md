@@ -174,3 +174,11 @@
 2. `npx supabase start` (أول مرة) أو `npx supabase db reset` (يرجّع الـ DB لحالتها الأصلية + الـ seed).
 3. `node scripts/dev-server.mjs` وافتح http://localhost:5173
 4. لوحة الـ DB المحلية: http://127.0.0.1:54323
+
+## المرحلة 1 و 2: اتعملوا (2026-12-08)
+
+- `20261208010000_variants_categories.sql`: البراندات، الأقسام، الأحجام (variants)، وخصائص العطر. الرجوع: `supabase/rollback/20261208010000_variants_categories.down.sql`.
+- `20261208020000_inventory.sql`: الإزايز الأصلية، المستلزمات وقواعدها، سجل حركة المخزون، والحالات الجديدة `packing` و`returned`. الرجوع: `supabase/rollback/20261208020000_inventory.down.sql`.
+- تقسيمات العطر بتتحسب بالمللي من أول ما تسجّل أول إزازة أصلية ليه. قبل كده بيتباع زي ما هو.
+- الإلغاء أو المرتجع بيرجّع المللي لنفس الإزازة، والمستلزمات، والقطع.
+- الـ tests: `tests/db-phase1.test.mjs` و`tests/db-phase2.test.mjs` (بتشتغل لو الـ DB المحلية شغالة).
