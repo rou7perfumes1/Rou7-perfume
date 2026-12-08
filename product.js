@@ -1406,7 +1406,8 @@
     }
 
     if (cartEmpty) cartEmpty.style.display = 'none';
-    if (cartSummary) cartSummary.style.display = 'flex';
+    // Block, not flex: total, button and note stack like the home page cart
+    if (cartSummary) cartSummary.style.display = 'block';
     if (cartTotal) cartTotal.textContent = money(totalPrice);
 
     if (cartItems) {
