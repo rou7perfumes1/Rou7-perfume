@@ -39,7 +39,8 @@
   }
 
   // How full the shelf bottle looks, and its colour state. Decants fill by ml left out of the active
-  // bottles' size; full bottles only by count (6 = a full shelf). Out of full bottles but decants left = low.
+  // bottles' size; full bottles only by count (6 = a full crate). Out of full bottles but decants left = low.
+  // decant / full: each shelf section's own state (null when the product isn't in that section).
   const FULL_SHELF = 6;
   function shelfState(r) {
     const decant = r.ml !== null && r.ml !== undefined;
@@ -50,7 +51,7 @@
     const state = mlState && pieceState
       ? (mlState === 'out' && pieceState === 'out' ? 'out' : mlState === 'ok' && pieceState === 'ok' ? 'ok' : 'low')
       : mlState || pieceState;
-    return { level: Math.round(level * 100) / 100, state };
+    return { level: Math.round(level * 100) / 100, state, decant: mlState, full: pieceState };
   }
 
   // One packaging price per type: full bottle (every size), and each decant size sold.
@@ -184,19 +185,30 @@
     const low = shelf.filter(r => r.state !== 'ok').sort((a, b) => (a.state === 'out' ? 0 : 1) - (b.state === 'out' ? 0 : 1));
     const value = shelf.reduce((sum, r) => sum + r.value, 0);
     const search = h('input', { type: 'search', placeholder: 'دوّر على عطر', 'aria-label': 'دوّر في العطور' });
-    const grid = h('div', { class: 'shelf' });
+    const decants = h('div', { class: 'shelf' });
+    const fulls = h('div', { class: 'shelf' });
+    const decantBox = h('div', { class: 'shelf-part' }, h('h3', {}, 'التقسيمات'), decants);
+    const fullBox = h('div', { class: 'shelf-part' }, h('h3', {}, 'الإزايز الكاملة'), fulls);
     const detail = h('div', { class: 'shelf-detail' });
+    const empty = h('p', { class: 'empty' }, 'مفيش عطر بالاسم ده.');
     let open = null;
 
-    function card(r) {
-      // The number printed on the bottle: ml left for decants, else the count of full bottles.
-      const onBottle = r.ml !== null ? [Math.round(r.ml).toLocaleString('ar-EG'), 'مل'] : [(r.pieces ?? 0).toLocaleString('ar-EG'), 'إزازة'];
-      const bottle = h('span', { class: 'bottle', 'aria-hidden': 'true' }, h('span', { class: 'liquid' }),
-        h('span', { class: 'bottle-label' }, h('b', {}, onBottle[0]), onBottle[1]));
-      bottle.firstChild.style.blockSize = `${Math.round(r.level * 100)}%`;
-      return h('button', { type: 'button', class: `shelf-card glass ${r.state}`, 'aria-pressed': String(open === r.id),
-        'aria-label': `${r.name}: ${stockText(r)}، ${STATE_LABEL[r.state]}`, onclick: () => { open = open === r.id ? null : r.id; draw(); } },
-        bottle, h('strong', {}, r.name), h('span', { class: 'muted small' }, stockText(r)));
+    // Decants: a bottle filled to the ml left, with the ml printed on it. Full bottles: a crate of 6 seen from above.
+    function card(r, full) {
+      const state = full ? r.full : r.decant;
+      const text = full ? `${r.pieces.toLocaleString('ar-EG')} إزازة كاملة` : `${Math.round(r.ml).toLocaleString('ar-EG')} مل`;
+      let pic;
+      if (full) {
+        pic = h('span', { class: 'crate', 'aria-hidden': 'true' },
+          Array.from({ length: FULL_SHELF }, (_, i) => h('span', { class: i < r.pieces ? 'cap on' : 'cap' })));
+      } else {
+        pic = h('span', { class: 'bottle', 'aria-hidden': 'true' }, h('span', { class: 'liquid' }),
+          h('span', { class: 'bottle-label' }, h('b', {}, Math.round(r.ml).toLocaleString('ar-EG')), 'مل'));
+        pic.firstChild.style.blockSize = `${Math.round(r.level * 100)}%`;
+      }
+      return h('button', { type: 'button', class: `shelf-card glass ${state}`, 'aria-pressed': String(open === r.id),
+        'aria-label': `${r.name}: ${text}، ${STATE_LABEL[state]}`, onclick: () => { open = open === r.id ? null : r.id; draw(); } },
+        pic, h('strong', {}, r.name), h('span', { class: 'muted small' }, text));
     }
 
     function drawDetail() {
@@ -226,7 +238,12 @@
     function draw() {
       const q = search.value.trim().toLowerCase();
       const shown = shelf.filter(r => !q || r.name.toLowerCase().includes(q));
-      grid.replaceChildren(...(shown.length ? shown.map(card) : [h('p', { class: 'empty' }, 'مفيش عطر بالاسم ده.')]));
+      const d = shown.filter(r => r.decant), f = shown.filter(r => r.full);
+      decants.replaceChildren(...d.map(r => card(r, false)));
+      fulls.replaceChildren(...f.map(r => card(r, true)));
+      decantBox.hidden = !d.length;
+      fullBox.hidden = !f.length;
+      empty.hidden = shown.length > 0;
       drawDetail();
     }
     search.addEventListener('input', draw);
@@ -243,8 +260,8 @@
         reorderChips(low, r => { open = r.id; draw(); detail.scrollIntoView({ block: 'nearest' }); })) : null,
       h('section', { class: 'panel glass' },
         h('div', { class: 'page-head' }, h('h2', {}, 'الرف'), search),
-        h('p', { class: 'muted small' }, 'السايل في الإزازة على قد المتاح. اضغط على أي عطر تشوف تفاصيله وتغيّر حد التنبيه.'),
-        detail, grid));
+        h('p', { class: 'muted small' }, 'التقسيمات: السايل على قد المل المتاح. الإزايز الكاملة: كل غطا في الكرتونة إزازة. اضغط على أي عطر تشوف تفاصيله.'),
+        detail, empty, decantBox, fullBox));
   }
 
   function packagingPanel(types) {

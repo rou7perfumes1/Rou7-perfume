@@ -75,11 +75,12 @@ test('movements: one row per order, other moves stay single', () => {
 });
 
 test('shelf: level and state per perfume', () => {
-  assert.deepEqual(shelfState({ ml: 60, capacity: 200, low: false, pieces: null }), { level: 0.3, state: 'ok' });
-  assert.deepEqual(shelfState({ ml: 20, capacity: 100, low: true, pieces: null }), { level: 0.2, state: 'low' });
-  assert.deepEqual(shelfState({ ml: 0, capacity: 100, low: true, pieces: null }), { level: 0, state: 'out' });
-  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 3 }), { level: 0.5, state: 'ok' });
+  assert.deepEqual(shelfState({ ml: 60, capacity: 200, low: false, pieces: null }), { level: 0.3, state: 'ok', decant: 'ok', full: null });
+  assert.deepEqual(shelfState({ ml: 20, capacity: 100, low: true, pieces: null }), { level: 0.2, state: 'low', decant: 'low', full: null });
+  assert.deepEqual(shelfState({ ml: 0, capacity: 100, low: true, pieces: null }), { level: 0, state: 'out', decant: 'out', full: null });
+  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 3 }), { level: 0.5, state: 'ok', decant: null, full: 'ok' });
   assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 1 }).state, 'low');
-  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 0 }), { level: 0, state: 'out' });
+  assert.deepEqual(shelfState({ ml: null, capacity: 0, low: false, pieces: 0 }), { level: 0, state: 'out', decant: null, full: 'out' });
   assert.equal(shelfState({ ml: 80, capacity: 100, low: false, pieces: 0 }).state, 'low', 'decant fine but full bottles gone');
+  assert.deepEqual(shelfState({ ml: 80, capacity: 100, low: false, pieces: 0 }), { level: 0.8, state: 'low', decant: 'ok', full: 'out' }, 'each shelf section keeps its own state');
 });

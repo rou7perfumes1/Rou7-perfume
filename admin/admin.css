@@ -376,6 +376,12 @@ html.cool-liquid :is(.topbar, .nav) {
 .bottle-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; font-size: .7rem; color: #fff; text-shadow: 0 1px 3px rgba(10, 7, 4, .85); }
 .bottle-label b { display: block; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .shelf-card.out .bottle { border-style: dashed; }
+.shelf-part + .shelf-part { margin-block-start: 18px; }
+.shelf-part h3 { margin: 0 0 10px; font-size: 1rem; color: var(--ink-strong); }
+.crate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; inline-size: 88px; margin-block: 8px 4px; padding: 7px; border: 2px solid rgba(255, 255, 255, .38); border-radius: 8px; background: rgba(186, 117, 23, .16); }
+.cap { aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .35); }
+.cap.on { border: 0; background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .45) 0 28%, var(--mint) 30%); }
+.shelf-card.low .cap.on { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .45) 0 28%, var(--amber) 30%); }
 .shelf-detail:empty { display: none; }
 .shelf-open { margin-block-end: 12px; border: 1px solid var(--primary); }
 .shelf-open .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block: 8px 14px; }
