@@ -79,6 +79,11 @@ function mockApi(req, res) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/bosta') return localBosta(req, res);
+  // Env-only settings handler: email sign-in on, so the local test customer (supabase/seed-customer.sql) can sign in.
+  if (url.pathname === '/api/customer-accounts') {
+    const { createCustomerAccountsHandler } = await import('../api/customer-accounts.mjs');
+    return createCustomerAccountsHandler({ env: { CUSTOMER_ACCOUNTS_ENABLED: 'true', CUSTOMER_EMAIL_AUTH_ENABLED: 'true', CUSTOMER_GOOGLE_AUTH_ENABLED: 'false' } })(req, res);
+  }
   if (url.pathname.startsWith('/api/')) return mockApi(req, res);
   let path = decodeURIComponent(url.pathname);
   if (path === '/admin') path = '/admin/';

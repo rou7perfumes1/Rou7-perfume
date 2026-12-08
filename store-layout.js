@@ -61,6 +61,7 @@
       sections: [
         section('product-details', ['الصورة والسعر والشراء', 'Gallery, price, and purchase'], [], true),
         section('product-notes', ['النوتات والتحليل', 'Fragrance notes'], [field('title', '.analysis-heading')]),
+        section('product-reviews', ['تقييمات العملاء', 'Customer reviews'], [field('title', 'h2')]),
         section('product-related', ['عطور مقترحة', 'Related fragrances'], [field('title', 'h2')])
       ]
     },

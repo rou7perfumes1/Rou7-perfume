@@ -2,7 +2,7 @@
   const $ = selector => document.querySelector(selector);
   const VALID_TABS = new Set(['messages', 'orders', 'settings']);
   const VALID_FILTERS = new Set(['all', 'order_update', 'promo']);
-  const ALLOWED_STATUSES = new Set(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']);
+  const ALLOWED_STATUSES = new Set(['pending', 'confirmed', 'processing', 'packing', 'shipped', 'delivered', 'cancelled', 'returned']);
   const ALLOWED_CATEGORIES = new Set(['order_update', 'support', 'promo', 'announcement']);
 
   const text = {
@@ -38,6 +38,16 @@
     viewOrderPrefix: ['عرض الطلب', 'View order'],
     messagesEmpty: ['لا توجد رسائل في هذا القسم بعد.', 'No messages in this folder yet.'],
     ordersTitle: ['سجل طلباتك', 'Your orders'],
+    reviewOpen: ['قيّم العطر', 'Rate this perfume'],
+    reviewRating: ['تقييمك', 'Your rating'],
+    reviewBody: ['رأيك (اختياري)', 'Your review (optional)'],
+    reviewSubmit: ['ابعت التقييم', 'Send review'],
+    reviewBusy: ['جارٍ الإرسال…', 'Sending…'],
+    reviewCancel: ['إلغاء', 'Cancel'],
+    reviewWaiting: ['شكراً! تقييمك هيظهر بعد المراجعة', 'Thanks! Your review shows after a check'],
+    reviewShown: ['تقييمك ظاهر في صفحة العطر', 'Your review is on the perfume page'],
+    reviewHiddenState: ['قيّمت العطر ده', 'You rated this perfume'],
+    reviewFailed: ['التقييم ما اتبعتش. حاول تاني.', 'The review was not sent. Try again.'],
     ordersEmpty: ['لا توجد طلبات مرتبطة بحسابك بعد.', 'No orders are linked to your account yet.'],
     claimToggle: ['ربط طلب سابق', 'Link a past guest order'],
     claimHint: ['عندك طلب سابق من غير تسجيل دخول؟ اكتب رقم الطلب ورقم الموبايل لإضافته لحسابك.', 'Placed a guest order earlier? Enter your order number and phone to link it to your account.'],
@@ -54,6 +64,7 @@
     statusShipped: ['تم الشحن', 'Shipped'],
     statusDelivered: ['تم التسليم', 'Delivered'],
     statusCancelled: ['ملغي', 'Cancelled'],
+    statusReturned: ['مرتجع', 'Returned'],
     trackingLabel: ['رقم التتبع', 'Tracking number'],
     subtotalLabel: ['قيمة المنتجات', 'Subtotal'],
     shippingLabel: ['الشحن', 'Shipping'],
@@ -172,6 +183,13 @@
   let claimFeedback = '';
   let claimBusy = false;
   let highlightedOrderRef = '';
+  // Reviews of delivered perfumes: "orderId:productId" -> { rating, status }, and the one open form.
+  let myReviews = new Map();
+  let reviewOpenKey = '';
+  let reviewDraft = { rating: 5, body: '' };
+  let reviewBusy = false;
+  let reviewFeedback = '';
+  const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let inboxChannel = null;
   let dashboardVersion = 0;
 
@@ -230,6 +248,8 @@
       pending: 'statusPending',
       confirmed: 'statusConfirmed',
       processing: 'statusProcessing',
+      packing: 'statusProcessing',
+      returned: 'statusReturned',
       shipped: 'statusShipped',
       delivered: 'statusDelivered',
       cancelled: 'statusCancelled',
@@ -451,6 +471,9 @@
           if (item.is_custom_box && Array.isArray(item.box_items) && item.box_items.length > 0) {
             row.appendChild(makeEl('small', 'order-box-items', item.box_items.join(' • ')));
           }
+          if (safeStatus === 'delivered' && !item.is_custom_box && REVIEW_ID.test(String(item.id || ''))) {
+            row.appendChild(reviewControl(order, item));
+          }
           itemsList.appendChild(row);
         }
         card.appendChild(itemsList);
@@ -485,6 +508,90 @@
     });
 
     replaceChildrenSafe(list, cards);
+  }
+
+  // A delivered perfume: its review state, a button that opens the form, or the form itself.
+  function reviewControl(order, item) {
+    const key = `${order.id}:${item.id}`;
+    const done = myReviews.get(key);
+    if (done) {
+      const state = done.status === 'approved' ? 'reviewShown' : done.status === 'hidden' ? 'reviewHiddenState' : 'reviewWaiting';
+      return makeEl('small', 'order-review-done', `${'★'.repeat(done.rating)} · ${copy(state)}`);
+    }
+    if (reviewOpenKey !== key) {
+      const open = makeEl('button', 'account-secondary-btn order-review-toggle', copy('reviewOpen'));
+      open.type = 'button';
+      open.addEventListener('click', () => {
+        reviewOpenKey = key;
+        reviewDraft = { rating: 5, body: '' };
+        reviewFeedback = '';
+        renderOrders();
+      });
+      return open;
+    }
+    const form = makeEl('form', 'claim-order-form order-review-form');
+    const stars = makeEl('fieldset', 'order-review-stars');
+    stars.appendChild(makeEl('legend', '', copy('reviewRating')));
+    for (let n = 1; n <= 5; n++) {
+      const label = makeEl('label', '');
+      const input = makeEl('input', '');
+      input.type = 'radio';
+      input.name = `review-${key}`;
+      input.value = String(n);
+      input.checked = reviewDraft.rating === n;
+      input.addEventListener('change', () => { reviewDraft.rating = n; });
+      label.append(input, makeEl('span', '', '★'.repeat(n)));
+      stars.appendChild(label);
+    }
+    const bodyLabel = makeEl('label', '');
+    const body = makeEl('textarea', '');
+    body.maxLength = 1000;
+    body.rows = 3;
+    body.value = reviewDraft.body;
+    body.addEventListener('input', () => { reviewDraft.body = body.value; });
+    bodyLabel.append(makeEl('span', '', copy('reviewBody')), body);
+    const send = makeEl('button', 'account-primary-btn', copy(reviewBusy ? 'reviewBusy' : 'reviewSubmit'));
+    send.type = 'submit';
+    send.disabled = reviewBusy;
+    const cancel = makeEl('button', 'account-secondary-btn', copy('reviewCancel'));
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => { reviewOpenKey = ''; renderOrders(); });
+    const actions = makeEl('div', 'order-review-actions');
+    actions.append(send, cancel);
+    form.append(stars, bodyLabel, actions);
+    if (reviewFeedback) {
+      const feedback = makeEl('p', 'customer-section-feedback', copy(reviewFeedback));
+      feedback.setAttribute('role', 'status');
+      form.appendChild(feedback);
+    }
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (reviewBusy) return;
+      reviewBusy = true;
+      reviewFeedback = '';
+      renderOrders();
+      try {
+        const { data, error } = await supabaseClient.rpc('submit_product_review', {
+          p_order_id: order.id, p_product_id: item.id, p_rating: reviewDraft.rating, p_body: reviewDraft.body,
+        });
+        if (error && !/REVIEW_EXISTS/.test(error.message || '')) throw error;
+        if (error) await loadMyReviews();
+        else myReviews.set(key, { rating: data.rating, status: data.status });
+        reviewOpenKey = '';
+      } catch {
+        reviewFeedback = 'reviewFailed';
+      } finally {
+        reviewBusy = false;
+        renderOrders();
+      }
+    });
+    return form;
+  }
+
+  async function loadMyReviews() {
+    const { data, error } = await supabaseClient.rpc('get_my_reviews');
+    if (error || !Array.isArray(data)) return;
+    myReviews = new Map(data.map(r => [`${r.order_id}:${r.product_id}`, { rating: r.rating, status: r.status }]));
   }
 
   function renderPush() {
@@ -810,7 +917,10 @@
     }
     loadingOrders = true;
     try {
-      const { data, error } = await supabaseClient.rpc('get_customer_orders');
+      const [{ data, error }] = await Promise.all([
+        supabaseClient.rpc('get_customer_orders'),
+        loadMyReviews().catch(() => {}),
+      ]);
       if (version !== dashboardVersion || mode !== 'profile') return;
       if (error) {
         ordersFeedback = 'unavailable';

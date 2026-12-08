@@ -203,3 +203,6 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-item .review-stars { color: #9A6B1F; letter-spacing: 2px; }
+.review-text { white-space: pre-line; overflow-wrap: anywhere; }

@@ -90,6 +90,10 @@
       longevity_tag: 'LONGEVITY · الثبات',
       sillage_tag: 'SILLAGE · الفوحان',
       related_heading: 'عطور أخرى <em>قد تلامس روحك</em>',
+      reviews_heading: 'تقييمات <em>العملاء</em>',
+      reviews_summary: (avg, count) => `${arabicDigits(avg)} من ٥ · ${arabicDigits(count)} تقييم`,
+      reviews_verified: 'اشترى العطر',
+      reviews_stars: n => `${arabicDigits(n)} من ٥`,
       view_fragrance: 'تفاصيل العطر',
       bag_title: 'حقيبة التسوق',
       bag_empty_title: 'حقيبتك فارغة الآن',
@@ -150,6 +154,10 @@
       longevity_tag: 'LONGEVITY',
       sillage_tag: 'SILLAGE',
       related_heading: 'Other Fragrances <em>You Might Love</em>',
+      reviews_heading: 'Customer <em>Reviews</em>',
+      reviews_summary: (avg, count) => `${avg} out of 5 · ${count} review${count === 1 ? '' : 's'}`,
+      reviews_verified: 'Bought this perfume',
+      reviews_stars: n => `${n} out of 5`,
       view_fragrance: 'View Fragrance',
       bag_title: 'Shopping Bag',
       bag_empty_title: 'Your bag is empty',
@@ -719,9 +727,63 @@
 
   let lastTrackedViewContentId = '';
 
+  // Approved reviews of the open perfume; the section stays hidden (data-empty) while there are none.
+  let reviewsCache = { id: null, data: null };
+  async function renderReviews(productId) {
+    const section = document.querySelector('[data-store-section="product-reviews"]');
+    if (!section || !productId) return;
+    if (reviewsCache.id !== productId) {
+      reviewsCache = { id: productId, data: null };
+      section.setAttribute('data-empty', '');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_product_reviews`, {
+          method: 'POST',
+          headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_product_id: productId }),
+        });
+        const data = res.ok ? await res.json() : null;
+        if (reviewsCache.id !== productId) return;
+        reviewsCache.data = data;
+      } catch (_) { return; }
+    }
+    const data = reviewsCache.data;
+    const reviews = Array.isArray(data?.reviews) ? data.reviews : [];
+    if (!Number(data?.count) || !reviews.length) { section.setAttribute('data-empty', ''); return; }
+    const t = I18N[currentLang];
+    $('#reviewsSummary').textContent = t.reviews_summary(Number(data.average), Number(data.count));
+    $('#reviewsList').replaceChildren(...reviews.map(r => {
+      const rating = Math.min(5, Math.max(1, Number(r.rating) || 0));
+      const li = document.createElement('li');
+      li.className = 'review-card';
+      const stars = document.createElement('span');
+      stars.className = 'review-stars';
+      stars.textContent = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+      stars.setAttribute('role', 'img');
+      stars.setAttribute('aria-label', t.reviews_stars(rating));
+      const who = document.createElement('p');
+      who.className = 'review-author';
+      who.textContent = String(r.author_name || '');
+      if (r.verified) {
+        const badge = document.createElement('small');
+        badge.textContent = t.reviews_verified;
+        who.append(' ', badge);
+      }
+      li.append(stars, who);
+      if (r.body) {
+        const body = document.createElement('p');
+        body.className = 'review-body';
+        body.textContent = String(r.body);
+        li.append(body);
+      }
+      return li;
+    }));
+    section.removeAttribute('data-empty');
+  }
+
   function renderProductDetails(p) {
     if (!p) return;
     currentProduct = p;
+    renderReviews(p.id);
     const d = unpackProduct(p);
     const t = I18N[currentLang];
     const prodName = currentLang === 'en' ? (p.latin || p.name) : p.name;

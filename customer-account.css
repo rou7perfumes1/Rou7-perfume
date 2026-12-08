@@ -434,10 +434,10 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 
 .order-status-badge.status-pending { background: var(--warn-bg); color: var(--warn-ink); }
 .order-status-badge.status-confirmed,
-.order-status-badge.status-processing { background: var(--surface); color: var(--ink); }
+.order-status-badge.status-processing, .order-status-badge.status-packing { background: var(--surface); color: var(--ink); }
 .order-status-badge.status-shipped,
 .order-status-badge.status-delivered { background: var(--ok-bg); color: var(--ok-ink); }
-.order-status-badge.status-cancelled { background: var(--danger-bg); color: var(--danger-ink); }
+.order-status-badge.status-cancelled, .order-status-badge.status-returned { background: var(--danger-bg); color: var(--danger-ink); }
 
 .order-items-list {
   margin: 0;
@@ -550,3 +550,13 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     inline-size: 100%;
   }
 }
+
+/* Reviews of delivered perfumes (order card) */
+.order-review-toggle { justify-self: start; margin-block-start: .35rem; }
+.order-review-done { color: var(--accent); }
+.order-review-form { margin-block-start: .5rem; }
+.order-review-stars { display: flex; flex-wrap: wrap; gap: .25rem .9rem; border: 0; padding: 0; margin: 0; }
+.order-review-stars legend { font-weight: 600; margin-block-end: .35rem; }
+.order-review-stars label { display: inline-flex; align-items: center; gap: .3rem; color: var(--accent); cursor: pointer; }
+.order-review-form textarea { width: 100%; font: inherit; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff; resize: vertical; }
+.order-review-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
