@@ -195,8 +195,11 @@
       // Polls keep running in a background tab (browsers slow them down), so the tab title can count new orders.
       async function update(manual = false) {
         try {
-          const next = await load(period);
-          if (!body.isConnected && !manual) return stopLive?.();
+          const asked = period;
+          const next = await load(asked);
+          // A poll for the old period that lands after a period switch must not overwrite the new data.
+          if (asked !== period) return;
+          if (!body.isConnected && !manual) return stop();
           const ids = boardIds(next.board);
           const fresh = new Set(ids.filter(id => !seen.has(id)));
           const changed = manual || next.signature !== data.signature;
@@ -228,9 +231,15 @@
         if (document.title.startsWith('(')) document.title = TITLE;
         update();
       };
-      const timer = setInterval(() => (body.isConnected ? update() : stopLive?.()), LIVE_MS);
+      const timer = setInterval(() => (body.isConnected ? update() : stop()), LIVE_MS);
       document.addEventListener('visibilitychange', onVisible);
-      stopLive = () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); stopLive = null; };
+      // Each render stops only its own timer; a stale render must never stop the live one.
+      function stop() {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVisible);
+        if (stopLive === stop) stopLive = null;
+      }
+      stopLive = stop;
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'الرئيسية'),
           h('div', { class: 'dash-tools' }, seg, status, h('button', { class: 'btn ghost small', type: 'button', onclick: refresh }, 'حدّث'))),
