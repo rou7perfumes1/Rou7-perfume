@@ -648,6 +648,8 @@
   if (storePage === 'shop') {
     for (const key of Object.keys(refine)) refine[key] = (shopParams.get(key) || '').trim().slice(0, 80);
   }
+  // refine = picks in the search bar (drive its suggestions); gridRefine = what the collection shows.
+  const gridRefine = { ...refine };
   let categories = [];
   let toastTimer;
 
@@ -1747,16 +1749,14 @@
 
   $$('[data-refine]').forEach(sel => sel.addEventListener('change', () => {
     refine[sel.dataset.refine] = sel.value;
-    syncRefineUrl();
-    renderProducts();
-    // Suggestions for the picks appear right under the search input.
+    // Only the suggestions under the search input change; the collection waits for Enter / "view all".
     renderSearchDropdown($('#searchInput')?.value || '');
   }));
 
   function syncRefineUrl() {
     if (storePage !== 'shop') return;
     const url = new URL(location.href);
-    for (const [name, value] of Object.entries(refine)) {
+    for (const [name, value] of Object.entries(gridRefine)) {
       if (value) url.searchParams.set(name, value);
       else url.searchParams.delete(name);
     }
@@ -1764,9 +1764,22 @@
   }
 
   function clearRefine() {
-    for (const key of ['family', 'type', 'size', 'price']) refine[key] = '';
+    for (const key of ['family', 'type', 'size', 'price']) refine[key] = gridRefine[key] = '';
     $$('[data-refine]').forEach(sel => { sel.value = refine[sel.dataset.refine] || ''; });
     syncRefineUrl();
+  }
+
+  // Enter or "view all": the typed search and the picks now filter the collection.
+  function applySearchToGrid(text) {
+    query = text;
+    Object.assign(gridRefine, refine);
+    activeFilter = 'all';
+    setActiveBrand('all');
+    $$('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === 'all'));
+    const brandSel = $('#collectionBrandFilter');
+    if (brandSel) brandSel.value = 'all';
+    syncRefineUrl();
+    renderProducts();
   }
 
   // From pages without the collection, "view all" opens the shop with the search and picks applied.
@@ -3187,12 +3200,12 @@
         $('#searchShowInCollectionBtn')?.addEventListener('click', () => {
           dropdown.hidden = true;
           $('#searchBar')?.classList.remove('open');
-          query = trimmed;
           if (storePage !== 'home' && storePage !== 'shop') {
+            query = trimmed;
             openShopWithFilters();
             return;
           }
-          renderProducts();
+          applySearchToGrid(trimmed);
           scrollToCollection();
         });
       }
@@ -3437,7 +3450,7 @@
       $('#shopBrandHeading').hidden = !selectedBrand;
       $('#shopBrandName').textContent = selectedBrand ? selectedBrand[`name_${currentLang}`] : '';
     }
-    const activeCategory = refine.cat ? categories.find(c => c.slug === refine.cat) : null;
+    const activeCategory = gridRefine.cat ? categories.find(c => c.slug === gridRefine.cat) : null;
     const categoryIds = activeCategory ? categoryWithDescendants(categories, activeCategory.id) : null;
     if (storePage === 'shop') renderCategoryHeading(activeCategory, Boolean(selectedBrand));
 
@@ -3470,7 +3483,7 @@
       }
 
       if (selection && byProduct.get(product) !== selectedBrand) return false;
-      if (!matchesRefine(product, refine, computeProductPrice(product).price, categoryIds)) return false;
+      if (!matchesRefine(product, gridRefine, computeProductPrice(product).price, categoryIds)) return false;
 
       // 3. Search Query (Normalized multilingual name, latin, brand, notes, accords, etc.)
       if (query) {
@@ -4605,14 +4618,8 @@
 
   $('#searchInput')?.addEventListener('input', event => {
     const val = event.target.value.trim();
-    query = val;
-    activeFilter = 'all';
-    setActiveBrand('all');
-    $$('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === 'all'));
-    const brandSel = $('#collectionBrandFilter');
-    if (brandSel) brandSel.value = 'all';
+    // Typing only updates the suggestions; the collection changes on Enter or "view all".
     renderSearchDropdown(val);
-    renderProducts();
     scheduleMetaSearch(val);
   });
 
@@ -4620,15 +4627,14 @@
     if (event.key === 'Enter') {
       event.preventDefault();
       flushMetaSearch(event.target.value);
+      const value = event.target.value.trim();
       if (storePage !== 'home' && storePage !== 'shop') {
-        const value = event.target.value.trim();
-        if (!value) return;
-        const href = `index.html?page=shop&q=${encodeURIComponent(value)}#collection`;
-        location.assign(storeLayout?.previewHref(href, storeLayoutPreview) || href);
+        query = value;
+        if (value || Object.values(refine).some(Boolean)) openShopWithFilters();
         return;
       }
       closeHeaderSearch();
-      renderProducts();
+      applySearchToGrid(value);
       scrollToCollection();
     } else if (event.key === 'Escape') {
       closeHeaderSearch(true);
