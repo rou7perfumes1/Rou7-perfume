@@ -431,6 +431,20 @@
         drawInventory(decantBox, marginBox, product, false);
       } catch (e) { addError.textContent = e.message; addBtn.disabled = false; }
     });
+    // Correcting the ml left (spill, recount) is logged by the database as an 'adjust' movement.
+    const remainingInput = bottle => h('input', {
+      type: 'number', min: '0', max: String(Number(bottle.original_ml)), step: '0.5', value: Number(bottle.remaining_ml),
+      'aria-label': 'المل الباقي في الإزازة',
+      onchange: async event => {
+        const ml = num(event.target.value);
+        if (ml === null || ml < 0 || ml > Number(bottle.original_ml)) { toast('الباقي لازم يكون بين صفر وحجم الإزازة.', 'error'); event.target.value = Number(bottle.remaining_ml); return; }
+        try {
+          await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { remaining_ml: ml } });
+          toast('الباقي اتعدّل.');
+          drawInventory(decantBox, marginBox, product, false);
+        } catch (e) { toast(e.message, 'error'); }
+      },
+    });
     const archive = bottle => async () => {
       await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { status: 'archived' } });
       toast('الكمية اتشالت من التقسيم.');
@@ -445,7 +459,7 @@
         h('tbody', {}, active.map(b => h('tr', {},
           h('td', { 'data-label': 'التاريخ' }, b.purchased_at),
           h('td', { 'data-label': 'المل المتاح' }, `${Number(b.original_ml)} مل`),
-          h('td', { 'data-label': 'الباقي' }, `${Number(b.remaining_ml)} مل`),
+          h('td', { 'data-label': 'الباقي (مل)' }, remainingInput(b)),
           h('td', { 'data-label': 'سعر الشراء' }, money(b.purchase_price)),
           h('td', { 'data-label': 'تكلفة المل' }, money(perMl(b))),
           h('td', {}, h('button', { class: 'btn small ghost danger', type: 'button', onclick: archive(b) }, 'شيلها')),
