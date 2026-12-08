@@ -265,6 +265,7 @@
         else if (/\bINVALID_PRODUCT\b/i.test(msg)) code = 'INVALID_PRODUCT';
         else if (/INVALID_SIZE/i.test(msg)) code = 'INVALID_SIZE';
         else if (/INVALID_GIFT/i.test(msg)) code = 'INVALID_GIFT';
+        else if (/\bCOUPON_[A-Z_]+\b/.test(msg)) code = msg.match(/\bCOUPON_[A-Z_]+\b/)[0];
         else if (res.status === 429) code = 'RATE_LIMITED';
         const rpcErr = createValidationError(code, msg);
         rpcErr.status = res.status;

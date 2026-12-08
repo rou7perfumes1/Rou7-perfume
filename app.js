@@ -102,6 +102,16 @@
     checkout_bosta_privacy: 'تُشارك بيانات التوصيل مع بوسطة لتنفيذ الشحنة.',
     checkout_whatsapp_consent: 'أوافق على مشاركة رقمي مع واتساب لاستلام تأكيد الطلب من رُوح.',
     checkout_bosta_changed: 'إجمالي الطلب اتغيّر. راجعه وأكّد الطلب.',
+    checkout_coupon_label: 'كود خصم (اختياري)',
+    checkout_coupon_apply: 'تطبيق',
+    checkout_coupon_discount: 'خصم الكوبون',
+    checkout_coupon_applied: 'الكوبون اتطبّق.',
+    checkout_coupon_removed: 'الكوبون اتشال.',
+    COUPON_INVALID: 'الكود ده مش صحيح.',
+    COUPON_EXPIRED: 'الكود ده خلص أو لسه ما بدأش.',
+    COUPON_MIN_SUBTOTAL: 'الكود ده محتاج إجمالي أكبر.',
+    COUPON_USED_UP: 'الكود ده اتستخدم بالكامل.',
+    COUPON_ALREADY_USED: 'الكود ده اتستخدم قبل كده بنفس الرقم.',
     checkout_bosta_pending: 'جارٍ التحقق من محاولة الطلب السابقة. تواصل معنا لو ما ظهرش رقم الطلب.',
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
@@ -282,6 +292,16 @@
     checkout_bosta_privacy: 'Delivery details are shared with Bosta to fulfil your shipment.',
     checkout_whatsapp_consent: 'I agree to share my phone number with WhatsApp to receive an order confirmation from Rou7.',
     checkout_bosta_changed: 'The order total changed. Review it and confirm your order.',
+    checkout_coupon_label: 'Discount code (optional)',
+    checkout_coupon_apply: 'Apply',
+    checkout_coupon_discount: 'Coupon discount',
+    checkout_coupon_applied: 'Coupon applied.',
+    checkout_coupon_removed: 'Coupon removed.',
+    COUPON_INVALID: 'This code is not valid.',
+    COUPON_EXPIRED: 'This code has ended or has not started yet.',
+    COUPON_MIN_SUBTOTAL: 'This code needs a larger order total.',
+    COUPON_USED_UP: 'This code has been fully used.',
+    COUPON_ALREADY_USED: 'This code was already used with this phone number.',
     checkout_bosta_pending: 'The previous order attempt needs to be checked. Contact us if you did not receive an order number.',
     checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
@@ -409,6 +429,8 @@
   const checkoutLocationPickers = new Map();
   let checkoutStockMessage = '';
   let checkoutSubtotal = 0;
+  // { code, discount, subtotal }: the subtotal the discount was checked against.
+  let appliedCoupon = null;
   let currentLang = 'ar';
   try { currentLang = storeLayoutPreview?.lang || localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
 
@@ -3860,9 +3882,15 @@
     summary.closest('[data-store-section]').hidden = !showReview;
     $('#checkoutActions').hidden = !showReview;
     checkoutSubtotal = total;
+    // A cart change re-checks the coupon against the new subtotal.
+    if (appliedCoupon && appliedCoupon.subtotal !== total && total > 0) void applyCoupon(appliedCoupon.code, { quiet: true });
+    const discount = appliedCoupon && appliedCoupon.subtotal === total ? appliedCoupon.discount : 0;
+    $('#checkoutDiscountRow').hidden = !discount;
+    $('#checkoutDiscountCode').textContent = discount ? appliedCoupon.code : '';
+    $('#checkoutDiscount').textContent = discount ? `− ${money(discount)}` : '';
     $('#checkoutPageSubtotal').textContent = pendingProducts ? '—' : money(total);
     $('#checkoutBostaFee').textContent = money(DELIVERY_FEE);
-    $('#checkoutBostaTotal').textContent = pendingProducts ? '—' : money(total + DELIVERY_FEE);
+    $('#checkoutBostaTotal').textContent = pendingProducts ? '—' : money(total - discount + DELIVERY_FEE);
     syncCheckoutSubmit();
     const rows = cart.map(row => {
       const product = products.find(p => String(p.id) === String(row.id));
@@ -3877,6 +3905,35 @@
     });
     summary.replaceChildren(...rows);
   }
+
+  async function applyCoupon(rawCode, { quiet = false } = {}) {
+    const status = $('#checkoutCouponStatus');
+    const code = String(rawCode || '').trim().toUpperCase();
+    const subtotal = checkoutSubtotal;
+    if (!code) {
+      if (appliedCoupon && !quiet) status.textContent = I18N[currentLang].checkout_coupon_removed;
+      appliedCoupon = null;
+      updateCart();
+      return;
+    }
+    try {
+      const result = await window.RoohOrderSecurity.callSupaRpc(SUPABASE_URL, SUPABASE_ANON, 'check_coupon', { p_code: code, p_subtotal: subtotal });
+      if (subtotal !== checkoutSubtotal) return;
+      appliedCoupon = { code: result.code, discount: Number(result.discount) || 0, subtotal };
+      if (!quiet) status.textContent = I18N[currentLang].checkout_coupon_applied;
+    } catch (error) {
+      appliedCoupon = null;
+      status.textContent = I18N[currentLang][error?.code] || I18N[currentLang].COUPON_INVALID;
+    }
+    updateCart();
+  }
+
+  $('#checkoutCouponApply')?.addEventListener('click', () => applyCoupon($('#checkoutCoupon').value));
+  $('#checkoutCoupon')?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    applyCoupon(event.currentTarget.value);
+  });
 
   async function requestCheckout(input, options = {}) {
     const headers = { 'Content-Type': 'application/json' };
@@ -4872,7 +4929,8 @@
       try {
         serverOrder = await requestCheckout({
           action: 'checkout-place', requestId, cityId: governorate.value, districtId: district.value,
-          subtotal: checkoutSubtotal, fee: DELIVERY_FEE,
+          subtotal: checkoutSubtotal - (appliedCoupon?.subtotal === checkoutSubtotal ? appliedCoupon.discount : 0), fee: DELIVERY_FEE,
+          coupon: appliedCoupon?.code || null,
           name: validated.customer_name, phone: validated.phone, address: address.value, items: validated.items,
           whatsappOptIn: !$('#checkoutWhatsAppConsent').hidden && form.elements.whatsappOptIn.checked, language: currentLang,
         }, customerToken ? { accessToken: customerToken } : undefined);
@@ -4888,6 +4946,7 @@
           p_phone: validated.phone,
           p_address: validated.address,
           p_items: validated.items,
+          ...(appliedCoupon ? { p_coupon: appliedCoupon.code } : {}),
         };
         try {
           serverOrder = await window.RoohOrderSecurity.callSupaRpc(
@@ -4913,7 +4972,11 @@
       if (!serverOrder?.order_number) throw new Error('Missing server order confirmation');
       try { sessionStorage.removeItem('rou7-checkout-request'); } catch (_) {}
     } catch (err) {
-      if (err?.code === 'INSUFFICIENT_STOCK' || err?.code === 'INVALID_PRODUCT') {
+      if (String(err?.code || '').startsWith('COUPON_')) {
+        appliedCoupon = null;
+        $('#checkoutCouponStatus').textContent = I18N[currentLang][err.code] || I18N[currentLang].COUPON_INVALID;
+        updateCart();
+      } else if (err?.code === 'INSUFFICIENT_STOCK' || err?.code === 'INVALID_PRODUCT') {
         checkoutStockMessage = 'checkout_stock_error';
         $('#checkoutStockNotice').textContent = I18N[currentLang][checkoutStockMessage];
         await loadProductsFromSupa();
@@ -4953,6 +5016,8 @@
     });
 
     form.reset();
+    appliedCoupon = null;
+    $('#checkoutCouponStatus').textContent = '';
     checkoutStockMessage = '';
     $('#orderNumber').textContent = orderNumber;
     $('#orderTracking').textContent = serverOrder.trackingNumber || '';

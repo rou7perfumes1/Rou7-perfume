@@ -65,6 +65,8 @@ async function localBosta(req, res) {
   let body = '';
   for await (const chunk of req) body += chunk;
   req.body = body || undefined;
+  // Vercel adds the client IP; the checkout rate limit needs it.
+  req.headers['x-forwarded-for'] ||= req.socket.remoteAddress || '127.0.0.1';
   return bostaHandler(req, res);
 }
 

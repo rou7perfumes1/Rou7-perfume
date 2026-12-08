@@ -337,6 +337,15 @@ test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bost
   const finishCall = validService.calls.find(c => c.url.pathname.endsWith('/rooh_finish_bosta_checkout'));
   assert.equal(finishCall.headers.Authorization, anonBearer);
 
+  // Coupon: passed on to the order RPC as typed; a malformed code never reaches the database.
+  const couponService = checkoutFixture();
+  await couponService.run({ ...checkoutInput, coupon: 'TEN' }, customerJwt);
+  assert.equal(couponService.calls.find(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order).body.p_order.coupon, 'TEN');
+  assert.equal(placeCall.body.p_order.coupon, null);
+  const badCoupon = checkoutFixture();
+  assert.equal((await badCoupon.run({ ...checkoutInput, coupon: "TEN'; --" }, customerJwt)).body.code, 'COUPON_INVALID');
+  assert.ok(!badCoupon.calls.some(c => c.url.pathname.endsWith('/rooh_begin_bosta_checkout') && c.body?.p_order));
+
   // 2) Expired/rejected /auth/v1/user falls back cleanly to anon Bearer and still returns 200 order receipt
   const expiredService = checkoutFixture({ userStatus: 401 });
   const expiredRes = await expiredService.run(checkoutInput, 'Bearer expired-customer-jwt-token-12345');

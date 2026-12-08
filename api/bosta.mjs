@@ -215,6 +215,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       const codes = {
         CHECKOUT_SHIPPING_DISABLED: 503, INVALID_PHONE: 422, INVALID_COD: 422, RATE_LIMITED: 429,
         CHECKOUT_TOTAL_CHANGED: 409, INSUFFICIENT_STOCK: 409, NOT_IN_STOCK: 409, INVALID_PRODUCT: 409,
+        COUPON_INVALID: 422, COUPON_EXPIRED: 422, COUPON_MIN_SUBTOTAL: 422, COUPON_USED_UP: 422, COUPON_ALREADY_USED: 422,
       };
       if (Object.hasOwn(codes, message)) throw new RequestError(codes[message], message === 'NOT_IN_STOCK' ? 'INSUFFICIENT_STOCK' : message);
       throw new RequestError(503, 'CHECKOUT_SHIPPING_UNAVAILABLE');
@@ -278,6 +279,8 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     if (name.length < 2 || name.length > 120 || street.length < 6 || street.length > 400 ||
         !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 25) throw new RequestError(422, 'INVALID_ORDER');
     if (input.items.some(item => !orderSecurity.isValidQuantity(item?.qty))) throw new RequestError(422, 'INVALID_QUANTITY');
+    const coupon = text(input.coupon);
+    if (coupon && !/^[A-Za-z0-9_-]{1,30}$/.test(coupon)) throw new RequestError(422, 'COUPON_INVALID');
     const [location, pickup, verifiedAuth] = await Promise.all([
       destination(id(input.cityId), id(input.districtId)),
       resolvePickupLocation(key, text(env.BOSTA_PICKUP_LOCATION_ID)),
@@ -289,7 +292,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       ? (input.language === 'en' ? 'en_US' : 'ar')
       : null;
     const order = await checkoutRpc('rooh_begin_bosta_checkout', {
-      ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee,
+      ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee, coupon: coupon || null,
         whatsapp_language: whatsappLanguage },
     }, verifiedAuth || anonAuthorization);
     if (!order?.order_number) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');

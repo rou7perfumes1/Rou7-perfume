@@ -413,6 +413,10 @@
           <dt data-i18n="checkout_subtotal">إجمالي العطور</dt>
           <dd id="checkoutPageSubtotal"></dd>
         </div>
+        <div class="checkout-payment-row" id="checkoutDiscountRow" hidden>
+          <dt><span data-i18n="checkout_coupon_discount">خصم الكوبون</span> <bdi id="checkoutDiscountCode"></bdi></dt>
+          <dd id="checkoutDiscount"></dd>
+        </div>
         <div class="checkout-payment-row">
           <dt data-i18n="checkout_bosta_shipping">الشحن</dt>
           <dd id="checkoutBostaFee">١٠٠ ج.م</dd>
@@ -513,6 +517,14 @@
               <span data-i18n="checkout_whatsapp_consent">أوافق على مشاركة رقمي مع واتساب لاستلام تأكيد الطلب من رُوح.</span>
             </label>
           </div>
+          <div class="checkout-coupon">
+            <label for="checkoutCoupon" data-i18n="checkout_coupon_label">كود خصم (اختياري)</label>
+            <div class="checkout-coupon-row">
+              <input id="checkoutCoupon" name="coupon" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr">
+              <button class="button button-outline" type="button" id="checkoutCouponApply" data-i18n="checkout_coupon_apply">تطبيق</button>
+            </div>
+            <p id="checkoutCouponStatus" role="status"></p>
+          </div>
           <p id="checkoutFormFeedback" role="status"></p>
           <button class="button button-primary" type="submit" id="checkoutSubmit" form="checkoutForm"><span data-i18n="checkout_submit">تأكيد الطلب</span> <span class="arrow-icon" data-i18n="checkout_forward_arrow" aria-hidden="true">←</span></button>
         </form>
@@ -586,7 +598,7 @@
   <script src="customer-session.js" defer></script>
   <script src="utils.js?v=families" defer></script>
   <script src="privacy-utils.js" defer></script>
-  <script src="order-security.js" defer></script>
+  <script src="order-security.js?v=coupons" defer></script>
   <script src="perfume-i18n.js" defer></script>
   <script src="scent-pyramid.js" defer></script>
   <script src="analytics.js" defer></script>
@@ -595,7 +607,7 @@
   <script src="store-layout.js" defer></script>
   <script src="store-navigation.js" defer></script>
   <script src="location-search.js" defer></script>
-  <script src="app.js?v=families" defer></script>
+  <script src="app.js?v=coupons" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>
   <script src="liquid-glass.js" defer></script>
