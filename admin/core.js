@@ -142,7 +142,7 @@
     const nav = $('#nav');
     const link = (href, id, title, extra = {}) => h('a', { href, 'data-label': title, ...extra }, navIcon(id), h('span', { class: 'nav-label' }, title));
     nav.replaceChildren(
-      ...sections.filter(can).map(s => link(`#${s.id}`, s.id, s.title, { 'data-id': s.id })),
+      ...sections.filter(s => can(s) && !s.hidden).map(s => link(`#${s.id}`, s.id, s.title, { 'data-id': s.id })),
       isAdmin() ? link('/admin.html', 'old', 'اللوحة القديمة', { class: 'nav-old' }) : null,
     );
   }

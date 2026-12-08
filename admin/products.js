@@ -337,7 +337,6 @@
         marginBox,
       ),
       familyPanel,
-      categories.length ? h('section', { class: 'panel glass' }, h('h2', {}, 'التقسيمات'), h('div', { class: 'cat-list' }, orderedCats)) : null,
       h('div', { class: 'sticky-save glass' }, error, saveBtn),
     );
 

@@ -82,7 +82,8 @@
 
   // ── Categories ──────────────────────────────────────────────────────
   register({
-    id: 'categories', title: 'التقسيمات', icon: '◫',
+    // Hidden from the menu (owner, 2026-12-08): the store has no category filter now. #categories still opens it.
+    id: 'categories', title: 'التقسيمات', icon: '◫', hidden: true,
     async render(page, [id]) {
       const all = await api('categories?select=*,product_categories(count)&order=sort_order,name_ar');
       if (id) return categoryForm(page, all, id === 'new' ? null : all.find(c => c.id === id));
