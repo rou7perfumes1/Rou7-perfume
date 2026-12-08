@@ -177,6 +177,13 @@
         </div>
         <button type="button" id="searchClose" class="search-close-btn" aria-label="إغلاق البحث" data-navigation-label="closeSearch">×</button>
       </div>
+      <div class="collection-refine" id="collectionRefine" role="group" aria-label="تصفية العطور">
+        <select id="refineCategory" class="collection-brand-select" data-refine="cat" aria-label="القسم" hidden></select>
+        <select id="refineFamily" class="collection-brand-select" data-refine="family" aria-label="العائلة العطرية" hidden></select>
+        <select id="refineType" class="collection-brand-select" data-refine="type" aria-label="التركيز" hidden></select>
+        <select id="refineSize" class="collection-brand-select" data-refine="size" aria-label="الحجم" hidden></select>
+        <select id="refinePrice" class="collection-brand-select" data-refine="price" aria-label="السعر" hidden></select>
+      </div>
       <div class="search-live-dropdown" id="searchLiveDropdown" hidden>
         <div class="search-live-header" id="searchLiveHeader"></div>
         <div class="search-live-list" id="searchLiveList"></div>
@@ -245,13 +252,6 @@
           <button class="filter" data-filter="men" data-i18n="filter_men">رجالي</button>
           <button class="filter" data-filter="unisex" data-i18n="filter_unisex">للجنسين</button>
           <button class="filter" data-filter="decants" data-i18n="filter_decants">تقسيمات</button>
-        </div>
-        <div class="collection-refine" id="collectionRefine">
-          <select id="refineCategory" class="collection-brand-select" data-refine="cat" aria-label="القسم" hidden></select>
-          <select id="refineFamily" class="collection-brand-select" data-refine="family" aria-label="العائلة العطرية" hidden></select>
-          <select id="refineType" class="collection-brand-select" data-refine="type" aria-label="التركيز" hidden></select>
-          <select id="refineSize" class="collection-brand-select" data-refine="size" aria-label="الحجم" hidden></select>
-          <select id="refinePrice" class="collection-brand-select" data-refine="price" aria-label="السعر" hidden></select>
         </div>
         <div class="collection-actions">
           <div class="collection-brand-wrap" id="brands">

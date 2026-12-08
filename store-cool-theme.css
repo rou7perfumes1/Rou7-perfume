@@ -2805,7 +2805,7 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 }
 .card-decant-pill[hidden] { display: none; }
 #pdpDecantNote { margin: 0 8px; vertical-align: middle; }
-/* Shop refine filters: category, scent family, concentration, size, price */
+/* Refine filters in the header search bar: category, scent family, concentration, size, price */
 .collection-refine {
   display: flex;
   flex-wrap: wrap;
@@ -2813,7 +2813,7 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
   width: 100%;
 }
 .collection-refine:not(:has(select:not([hidden]))) { display: none; }
-.collection-refine select { flex: 1 1 150px; max-width: 220px; }
+.collection-refine select { flex: 1 1 140px; min-height: 38px; }
 .collection-refine select[hidden] { display: none; }
 
 /* Category page: links to the parent and sub-categories */
@@ -2836,3 +2836,6 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 }
 .shop-subcategory:hover { background: #fff; border-color: var(--cool-teal); }
 .shop-subcategory:focus-visible { outline: 2px solid var(--cool-teal); outline-offset: 2px; }
+
+/* The live results box kept showing empty: its display rule overrode [hidden] */
+.search-live-dropdown[hidden] { display: none !important; }

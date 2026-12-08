@@ -1748,12 +1748,18 @@
   $$('[data-refine]').forEach(sel => sel.addEventListener('change', () => {
     const key = sel.dataset.refine;
     refine[key] = sel.value;
-    if (storePage === 'shop') {
-      const url = new URL(location.href);
-      if (sel.value) url.searchParams.set(key, sel.value);
-      else url.searchParams.delete(key);
-      history.replaceState(history.state, '', url);
+    // Outside the shop, a filter picked in the search bar opens the shop with it applied.
+    if (storePage !== 'shop') {
+      const params = new URLSearchParams({ page: 'shop' });
+      for (const [name, value] of Object.entries(refine)) if (value) params.set(name, value);
+      const href = `index.html?${params}#collection`;
+      location.assign(storeLayout?.previewHref(href, storeLayoutPreview) || href);
+      return;
     }
+    const url = new URL(location.href);
+    if (sel.value) url.searchParams.set(key, sel.value);
+    else url.searchParams.delete(key);
+    history.replaceState(history.state, '', url);
     renderProducts();
   }));
 
@@ -3390,9 +3396,10 @@
   }
 
   function renderProducts() {
+    const catalog = products.filter(product => !product.name.startsWith('__system_') && product.in_stock !== false);
+    renderRefineControls(catalog); // they live in the header search bar, on every page
     if (!['home', 'shop', 'brands'].includes(storePage)) return;
     const t = I18N[currentLang];
-    const catalog = products.filter(product => !product.name.startsWith('__system_') && product.in_stock !== false);
     const { brandMap, byProduct } = catalogBrands(catalog);
     const activeBrandsList = Array.from(brandMap.values());
     if (storePage !== 'shop') renderBrandCards(activeBrandsList);
@@ -3408,7 +3415,6 @@
     const activeCategory = refine.cat ? categories.find(c => c.slug === refine.cat) : null;
     const categoryIds = activeCategory ? categoryWithDescendants(categories, activeCategory.id) : null;
     if (storePage === 'shop') renderCategoryHeading(activeCategory, Boolean(selectedBrand));
-    renderRefineControls(catalog);
 
     const brandSel = $('#collectionBrandFilter');
     if (brandSel) {
