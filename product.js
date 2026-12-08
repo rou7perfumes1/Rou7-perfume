@@ -1399,13 +1399,13 @@
     if (drawerCount) drawerCount.textContent = `(${currentLang === 'ar' ? arabicDigits(totalCount) : totalCount})`;
 
     if (!cart.length) {
-      if (cartEmpty) cartEmpty.style.display = 'flex';
+      if (cartEmpty) cartEmpty.classList.add('show');
       if (cartSummary) cartSummary.style.display = 'none';
       if (cartItems) cartItems.innerHTML = '';
       return;
     }
 
-    if (cartEmpty) cartEmpty.style.display = 'none';
+    if (cartEmpty) cartEmpty.classList.remove('show');
     // Block, not flex: total, button and note stack like the home page cart
     if (cartSummary) cartSummary.style.display = 'block';
     if (cartTotal) cartTotal.textContent = money(totalPrice);
