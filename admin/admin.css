@@ -60,7 +60,7 @@ a { color: var(--ink); }
   min-height: 42px;
 }
 .btn:hover { border-color: rgba(255, 255, 255, .42); }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 8px 20px rgba(79, 134, 247, .35); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(10, 7, 4, .3); }
 .btn.primary:hover { background: var(--primary-hover); }
 .btn.ghost { background: transparent; }
 .btn.small { min-height: 34px; padding: .3rem .8rem; font-size: .9rem; }
@@ -109,7 +109,7 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 }
 .nav a:hover::after, .nav a:focus-visible::after { opacity: 1; }
 .nav a:hover { background: var(--hover); }
-.nav a[aria-current="page"] { background: var(--primary); color: #fff; box-shadow: 0 8px 20px rgba(79, 134, 247, .45); }
+.nav a[aria-current="page"] { background: var(--primary); color: #fff; box-shadow: 0 6px 16px rgba(10, 7, 4, .3); }
 .nav .nav-old { margin-top: 6px; color: var(--muted); }
 html.cool-liquid :is(.topbar, .nav) {
   backdrop-filter: var(--cool-lens, blur(0px)) blur(18px) saturate(160%);
@@ -289,7 +289,7 @@ html.cool-liquid :is(.topbar, .nav) {
 .board-card { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--field); border: 1px solid var(--line); text-decoration: none; color: inherit; }
 .board-card:hover { border-color: rgba(255, 255, 255, .42); background: var(--hover); }
 .board-card .card-foot { display: flex; justify-content: space-between; gap: 8px; }
-.board-card.fresh { border-color: var(--mint); background: rgba(94, 224, 168, .16); box-shadow: 0 0 18px rgba(94, 224, 168, .35); animation: fresh-order 1.6s ease-out 1; }
+.board-card.fresh { border-color: var(--mint); background: rgba(94, 224, 168, .16); animation: fresh-order 1.6s ease-out 1; }
 @keyframes fresh-order { from { background: rgba(94, 224, 168, .45); } to { background: rgba(94, 224, 168, .16); } }
 @media (max-width: 860px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
