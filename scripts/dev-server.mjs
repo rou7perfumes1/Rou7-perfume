@@ -30,17 +30,24 @@ export function toLocal(text) {
 
 // /api/bosta runs the real handler: database calls go to the local Supabase, Bosta itself is faked here.
 // Every shipment "created" locally is only printed to this console; nothing reaches Bosta.
+// Local stand-in for Bosta's governorate list, with a made-up price per governorate.
+const FAKE_CITIES = [
+  ['Cairo', 'القاهرة', 85], ['Giza', 'الجيزة', 85], ['Alexandria', 'الإسكندرية', 95], ['Qalyubia', 'القليوبية', 90],
+  ['Sharqia', 'الشرقية', 95], ['Dakahlia', 'الدقهلية', 95], ['Gharbia', 'الغربية', 95], ['Monufia', 'المنوفية', 95],
+  ['Beheira', 'البحيرة', 95], ['Kafr El Sheikh', 'كفر الشيخ', 100], ['Damietta', 'دمياط', 100], ['Port Said', 'بورسعيد', 100],
+  ['Ismailia', 'الإسماعيلية', 100], ['Suez', 'السويس', 100], ['Fayoum', 'الفيوم', 105], ['Beni Suef', 'بني سويف', 105],
+  ['Minya', 'المنيا', 110], ['Asyut', 'أسيوط', 115], ['Sohag', 'سوهاج', 115], ['Qena', 'قنا', 120], ['Luxor', 'الأقصر', 120],
+  ['Aswan', 'أسوان', 125], ['Red Sea', 'البحر الأحمر', 130], ['Matrouh', 'مطروح', 130], ['New Valley', 'الوادي الجديد', 140],
+  ['North Sinai', 'شمال سيناء', 140], ['South Sinai', 'جنوب سيناء', 135],
+];
 const FAKE_BOSTA = {
-  '/cities': { success: true, data: { list: [
-    { _id: 'localCairo', name: 'Cairo', nameAr: 'القاهرة', dropOffAvailability: true },
-    { _id: 'localGiza', name: 'Giza', nameAr: 'الجيزة', dropOffAvailability: true },
-  ] } },
+  '/cities': { success: true, data: { list: FAKE_CITIES.map(([name, nameAr], i) => (
+    { _id: i < 2 ? ['localCairo', 'localGiza'][i] : 'local' + name.replace(/ /g, ''), name, nameAr, dropOffAvailability: true })) } },
   '/districts': { success: true, data: [
     { districtId: 'localNasrCity', districtName: 'Nasr City', districtOtherName: 'مدينة نصر', dropOffAvailability: true },
     { districtId: 'localMaadi', districtName: 'Maadi', districtOtherName: 'المعادي', dropOffAvailability: true },
   ] },
   '/pickup-locations': { success: true, data: [{ _id: 'localPickup', isDefault: true, address: { city: { name: 'Cairo' } } }] },
-  '/pricing/shipment/calculator': { success: true, data: { priceAfterVat: 85 } },
 };
 let fakeDeliveries = 0;
 async function localFetch(url, options = {}) {
@@ -52,6 +59,10 @@ async function localFetch(url, options = {}) {
   if (target.hostname !== 'app.bosta.co') throw new Error(`dev server blocks ${target.hostname}`);
   const path = target.pathname.replace('/api/v2', '');
   let data = FAKE_BOSTA[path.endsWith('/districts') ? '/districts' : path];
+  if (path === '/pricing/shipment/calculator') {
+    const city = FAKE_CITIES.find(([name]) => name === target.searchParams.get('dropOffCity'));
+    data = { success: true, data: { priceAfterVat: city ? city[2] : 85 } };
+  }
   if (path === '/deliveries' && options.method === 'POST') {
     fakeDeliveries += 1;
     console.log('[fake bosta] shipment payload:', options.body);

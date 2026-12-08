@@ -48,6 +48,7 @@
           city,
           fee: h('input', { type: 'number', min: '0', max: '1000', step: '1', value: own?.fee ?? '', placeholder: `${Number(base)} (العادي)`, 'aria-label': `سعر شحن ${city.name}` }),
           active: h('input', { type: 'checkbox', checked: own?.is_active !== false, 'aria-label': `بنوصل ${city.name}` }),
+          quote: h('td', { 'data-label': 'سعر بوسطة', class: 'muted' }, Array.isArray(directory) ? '…' : '—'),
         };
       });
       defaultInput.addEventListener('input', () => rows.forEach(r => { r.fee.placeholder = `${defaultInput.value || 0} (العادي)`; }));
@@ -62,9 +63,10 @@
           Array.isArray(directory) ? null : h('p', { class: 'muted' }, `قايمة بوسطة مش متاحة دلوقتي (${directory.error}). دي المحافظات المتسجلة بس.`),
           cities.length
             ? h('table', { class: 'sizes-table' },
-              h('thead', {}, h('tr', {}, ['المحافظة', 'سعر خاص (جنيه)', 'بنوصل لها'].map(t => h('th', { scope: 'col' }, t)))),
+              h('thead', {}, h('tr', {}, ['المحافظة', 'سعر بوسطة (استرشادي)', 'سعر خاص (جنيه)', 'بنوصل لها'].map(t => h('th', { scope: 'col' }, t)))),
               h('tbody', {}, rows.map(r => h('tr', {},
                 h('td', { 'data-label': 'المحافظة' }, r.city.name),
+                r.quote,
                 h('td', { 'data-label': 'سعر خاص' }, r.fee),
                 h('td', { 'data-label': 'بنوصل لها' }, h('label', { class: 'check' }, r.active, 'أيوه'))))))
             : h('p', { class: 'muted' }, 'مفيش محافظات لسه.')),
@@ -90,6 +92,13 @@
       });
 
       page.append(h('div', { class: 'page-head' }, h('h1', {}, 'الشحن')), form);
+
+      // Bosta's own price from the pickup city (prepaid, normal size), only as a guide for the fees above.
+      if (Array.isArray(directory)) {
+        bosta({ action: 'city-quotes' }).then(({ quotes }) => rows.forEach(r => {
+          r.quote.textContent = quotes?.[r.city.id] == null ? '—' : money(quotes[r.city.id]);
+        }), () => rows.forEach(r => { r.quote.textContent = '—'; }));
+      }
     },
   });
 })(typeof window === 'undefined' ? null : window);

@@ -462,6 +462,16 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
         if (input.action === 'connection') return output(res, 200, { connected: true });
         return output(res, 200, { cities: await cities() });
       }
+      if (input.action === 'city-quotes') {
+        // Read-only reference prices for the shipping page: one calculator call per governorate, 5 at a time.
+        const [pickup, list] = await Promise.all([resolvePickupLocation(key, pickupId), cities()]);
+        const quotes = {};
+        for (let i = 0; i < list.length; i += 5) {
+          await Promise.all(list.slice(i, i + 5).map(city => estimate(key, pickup, city, 0)
+            .then(cents => { quotes[city.id] = cents / 100; }, () => { quotes[city.id] = null; })));
+        }
+        return output(res, 200, { quotes });
+      }
       if (input.action === 'districts') return output(res, 200, { districts: await districts(input.cityId) });
       if (!['quote', 'create'].includes(input.action)) throw new RequestError(400, 'INVALID_REQUEST');
 

@@ -442,3 +442,15 @@ test('an order being packed can still get its Bosta shipment', async () => {
   service.order.bosta_state = null;
   assert.equal((await service.run(form)).body.code, 'CONFIRM_ORDER_FIRST');
 });
+
+test('city reference quotes price every governorate from the pickup city without booking', async () => {
+  const service = fixture();
+  assert.deepEqual(await service.run({ action: 'city-quotes' }), { status: 200, body: { quotes: { 'city-1': 57 } } });
+  const carrier = service.calls.find(call => call.url.pathname === '/api/v2/pricing/shipment/calculator');
+  assert.equal(carrier.url.searchParams.get('cod'), '0');
+  assert.equal(service.deliveries().length, 0);
+  assert.deepEqual(await fixture({ quote: { priceBeforeVat: 50 } }).run({ action: 'city-quotes' }), {
+    status: 200, body: { quotes: { 'city-1': null } },
+  });
+  assert.equal((await fixture({ admin: false }).run({ action: 'city-quotes' })).status, 403);
+});
