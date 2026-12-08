@@ -86,7 +86,7 @@
       let row = key && byOrder.get(key);
       if (!row) {
         row = { kind: m.kind, title: key ? m.order_number : (m.products?.name || m.packaging_items?.name || '—'),
-          order_id: m.order_id || null, note: m.note || '', at: m.created_at, ml: 0, units: 0, cost: 0, count: 0, lines: [] };
+          order_id: m.order_id || null, note: m.note || '', at: m.created_at, ml: 0, units: 0, cost: 0, count: 0 };
         rows.push(row);
         if (key) byOrder.set(key, row);
       }
@@ -94,8 +94,6 @@
       row.units += Math.abs(Number(m.qty_units) || 0);
       row.cost = Math.round((row.cost + Number(m.cost || 0)) * 100) / 100;
       row.count += 1;
-      row.lines.push({ name: m.products?.name || m.packaging_items?.name || '—', ml: Math.abs(Number(m.qty_ml) || 0),
-        units: Math.abs(Number(m.qty_units) || 0), cost: Number(m.cost || 0) });
     }
     return rows;
   }
@@ -227,20 +225,16 @@
         tile('اشتريت', stats.added)),
       h('h3', {}, 'تكلفة اللي خرج كل يوم'),
       costChart(stats.days),
-      h('h3', {}, 'آخر الحركات'),
-      // Each row opens to its lines; the order number inside links to the order.
-      rows.length ? h('ul', { class: 'move-list' }, rows.map(r => h('li', {}, h('details', {},
-        h('summary', {},
+      // The list is folded by default: the totals and the chart above are the summary.
+      rows.length ? h('details', { class: 'move-fold' },
+        h('summary', {}, h('span', {}, 'آخر الحركات'), h('span', { class: 'muted small' }, `${rows.length.toLocaleString('ar-EG')} حركة`)),
+        h('ul', { class: 'move-list' }, rows.map(r => h('li', {},
           h('span', { class: `pill ${r.kind === 'sale' ? '' : r.kind === 'restore' ? 'returned' : 'delivered'}` }, MOVE[r.kind] || r.kind),
           h('span', { class: 'move-what' },
-            h('strong', {}, r.title),
-            h('span', { class: 'muted small' }, [r.order_id ? `${r.count.toLocaleString('ar-EG')} صنف` : '', amount(r)].filter(Boolean).join('، '))),
+            r.order_id ? h('a', { href: `#orders/${r.order_id}` }, r.title) : h('strong', {}, r.title),
+            h('span', { class: 'muted small' }, [r.order_id ? `${r.count.toLocaleString('ar-EG')} صنف` : '', amount(r), r.note].filter(Boolean).join('، '))),
           h('span', { class: 'num' }, money(r.cost)),
-          h('span', { class: 'muted small' }, dateTime(r.at))),
-        h('div', { class: 'move-lines' },
-          h('ul', {}, r.lines.map(l => h('li', {}, h('span', {}, l.name), h('span', { class: 'muted small' }, amount(l)), h('span', { class: 'num' }, money(l.cost))))),
-          r.note ? h('p', { class: 'muted small' }, r.note) : null,
-          r.order_id ? h('a', { class: 'btn small ghost', href: `#orders/${r.order_id}` }, `افتح الطلب ${r.title}`) : null)))))
+          h('span', { class: 'muted small' }, dateTime(r.at))))))
         : h('p', { class: 'empty' }, 'مفيش حركة في آخر 30 يوم.'),
     );
   }
