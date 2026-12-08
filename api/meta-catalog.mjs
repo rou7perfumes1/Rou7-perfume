@@ -226,11 +226,29 @@ function isProductAvailable(product, unpacked) {
   return true;
 }
 
-function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTargetId, brandsList, rootDir }) {
+// One catalog item per size, with the same content id the store sends to Meta for that size.
+// The base size keeps the product id, so existing catalog items and ad history stay linked.
+function buildXmlItems(args) {
+  const id = String(args.product.id).trim();
+  const variants = Array.isArray(args.product.variants) ? args.product.variants : [];
+  const sizes = variants.length ? unpackProduct(args.product).sizes || [] : [];
+  const items = sizes.map((size, sizeIndex) => {
+    const variant = variants.find(v => String(v?.label ?? '').trim() === String(size?.size ?? '').trim());
+    const itemId = String(variant?.meta_content_id ?? '');
+    if (!CATALOG_ID_PATTERN.test(itemId)) return null;
+    const sizeName = Number(variant.size_ml) > 0 ? `${Number(variant.size_ml)} ml` : cleanPlainText(variant.label);
+    return { sizeIndex, itemId, sizeName };
+  }).filter(Boolean);
+  if (!items.length) return buildXmlItem({ ...args, itemId: id, sizeIndex: 0 });
+  return items.map(item => buildXmlItem({ ...args, ...item, groupId: items.length > 1 ? id : '' })).join('\n');
+}
+
+function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTargetId, brandsList, rootDir, itemId, sizeIndex, sizeName = '', groupId = '' }) {
   const id = String(product.id).trim();
   const unpacked = unpackProduct(product);
-  const title = resolveTitle(product);
-  const description = resolveDescription(meta, plainNotes, unpacked, title);
+  const baseTitle = resolveTitle(product);
+  const title = sizeName && itemId !== id ? clampText(`${baseTitle} ${sizeName}`, 150) : baseTitle;
+  const description = resolveDescription(meta, plainNotes, unpacked, baseTitle);
   const link = `${STORE_URL}/product.html?id=${encodeURIComponent(id)}`;
   const imageSources = collectImageSources(product, unpacked, rootDir);
   const primaryImageLink = imageSources.length
@@ -241,7 +259,7 @@ function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTarget
     .map((_, idx) => `${STORE_URL}/catalog-image/${encodeURIComponent(id)}.jpg?idx=${idx + 1}`);
 
   const availability = isProductAvailable(product, unpacked) ? 'in stock' : 'out of stock';
-  const pricing = computeProductPrice(product, campaignData, 0, 'en', { spotlightTargetId });
+  const pricing = computeProductPrice(product, campaignData, sizeIndex, 'en', { spotlightTargetId });
   const originalPrice = Number.isFinite(Number(pricing.originalPrice)) && Number(pricing.originalPrice) >= 0
     ? Number(pricing.originalPrice)
     : 0;
@@ -254,7 +272,8 @@ function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTarget
 
   const lines = [
     '    <item>',
-    `      <g:id>${xmlEscape(id)}</g:id>`,
+    `      <g:id>${xmlEscape(itemId)}</g:id>`,
+    ...(groupId ? [`      <g:item_group_id>${xmlEscape(groupId)}</g:item_group_id>`, `      <g:size>${xmlEscape(sizeName)}</g:size>`] : []),
     `      <g:title>${xmlEscape(title)}</g:title>`,
     `      <g:description>${xmlEscape(description)}</g:description>`,
     `      <g:link>${xmlEscape(link)}</g:link>`,
@@ -285,7 +304,7 @@ function buildCatalogXml({ rawCatalog, announcements, brands, rootDir }) {
   const brandsList = Array.isArray(brands) ? brands : DEFAULT_BRANDS;
   const spotlightTargetId = resolveSpotlightTargetId(cleanProducts, campaignData);
 
-  const itemXmlBlocks = scrubbedEntries.map(entry => buildXmlItem({
+  const itemXmlBlocks = scrubbedEntries.map(entry => buildXmlItems({
     ...entry,
     campaignData,
     spotlightTargetId,

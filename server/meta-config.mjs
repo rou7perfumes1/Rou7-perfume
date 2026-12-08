@@ -115,7 +115,7 @@ function buildPurchaseContent(items) {
       continue;
     }
 
-    const itemId = String(item.id ?? '').trim();
+    const itemId = String(item.meta_content_id || item.id || '').trim();
     if (!itemId || item.is_custom_box || /^gift_tier_/i.test(itemId)) continue;
 
     uniqueIds.add(itemId);

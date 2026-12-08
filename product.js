@@ -735,7 +735,7 @@
       const defaultPricing = currentSelectedSizeIndex === 0 ? activePricing : computeProductPrice(p, campaignSettings, 0);
       window.RoohAnalytics?.trackProductView?.(String(p.id), p.name, defaultPricing.price);
       window.RoohMeta?.trackViewContent?.({
-        id: String(p.id),
+        id: metaContentId(p, d.sizes[0]?.size),
         name: prodName,
         category: p.category || '',
         price: defaultPricing.price,
@@ -1381,7 +1381,7 @@
     window.RoohAnalytics?.trackAddToCart?.(String(p.id), p.name, pricing.price, normalizedQty);
     const metaName = currentLang === 'en' ? (p.latin || p.name) : p.name;
     window.RoohMeta?.trackAddToCart?.({
-      id: String(p.id),
+      id: metaContentId(p, chosenSize),
       name: metaName,
       category: p.category || '',
       price: pricing.price,

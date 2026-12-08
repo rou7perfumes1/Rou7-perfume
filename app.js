@@ -4036,7 +4036,7 @@
     const addedName = currentLang === 'en' ? (product.latin || product.name) : product.name;
     window.RoohAnalytics?.trackAddToCart?.(String(product.id), product.name, addedUnitPrice, 1);
     window.RoohMeta?.trackAddToCart?.({
-      id: String(product.id),
+      id: metaContentId(product, sizeIndex === null ? '' : d.sizes[sizeIndex]?.size),
       name: addedName,
       category: product.category || '',
       price: addedUnitPrice,
@@ -5078,7 +5078,11 @@
     $('#checkoutDelivery').append(checkout);
     $('#checkoutActions').append($('#checkoutSubmit'));
     if (!storeLayoutPreview && cart.length) {
-      const checkoutItems = cart.map(row => ({ ...row, price: Number(resolveCartItemPricing(row).price || 0) }));
+      const checkoutItems = cart.map(row => ({
+        ...row,
+        price: Number(resolveCartItemPricing(row).price || 0),
+        meta_content_id: metaContentId(products.find(item => String(item.id) === String(row.id)), row.selectedSize),
+      }));
       const cartValue = checkoutItems.reduce((sum, item) => sum + item.price * Math.max(1, Math.trunc(Number(item.qty) || 1)), 0);
       window.RoohAnalytics?.trackCheckoutVisit?.(cartValue, cart.length);
       window.RoohMeta?.trackCheckoutPageLoad?.({ value: Number(cartValue.toFixed(2)), items: checkoutItems });

@@ -216,3 +216,13 @@ test('shop refine filters: category tree, family, concentration, size, price and
   assert.equal(matchesRefine(product, { ...none, price: '4000-' }, 4000, null), true);
   assert.equal(unpackProduct({ notes: JSON.stringify({ sizes: [{ size: '5 مل', price: 1 }] }) }).sizes.length, 1, 'no variants field: unchanged');
 });
+
+test('metaContentId sends the size variant id and falls back to the product id', () => {
+  const { metaContentId } = require('../utils.js');
+  const p = { id: 'p1', variants: [{ label: 'إزازة كاملة', meta_content_id: 'p1' }, { label: '10 مل', meta_content_id: 'p1_10ml' }] };
+  assert.equal(metaContentId(p, '10 مل'), 'p1_10ml');
+  assert.equal(metaContentId(p, 'إزازة كاملة'), 'p1');
+  assert.equal(metaContentId(p, '30 مل'), 'p1', 'unknown size keeps the product id');
+  assert.equal(metaContentId({ id: 'p2' }, '10 مل'), 'p2', 'old catalog without variants');
+  assert.equal(metaContentId(undefined, ''), '');
+});

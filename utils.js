@@ -285,6 +285,13 @@ function activeSizes(p, sizes) {
   return sizes.filter(s => labels.has(String(s?.size ?? '').trim()));
 }
 
+// Meta knows each size by its variant's content id; the base size keeps the product id.
+function metaContentId(p, sizeLabel) {
+  const label = String(sizeLabel ?? '').trim();
+  const variant = Array.isArray(p?.variants) ? p.variants.find(v => String(v?.label ?? '').trim() === label) : null;
+  return String(variant?.meta_content_id || p?.id || '');
+}
+
 const PRICE_BANDS = ['0-1000', '1000-2500', '2500-4000', '4000-'];
 
 function productFacets(p) {
@@ -781,6 +788,7 @@ if (typeof module !== 'undefined' && module.exports) {
     productFacets,
     categoryWithDescendants,
     matchesRefine,
+    metaContentId,
     PRICE_BANDS,
     computeProductPrice,
     buildProductPricing,

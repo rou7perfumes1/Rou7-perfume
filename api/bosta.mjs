@@ -1,8 +1,9 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
 import { BEARER_TOKEN, isAdminUser, whatsappConfig } from '../server/notification-config.mjs';
+import { STORE_URL } from '../server/meta-config.mjs';
 
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
@@ -47,16 +48,26 @@ function id(value) {
   return result;
 }
 
-function orderItems(value) {
+// What the courier sees on the airway bill: each line by name, size and count.
+function packageDetails(value) {
+  let items;
   try {
-    const items = typeof value === 'string' ? JSON.parse(value) : value;
+    items = typeof value === 'string' ? JSON.parse(value) : value;
     if (!Array.isArray(items) || !items.length) throw new Error();
-    const quantities = items.map(item => Number(item?.qty));
-    if (quantities.some(qty => !Number.isSafeInteger(qty) || qty <= 0)) throw new Error();
-    return quantities.reduce((sum, qty) => sum + qty, 0);
+    if (items.some(item => !Number.isSafeInteger(Number(item?.qty)) || Number(item.qty) <= 0)) throw new Error();
   } catch {
     throw new RequestError(422, 'INVALID_ORDER');
   }
+  const lines = items.map(item => {
+    const name = text(item.latin) || text(item.name) || 'Perfume';
+    const label = item.is_custom_box ? `Gift box ${name}` : [name, text(item.selectedSize)].filter(Boolean).join(' ');
+    return `${label} x${Number(item.qty)}`;
+  });
+  const description = `Rou7: ${lines.join(', ')}`;
+  return {
+    description: description.length > 200 ? `${description.slice(0, 197)}...` : description,
+    itemsCount: items.reduce((sum, item) => sum + Number(item.qty), 0),
+  };
 }
 
 function egyptianPhone(value) {
@@ -92,7 +103,7 @@ function deliveryPayload(order, input, location, pickupId) {
     specs: {
       packageType: 'Parcel',
       size: input.packageType,
-      packageDetails: { description: 'Rou7 Perfume', itemsCount: orderItems(order.items) },
+      packageDetails: packageDetails(order.items),
     },
     cod,
     businessReference,
@@ -174,6 +185,25 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
 
   const anonAuthorization = `Bearer ${constants.SUPABASE_ANON}`;
   const checkoutSecret = key => createHmac('sha256', key).update('rou7-bosta-checkout-v1').digest('hex');
+  // Bosta sends this back in the Authorization header of every status webhook; derived, so no extra env var.
+  const webhookSecret = key => createHmac('sha256', key).update('rou7-bosta-webhook-v1').digest('hex');
+
+  async function webhook(req, input) {
+    const key = text(env.BOSTA_API_KEY);
+    const given = Buffer.from(text(req.headers.authorization));
+    const expected = Buffer.from(`Bearer ${key ? webhookSecret(key) : ''}`);
+    if (!key || given.length !== expected.length || !timingSafeEqual(given, expected)) throw new RequestError(401, 'SIGN_IN_REQUIRED');
+    const trackingNumber = String(input?.trackingNumber ?? '');
+    const state = Number(input?.state);
+    if (!TRACKING_NUMBER.test(trackingNumber) || !Number.isSafeInteger(state) || state < 0 || state > 999) {
+      throw new RequestError(422, 'INVALID_REQUEST');
+    }
+    const result = await database(anonAuthorization, 'rpc/rooh_bosta_webhook_update', { method: 'POST', body: {
+      p_secret: checkoutSecret(key), p_tracking: trackingNumber, p_state: state, p_type: text(input?.type).slice(0, 40) || null,
+    } });
+    if (!result.ok) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
+    return { updated: result.data === true };
+  }
 
   async function checkoutRpc(name, body, authorization = anonAuthorization) {
     let result = await database(authorization, `rpc/${name}`, { method: 'POST', body });
@@ -283,7 +313,11 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
   async function book(order, input, location, pickup, key, record) {
     let created;
     try {
-      const payload = deliveryPayload(order, input, location, pickup?._id);
+      const payload = {
+        ...deliveryPayload(order, input, location, pickup?._id),
+        webhookUrl: `${STORE_URL}/api/bosta?webhook=1`,
+        webhookCustomHeaders: { Authorization: `Bearer ${webhookSecret(key)}` },
+      };
       created = await request(BOSTA_API + '/deliveries?apiVersion=1', {
         method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: payload,
       });
@@ -351,6 +385,13 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       input = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     } catch {
       return output(res, 400, { code: 'INVALID_REQUEST' });
+    }
+    if (new URL(req.url || '/', 'https://rou7.invalid').searchParams.get('webhook') === '1') {
+      try {
+        return output(res, 200, await webhook(req, input));
+      } catch (error) {
+        return output(res, error instanceof RequestError ? error.status : 502, { code: error instanceof RequestError ? error.code : 'SHIPPING_UNAVAILABLE' });
+      }
     }
     if (input && ['checkout-place', 'checkout-quote'].includes(input.action)) {
       try {

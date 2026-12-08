@@ -207,7 +207,7 @@
         continue;
       }
 
-      const pid = sanitizeId(item.id);
+      const pid = sanitizeId(item.meta_content_id || item.id);
       if (!pid || item.is_custom_box || /^gift_tier_/i.test(pid)) continue;
       if (!seen.has(pid) && ids.length < 50) {
         seen.add(pid);

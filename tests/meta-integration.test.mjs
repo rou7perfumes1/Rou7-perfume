@@ -105,7 +105,8 @@ test('buildMetaPurchasePayload builds deduplicated subtotal-only Purchase event 
     created_at: new Date(nowMs - 15 * 1000).toISOString(),
     items: [
       { id: prodA, qty: 2, price: 500 },
-      { id: prodA, qty: 1, price: 250 },
+      // a decant size: Meta knows it by its variant content id
+      { id: prodA, meta_content_id: `${prodA}_10ml`, qty: 1, price: 250 },
       { id: 'gift_tier_2', is_custom_box: true, perfume_ids: [prodB, prodC, ''], qty: 1, price: 600 },
       { id: '', qty: 1, price: 100 },
     ],
@@ -130,11 +131,11 @@ test('buildMetaPurchasePayload builds deduplicated subtotal-only Purchase event 
   assert.equal(payload.custom_data.value, 1850);
   assert.equal(payload.custom_data.order_id, 'RO-100001');
   assert.equal(payload.custom_data.content_type, 'product');
-  assert.deepEqual(payload.custom_data.content_ids, [prodA, prodB, prodC]);
+  assert.deepEqual(payload.custom_data.content_ids, [prodA, `${prodA}_10ml`, prodB, prodC]);
   assert.equal(payload.custom_data.num_items, 5);
   assert.deepEqual(payload.custom_data.contents, [
     { id: prodA, quantity: 2, item_price: 500 },
-    { id: prodA, quantity: 1, item_price: 250 },
+    { id: `${prodA}_10ml`, quantity: 1, item_price: 250 },
     { id: prodB, quantity: 1 },
     { id: prodC, quantity: 1 },
   ]);
@@ -2020,4 +2021,33 @@ test('admin.js isolates partial Meta/WhatsApp status errors and never falsely ma
   assert.equal(execFallbackAdmin.getNode('#copyMetaCatalogUrlBtn').textContent, '✓ Copied');
   assert.equal(execFallbackAdmin.getNode('#metaCatalogCopyStatus').textContent, 'Catalog URL copied.');
   await execFallbackAdmin.getNode('#adminLogoutBtn').dispatch('click');
+});
+
+test('GET /api/meta-catalog emits one item per size, grouped by product, with the ids the store sends to Meta', async () => {
+  const pid = '55555555-5555-4555-8555-555555555555';
+  const service = catalogFixture({
+    products: [{
+      id: pid, name: 'عود', latin: 'Oud', price: 3000, in_stock: true,
+      notes: JSON.stringify({ sizes: [{ size: '100 مل', price: 3000 }, { size: '10 مل', price: 450 }, { size: '5 مل', price: 250 }] }),
+      // 5 مل is hidden: the public catalog does not send it
+      variants: [
+        { label: '100 مل', size_ml: 100, kind: 'full', price: 3000, meta_content_id: pid },
+        { label: '10 مل', size_ml: 10, kind: 'decant', price: 450, meta_content_id: `${pid}_10ml` },
+      ],
+    }],
+  });
+  const xml = (await service.run()).rawBody;
+  const items = xml.split('<item>').slice(1);
+  assert.equal(items.length, 2);
+  assert.match(items[0], new RegExp(`<g:id>${pid}</g:id>`));
+  assert.match(items[0], /<g:title>عود - Oud<\/g:title>/, 'base item keeps its title');
+  assert.match(items[0], /<g:price>3000\.00 EGP<\/g:price>/);
+  assert.match(items[1], new RegExp(`<g:id>${pid}_10ml</g:id>`));
+  assert.match(items[1], /<g:title>عود - Oud 10 ml<\/g:title>/);
+  assert.match(items[1], /<g:price>450\.00 EGP<\/g:price>/);
+  for (const [item, size] of [[items[0], '100 ml'], [items[1], '10 ml']]) {
+    assert.match(item, new RegExp(`<g:item_group_id>${pid}</g:item_group_id>`));
+    assert.match(item, new RegExp(`<g:size>${size}</g:size>`));
+  }
+  assert.ok(!xml.includes('_5ml'));
 });

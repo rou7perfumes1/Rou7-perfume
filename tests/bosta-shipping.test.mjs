@@ -22,7 +22,7 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
   const order = {
     id: 'order-1', order_number: 'RO-00001', status: 'confirmed', total: 1000,
     customer_name: 'Test Customer', phone: '٠١٠٠٠٠٠٠٠٠٠', address: '12 Example Street',
-    items: [{ qty: 2 }], bosta_state: null,
+    items: [{ latin: 'Oud Night', selectedSize: '10 مل', qty: 2 }], bosta_state: null,
   };
   const fetchImpl = async (rawUrl, init) => {
     const url = new URL(rawUrl);
@@ -41,6 +41,7 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
       }
       return Response.json({ ...order, reserved: true, shipping_fee: body.p_order.fee });
     }
+    if (url.pathname.endsWith('/rooh_bosta_webhook_update')) return Response.json(body.p_tracking === '70123456');
     if (url.pathname.endsWith('/rooh_finish_bosta_checkout')) {
       Object.assign(order, body.p_result);
       return Response.json(true);
@@ -82,14 +83,14 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     ORDER_NOTIFICATION_SECRET: 'a'.repeat(64),
   });
   const handler = createBostaHandler({ fetchImpl, env });
-  async function run(body, auth = authorization, query = '') {
+  async function run(body, auth = authorization, query = '', method = query ? 'GET' : 'POST') {
     const result = {};
     const response = {
       statusCode: 0,
       setHeader() {},
       end(value) { result.body = JSON.parse(value); },
     };
-    await handler({ method: query ? 'GET' : 'POST', url: '/api/bosta' + query, headers: {
+    await handler({ method, url: '/api/bosta' + query, headers: {
       authorization: auth, 'x-forwarded-for': '192.0.2.50',
     }, body }, response);
     return { status: response.statusCode, ...result };
@@ -173,7 +174,7 @@ test('a fully prepaid order creates a shipment with no collection', async () => 
   const service = fixture();
   assert.equal((await service.run({ ...form, payment: 'prepaid' })).status, 201);
   const { specs, cod } = service.deliveries()[0].body;
-  assert.deepEqual(specs, { packageType: 'Parcel', size: 'SMALL', packageDetails: { description: 'Rou7 Perfume', itemsCount: 2 } });
+  assert.deepEqual(specs, { packageType: 'Parcel', size: 'SMALL', packageDetails: { description: 'Rou7: Oud Night 10 مل x2', itemsCount: 2 } });
   assert.equal(cod, 0);
 });
 
@@ -375,4 +376,29 @@ test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bost
   assert.equal(placeCalls.length, 2);
   assert.equal(placeCalls[0].headers.Authorization, customerJwt);
   assert.equal(placeCalls[1].headers.Authorization, anonBearer);
+});
+
+test('a booked shipment asks Bosta to report status changes to a secret webhook', async () => {
+  const service = fixture();
+  assert.equal((await service.run(form)).status, 201);
+  const { webhookUrl, webhookCustomHeaders } = service.deliveries()[0].body;
+  assert.equal(webhookUrl, 'https://rou7-perfumes.vercel.app/api/bosta?webhook=1');
+  assert.match(webhookCustomHeaders.Authorization, /^Bearer [0-9a-f]{64}$/);
+  assert.ok(!webhookCustomHeaders.Authorization.includes('fake-bosta-key'));
+
+  const update = { trackingNumber: 70123456, state: 45, type: 'SEND' };
+  assert.deepEqual(await service.run(update, webhookCustomHeaders.Authorization, '?webhook=1', 'POST'), { status: 200, body: { updated: true } });
+  const rpc = service.calls.at(-1);
+  assert.ok(rpc.url.pathname.endsWith('/rooh_bosta_webhook_update'));
+  assert.deepEqual({ ...rpc.body, p_secret: typeof rpc.body.p_secret }, { p_secret: 'string', p_tracking: '70123456', p_state: 45, p_type: 'SEND' });
+  assert.deepEqual(await service.run({ ...update, trackingNumber: 1111 }, webhookCustomHeaders.Authorization, '?webhook=1', 'POST'), { status: 200, body: { updated: false } });
+});
+
+test('the Bosta webhook rejects a wrong secret without touching the store', async () => {
+  const service = fixture();
+  assert.equal((await service.run({ trackingNumber: '70123456', state: 45 }, 'Bearer ' + 'a'.repeat(64), '?webhook=1', 'POST')).status, 401);
+  assert.equal((await service.run({ trackingNumber: '70123456', state: 45 }, '', '?webhook=1', 'POST')).status, 401);
+  assert.equal(service.calls.length, 0);
+  const unset = fixture({ key: '' });
+  assert.equal((await unset.run({ trackingNumber: '70123456', state: 45 }, 'Bearer ', '?webhook=1', 'POST')).status, 401);
 });
