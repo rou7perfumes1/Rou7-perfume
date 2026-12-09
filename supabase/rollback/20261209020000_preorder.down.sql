@@ -130,5 +130,5 @@ end;
 $function$;
 
 drop function if exists public.rou7_preorder_days(jsonb);
-delete from supabase_migrations.schema_migrations where version = '20261209020000';
+delete from supabase_migrations.schema_migrations where version = '20261209020000' or name = 'preorder';
 commit;
