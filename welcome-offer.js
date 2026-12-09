@@ -206,7 +206,7 @@
 
   function start() {
     if (!shouldShow()) return;
-    const mobile = () => matchMedia('(max-width: 600px)').matches;
+    const mobile = () => matchMedia('(max-width: 760px)').matches;
     if (startState(Date.now(), mobile()) === 'icon') { mount('icon'); return; }
     let done = false;
     const go = () => {

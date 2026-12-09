@@ -1,8 +1,9 @@
-/* Welcome offer: corner ticket card on desktop, a bar at the bottom on phones (WhatsApp button stays on the left). */
+/* Welcome offer: a card in the bottom corner on the reading-start side (WhatsApp sits on the end side),
+   a bar between the menu rail and WhatsApp on phones. Logical insets, so Arabic and English both stay clear. */
 .welcome-offer {
   position: fixed;
   z-index: 75;
-  right: 24px;
+  inset-inline-start: 24px;
   bottom: 24px;
   font-family: var(--font-locale-prefix,) 'IBM Plex Sans Arabic', 'DM Sans', sans-serif;
   color: var(--color-secondary);
@@ -11,6 +12,11 @@
 .welcome-offer-icon { display: none; }
 .welcome-offer[data-state="bar"] .welcome-offer-card,
 .welcome-offer[data-state="icon"] .welcome-offer-card { display: none; }
+
+/* Out of the way while a modal, the cart or the menu is open, like the WhatsApp button. */
+body:has(.modal.open) .welcome-offer,
+body:has(.cart-drawer.open) .welcome-offer,
+html.store-menu-open .welcome-offer { opacity: 0; pointer-events: none; }
 
 /* Closed card: a round gift button in the corner (WhatsApp keeps the other corner). */
 .welcome-offer[data-state="icon"] .welcome-offer-icon {
@@ -34,7 +40,7 @@
 .welcome-offer-badge {
   position: absolute;
   top: -4px;
-  right: -6px;
+  inset-inline-end: -6px;
   min-width: 30px;
   padding: 2px 6px;
   border-radius: 999px;
@@ -150,8 +156,9 @@
 
 @keyframes welcome-offer-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
-@media (max-width: 600px) {
-  .welcome-offer { right: 12px; left: 80px; bottom: 20px; }
+@media (max-width: 760px) {
+  /* The menu rail takes the start corner and WhatsApp the end corner, about 58px wide at 14px. */
+  .welcome-offer { inset-inline: 80px; bottom: 18px; }
   .welcome-offer-bar {
     display: flex;
     align-items: center;
@@ -169,12 +176,16 @@
     cursor: pointer;
   }
   .welcome-offer-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
-  .welcome-offer[data-state="open"] { left: 12px; bottom: 80px; }
+  .welcome-offer[data-state="open"] { inset-inline: 12px; bottom: 80px; }
   .welcome-offer[data-state="open"] .welcome-offer-bar { display: none; }
-  .welcome-offer[data-state="icon"] { left: auto; right: 20px; }
+  .welcome-offer[data-state="icon"] { inset-inline-start: auto; inset-inline-end: 14px; bottom: 78px; }
   .welcome-offer[data-state="icon"] .welcome-offer-bar { display: none; }
   .welcome-offer[data-state="icon"] .welcome-offer-icon { width: 48px; height: 48px; }
   .welcome-offer-card { width: 100%; }
+  /* Product pages lift WhatsApp and the rail above the buy bar; the offer follows. */
+  html:has(.sticky-mobile-buy-bar) .welcome-offer { bottom: 104px; }
+  html:has(.sticky-mobile-buy-bar) .welcome-offer[data-state="open"] { bottom: 166px; }
+  html:has(.sticky-mobile-buy-bar) .welcome-offer[data-state="icon"] { bottom: 164px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
