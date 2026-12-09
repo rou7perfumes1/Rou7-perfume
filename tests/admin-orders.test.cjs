@@ -56,3 +56,29 @@ test('orders: track step, forward move, counts and timeline', () => {
   assert.deepEqual(steps.map(s => s.to), ['placed', 'confirmed', 'packing']);
   assert.equal(steps[2].by, 'a@x');
 });
+
+test('packing: board by wait, shelf by brand with ml to pour, steps per order', () => {
+  const { packBoard, shelfGroups, packSteps } = require('../admin/orders.js');
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const orders = [
+    { id: 'o1', status: 'confirmed', created_at: '2026-12-08T10:00:00Z', items: [{ id: 'p1', name: 'عود', selectedSize: '10 مل', qty: 2, variant_id: 'v1' }] },
+    { id: 'o2', status: 'confirmed', created_at: '2026-12-09T09:00:00Z', items: JSON.stringify([{ id: 'p1', name: 'عود', selectedSize: '10 مل', qty: 1, variant_id: 'v1' }, { id: 'p2', name: 'مسك', selectedSize: '100 مل', qty: 1, variant_id: 'v2' }]) },
+    { id: 'o3', status: 'packing', created_at: '2026-12-09T11:00:00Z', items: [{ name: 'بوكس', is_custom_box: true, box_items: ['عود 5 مل'], qty: 1 }] },
+  ];
+  const board = packBoard(orders, now);
+  assert.deepEqual(board.waiting.map(c => [c.order.id, c.hours, c.pieces, c.late]), [['o1', 26, 2, true], ['o2', 3, 2, false]]);
+  assert.deepEqual(board.packing.map(c => [c.order.id, c.late]), [['o3', false]]);
+  assert.equal(board.oldestHours, 26);
+  assert.equal(packBoard([], now).oldestHours, null);
+
+  const shelf = shelfGroups(orders, new Map([['p1', 'إبراق']]), new Map([['v1', 'decant'], ['v2', 'full']]));
+  assert.deepEqual(shelf.groups.map(g => g.brand), ['إبراق', 'من غير براند', 'بوكسات هدايا']);
+  assert.deepEqual(shelf.groups[0].lines, [{ name: 'عود', size: '10 مل', qty: 3, orders: 2 }]);
+  assert.deepEqual(shelf.groups[2].lines.map(l => [l.name, l.size]), [['بوكس', ''], ['عود 5 مل', 'جوه البوكس']]);
+  assert.deepEqual(shelf.pour, [{ name: 'عود', ml: 30 }]);
+
+  const steps = packSteps({ items: [{ name: 'عود', selectedSize: '10 مل', qty: 2, card_message: 'مبروك' }], notes: 'بسرعة', bosta_tracking_number: '3370216340' });
+  assert.deepEqual(steps.map(s => [s.key, s.label, s.note]), [
+    ['item-0', 'عود · 10 مل ×2', ''], ['card-0', 'الكارت', 'مبروك'], ['notes', 'ملاحظات الطلب', 'بسرعة'], ['label', 'لزق بوليصة بوسطة', '3370216340']]);
+  assert.equal(packSteps({ items: [], address: 'القاهرة' }).at(-1).label, 'اكتب العنوان على الطرد');
+});

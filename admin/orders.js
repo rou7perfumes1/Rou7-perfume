@@ -94,7 +94,71 @@
     return steps.sort((x, y) => new Date(x.at) - new Date(y.at));
   }
 
-  const helpers = { NEXT, nextFor, parseItems, matchesSearch, whatsappNumber, pickList, trackStep, forwardStep, statusCounts, timeline };
+  // Packing board: confirmed orders wait, packing orders are on the table; a wait past lateHours is late.
+  function packBoard(orders, now = Date.now(), lateHours = 24) {
+    const card = o => {
+      const hours = Math.max(0, Math.floor((now - new Date(o.created_at).getTime()) / 36e5));
+      const pieces = parseItems(o.items).reduce((n, it) => n + (Number(it.qty) || 1), 0);
+      return { order: o, hours, pieces, late: o.status === 'confirmed' && hours >= lateHours };
+    };
+    const byAge = (a, b) => b.hours - a.hours;
+    const waiting = orders.filter(o => o.status === 'confirmed').map(card).sort(byAge);
+    const packing = orders.filter(o => o.status === 'packing').map(card).sort(byAge);
+    return { waiting, packing, oldestHours: waiting[0]?.hours ?? null };
+  }
+
+  // The shelf list by brand (brandOf: product id -> brand name), and the ml to pour for decant sizes
+  // (kindOf: variant id -> 'decant' | 'full'; the ml come from the size label, like "10 مل").
+  function shelfGroups(orders, brandOf = new Map(), kindOf = new Map()) {
+    const groups = new Map();
+    const pour = new Map();
+    for (const order of orders) {
+      for (const item of parseItems(order.items)) {
+        const qty = Number(item.qty) || 1;
+        const size = item.selectedSize || item.selected_size || item.size || '';
+        const entries = item.is_custom_box
+          ? [{ brand: 'بوكسات هدايا', name: item.name || 'بوكس هدية', size: '' }, ...(item.box_items || []).map(x => ({ brand: 'بوكسات هدايا', name: String(x), size: 'جوه البوكس' }))]
+          : [{ brand: brandOf.get(String(item.id)) || 'من غير براند', name: item.name || 'عطر', size }];
+        for (const e of entries) {
+          const g = groups.get(e.brand) || new Map();
+          const key = `${e.name}\u0000${e.size}`;
+          const line = g.get(key) || { name: e.name, size: e.size, qty: 0, orders: new Set() };
+          line.qty += qty;
+          line.orders.add(order.id);
+          g.set(key, line);
+          groups.set(e.brand, g);
+        }
+        const ml = Number((String(size).match(/\d+(?:\.\d+)?/) || [])[0]);
+        if (!item.is_custom_box && kindOf.get(String(item.variant_id)) === 'decant' && ml > 0) {
+          pour.set(item.name || 'عطر', (pour.get(item.name || 'عطر') || 0) + ml * qty);
+        }
+      }
+    }
+    const last = b => ['من غير براند', 'بوكسات هدايا'].indexOf(b) + 1; // brands first, then no brand, then gift boxes
+    return {
+      groups: [...groups].map(([brand, g]) => ({ brand, lines: [...g.values()].map(l => ({ ...l, orders: l.orders.size })).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'ar')) }))
+        .sort((a, b) => last(a.brand) - last(b.brand) || a.brand.localeCompare(b.brand, 'ar')),
+      pour: [...pour].map(([name, ml]) => ({ name, ml })).sort((a, b) => b.ml - a.ml),
+    };
+  }
+
+  // One order's packing steps, in the order they are done at the table.
+  function packSteps(order) {
+    const steps = [];
+    parseItems(order.items).forEach((item, i) => {
+      const size = item.selectedSize || item.selected_size || item.size;
+      steps.push({ key: `item-${i}`, label: `${[item.name || 'عطر', size].filter(Boolean).join(' · ')} ×${Number(item.qty) || 1}`,
+        note: item.box_items?.length ? `جوه البوكس: ${item.box_items.join('، ')}` : '' });
+      if (item.card_message) steps.push({ key: `card-${i}`, label: 'الكارت', note: item.card_message });
+    });
+    if (order.notes) steps.push({ key: 'notes', label: 'ملاحظات الطلب', note: order.notes });
+    steps.push(order.bosta_tracking_number
+      ? { key: 'label', label: 'لزق بوليصة بوسطة', note: order.bosta_tracking_number }
+      : { key: 'label', label: 'اكتب العنوان على الطرد', note: order.address || '' });
+    return steps;
+  }
+
+  const helpers = { NEXT, nextFor, parseItems, matchesSearch, whatsappNumber, pickList, trackStep, forwardStep, statusCounts, timeline, packBoard, shelfGroups, packSteps };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -353,37 +417,122 @@
     return form;
   }
 
+  // Brand names by product and which sizes are decants; the page still works without them.
+  async function shelfMaps(orders) {
+    const items = orders.flatMap(o => parseItems(o.items));
+    const pids = [...new Set(items.map(i => String(i.id || '')).filter(id => /^[0-9a-f-]{36}$/i.test(id)))];
+    const vids = [...new Set(items.map(i => String(i.variant_id || '')).filter(id => /^[0-9a-f-]{36}$/i.test(id)))];
+    const [products, variants] = await Promise.all([
+      pids.length ? api(`products?select=id,brands(name_ar,name_en)&id=in.(${pids.join(',')})`).catch(() => []) : [],
+      vids.length ? api(`product_variants?select=id,kind&id=in.(${vids.join(',')})`).catch(() => []) : [],
+    ]);
+    return {
+      brandOf: new Map(products.filter(p => p.brands).map(p => [String(p.id), p.brands.name_ar || p.brands.name_en])),
+      kindOf: new Map(variants.map(v => [String(v.id), v.kind])),
+    };
+  }
+
+  const waitText = hours => hours < 1 ? 'لسه داخل' : hours < 24 ? `من ${hours} ساعة` : `من ${Math.floor(hours / 24)} يوم و${hours % 24} ساعة`;
+
+  function packColumn(title, cards, empty) {
+    return h('section', { class: 'panel glass pack-col' },
+      h('h2', {}, `${title} (${cards.length})`),
+      cards.length ? h('div', { class: 'stack' }, cards.map(c => h('a', { class: `pack-ticket${c.late ? ' late' : ''}`, href: `#packing/${c.order.id}` },
+        h('strong', {}, c.order.order_number), h('span', {}, c.order.customer_name || ''),
+        h('span', { class: 'muted small' }, `${c.pieces} قطعة · ${waitText(c.hours)}`),
+        c.late ? h('span', { class: 'pill warn' }, 'متأخر') : null,
+        c.order.bosta_tracking_number ? h('span', { class: 'pill delivered' }, 'البوليصة جاهزة') : null)))
+        : h('p', { class: 'muted small' }, empty));
+  }
+
+  function shelfPanel(orders, shelf) {
+    return h('section', { class: 'panel glass shelf-panel' },
+      h('h2', {}, `المطلوب من الرف (${orders.length} طلب)`),
+      shelf.groups.length ? h('div', { class: 'stack' }, shelf.groups.map(g => h('div', { class: 'shelf-group' },
+        h('h3', {}, g.brand),
+        h('ul', { class: 'pack-items' }, g.lines.map(l => h('li', {},
+          h('label', { class: 'check' }, h('input', { type: 'checkbox' }),
+            h('span', { class: 'grow' }, [l.name, l.size].filter(Boolean).join(' · ')),
+            h('strong', { class: 'num' }, `×${l.qty}`),
+            h('span', { class: 'muted small' }, l.orders > 1 ? `في ${l.orders} طلبات` : 'في طلب واحد'))))))))
+        : h('p', { class: 'empty' }, 'مفيش طلبات مؤكدة مستنية تجهيز.'),
+      shelf.pour.length ? h('div', { class: 'shelf-pour' },
+        h('h3', {}, 'تعبئة من الإزاز'),
+        h('p', { class: 'muted small' }, 'المللي اللي هتتعبى من كل عطر للتقسيمات.'),
+        h('ul', { class: 'pack-items' }, shelf.pour.map(p => h('li', {}, h('span', { class: 'grow' }, p.name), h('strong', { class: 'num' }, `${p.ml} مل`))))) : null);
+  }
+
+  // One order at a time: tick its steps (kept for this tab), then move it on. Space ticks the next step, N opens the next order.
+  function packOne(page, orders, order) {
+    if (!order) throw new Error('الطلب ده مش في التجهيز دلوقتي.');
+    const board = packBoard(orders);
+    const queue = [...board.waiting, ...board.packing].map(c => c.order);
+    const at = queue.findIndex(o => o.id === order.id);
+    const next = queue[at + 1] || null;
+    const steps = packSteps(order);
+    const storeKey = `rou7-pack-${order.id}`;
+    let done = new Set();
+    try { done = new Set(JSON.parse(sessionStorage.getItem(storeKey) || '[]')); } catch (_) {}
+    const fill = h('span');
+    const count = h('span', { class: 'muted small num' });
+    const boxes = steps.map(st => {
+      const box = h('input', { type: 'checkbox', checked: done.has(st.key) });
+      box.addEventListener('change', () => { box.checked ? done.add(st.key) : done.delete(st.key); sync(); });
+      return box;
+    });
+    const sync = () => {
+      try { sessionStorage.setItem(storeKey, JSON.stringify([...done])); } catch (_) {}
+      fill.style.inlineSize = `${Math.round((done.size / steps.length) * 100)}%`;
+      count.textContent = `${done.size} من ${steps.length} خطوات`;
+      list.querySelectorAll('li').forEach((li, i) => li.classList.toggle('done', boxes[i].checked));
+    };
+    const list = h('ol', { class: 'pack-steps' }, steps.map((st, i) => h('li', {},
+      h('label', { class: 'check' }, boxes[i], h('span', { class: 'grow' }, h('strong', {}, st.label), st.note ? h('span', { class: 'muted small', dir: 'auto' }, st.note) : null)))));
+    const onKey = event => {
+      if (!list.isConnected) { root.removeEventListener('keydown', onKey); return; }
+      if (event.target.closest?.('input, textarea, select, button, a') || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === ' ') {
+        const i = boxes.findIndex(b => !b.checked);
+        if (i >= 0) { event.preventDefault(); boxes[i].checked = true; done.add(steps[i].key); sync(); }
+      } else if (event.key.toLowerCase() === 'n' && next) { location.hash = `#packing/${next.id}`; }
+    };
+    root.addEventListener('keydown', onKey);
+    page.append(
+      h('div', { class: 'page-head' },
+        h('h1', {}, `${order.order_number} · ${order.customer_name || ''}`),
+        h('a', { class: 'btn ghost small', href: '#packing' }, 'كل التجهيز')),
+      h('section', { class: 'panel glass' },
+        h('div', { class: 'row-actions' }, statusPill(order.status), h('span', { class: 'muted small' }, at >= 0 ? `طلب ${at + 1} من ${queue.length}` : ''), count),
+        h('span', { class: 'pack-progress', 'aria-hidden': 'true' }, fill),
+        list,
+        h('div', { class: 'row-actions' }, statusButtons(order),
+          next ? h('a', { class: 'btn ghost small', href: `#packing/${next.id}` }, 'الطلب اللي بعده') : null),
+        h('p', { class: 'muted small pack-keys' }, h('kbd', {}, 'مسافة'), ' تشطب الخطوة اللي عليها الدور · ', h('kbd', {}, 'N'), ' الطلب اللي بعده')));
+    sync();
+  }
+
   register({
     id: 'packing', title: 'التجهيز', icon: '▣', roles: ['packer'],
-    async render(page) {
-      const orders = await api(`orders?select=${LIST},address,notes&status=in.(confirmed,packing)&order=created_at`);
-      const lines = pickList(orders);
-      page.append(
+    async render(page, [id]) {
+      const orders = await api(`orders?select=${LIST},address,notes,bosta_tracking_number&status=in.(confirmed,packing)&order=created_at`);
+      if (id) return packOne(page, orders, orders.find(o => o.id === id));
+      const board = packBoard(orders);
+      const waitingOnly = orders.filter(o => o.status === 'confirmed');
+      const { brandOf, kindOf } = await shelfMaps(waitingOnly);
+      const first = board.waiting[0] || board.packing[0];
+      page.append(...[
         h('div', { class: 'page-head' },
-          h('h1', {}, 'قايمة التجهيز'),
-          h('button', { class: 'btn small no-print', type: 'button', onclick: () => root.print() }, 'طباعة')),
-        h('section', { class: 'panel glass' },
-          h('h2', {}, `المطلوب من الرف (${orders.length} طلب)`),
-          lines.length ? h('table', { class: 'sizes-table pick-table' },
-            h('thead', {}, h('tr', {}, ['', 'الصنف', 'الحجم', 'العدد'].map(t => h('th', { scope: 'col' }, t)))),
-            h('tbody', {}, lines.map(l => h('tr', {},
-              h('td', {}, h('input', { type: 'checkbox', 'aria-label': `${l.name} اتجاب` })),
-              h('td', { 'data-label': 'الصنف' }, l.name), h('td', { 'data-label': 'الحجم' }, l.size || '—'),
-              h('td', { 'data-label': 'العدد' }, h('strong', {}, l.qty))))))
-            : h('p', { class: 'empty' }, 'مفيش طلبات مؤكدة مستنية تجهيز.'),
-        ),
-        ...orders.map(order => h('section', { class: 'panel glass pack-card' },
-          h('div', { class: 'page-head' },
-            h('h2', {}, h('a', { href: `#orders/${order.id}` }, order.order_number), ` · ${order.customer_name || ''}`),
-            statusPill(order.status)),
-          h('ul', { class: 'pack-items' }, parseItems(order.items).map(item => h('li', {},
-            h('label', { class: 'check' }, h('input', { type: 'checkbox' }), `${itemLabel(item)} ×${item.qty || 1}`),
-            item.box_items?.length ? h('div', { class: 'muted' }, `جوه البوكس: ${item.box_items.join('، ')}`) : null,
-            item.card_message ? h('div', { class: 'muted' }, `الكارت: ${item.card_message}`) : null))),
-          order.notes ? h('p', { class: 'muted' }, `ملاحظات: ${order.notes}`) : null,
-          h('div', { class: 'no-print' }, statusButtons(order)),
-        )),
-      );
+          h('h1', {}, 'التجهيز'),
+          h('div', { class: 'row-actions no-print' },
+            first ? h('a', { class: 'btn primary small', href: `#packing/${first.order.id}` }, 'جهّز طلب طلب') : null,
+            h('button', { class: 'btn small', type: 'button', onclick: () => root.print() }, 'اطبع لستة الرف'))),
+        board.oldestHours !== null && board.oldestHours >= 24
+          ? h('p', { class: 'team-alert no-print' }, `أقدم طلب مستني ${waitText(board.oldestHours)}.`) : null,
+        h('div', { class: 'pack-board no-print' },
+          packColumn('مستني', board.waiting, 'مفيش طلبات مؤكدة مستنية.'),
+          packColumn('بيتجهز', board.packing, 'مفيش طلب على الترابيزة.')),
+        shelfPanel(waitingOnly, shelfGroups(waitingOnly, brandOf, kindOf)),
+      ].filter(Boolean));
     },
   });
 })(typeof window === 'undefined' ? null : window);
