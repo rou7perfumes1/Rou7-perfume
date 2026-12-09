@@ -255,10 +255,11 @@
       }
       if (s.abandonedCart) {
         lostValue += s.cartValue;
+        const counted = new Set(); // one cart per visitor, however many times the perfume was added
         for (const c of s.cartAdded) {
           const key = String(c.id || c.name);
           const a = abandoned.get(key) || { id: c.id || null, name: c.name, carts: 0, value: 0 };
-          a.carts += 1;
+          if (!counted.has(key)) { a.carts += 1; counted.add(key); }
           a.value += (c.price || 0) * (c.qty || 1);
           abandoned.set(key, a);
         }
@@ -390,8 +391,8 @@
 
       async function fetchData() {
         const [events, orders, accounts] = await Promise.all([
-          all(`traffic_events?select=event_type,session_id,timestamp,path,product_id,product_name,price,quantity,cart_value,item_count,order_value,items,source,campaign,device,is_returning&timestamp=gte.${encodeURIComponent(start)}&timestamp=lt.${encodeURIComponent(end)}&order=timestamp.asc`),
-          api(`orders?select=id,order_number,customer_name,phone,total,status,created_at,user_id,items&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}&order=created_at.desc&limit=500`).catch(() => []),
+          all(`traffic_events?select=event_type,session_id,timestamp,path,product_id,product_name,price,quantity,cart_value,item_count,order_value,items,source,campaign,device,is_returning&timestamp=gte.${encodeURIComponent(start)}&timestamp=lt.${encodeURIComponent(end)}&order=timestamp.asc,id.asc`),
+          all(`orders?select=id,order_number,customer_name,phone,total,status,created_at,user_id,items&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}&order=created_at.desc,id.desc`).catch(() => []),
           rpc('rooh_admin_list_customers').catch(() => []),
         ]);
         const now = new Date();

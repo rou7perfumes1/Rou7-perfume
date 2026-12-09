@@ -161,6 +161,7 @@ test('productActivity counts units sold and visitor sessions per perfume; daysLe
     { status: 'delivered', created_at: '2026-12-01T10:00:00Z', items: [{ id: 'p1', qty: 2 }] },
     { status: 'pending', created_at: '2026-12-05T10:00:00Z', items: '[{"product_id":"p1","qty":1}]' },
     { status: 'cancelled', created_at: '2026-12-06T10:00:00Z', items: [{ id: 'p1', qty: 9 }] },
+    { status: 'pending', created_at: '2026-12-04T10:00:00Z', items: [{ id: 'p1', qty: 4, selectedSize: '10 مل' }] },
   ], [
     { event_type: 'product_view', session_id: 's1', product_id: 'p1' },
     { event_type: 'product_view', session_id: 's1', product_id: 'p1' },

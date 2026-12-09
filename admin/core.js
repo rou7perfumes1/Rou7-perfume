@@ -245,13 +245,13 @@
     if (namesLoaded || !EN || !window.RoohAdminAddNames) return;
     namesLoaded = true;
     Promise.all([
-      api('products?select=name,latin&latin=not.is.null').catch(() => []),
-      api('brands?select=name_ar,name_en').catch(() => []),
-      api('categories?select=name_ar,name_en').catch(() => []),
+      api('products?select=name,latin&latin=not.is.null'),
+      api('brands?select=name_ar,name_en'),
+      api('categories?select=name_ar,name_en'),
     ]).then(([products, brands, categories]) => window.RoohAdminAddNames([
       ...products.map(p => [p.name, p.latin]),
       ...brands.concat(categories).map(b => [b.name_ar, b.name_en]),
-    ]));
+    ]), () => { namesLoaded = false; }); // a failed load is tried again on the next page
   }
 
   let renderToken = 0;

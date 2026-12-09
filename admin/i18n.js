@@ -9,6 +9,7 @@
 
   function makeTranslator(dict) {
     const exact = new Map();
+    const names = new Set(); // English names from the store's data keep their capitals
     const patterns = [];
     for (const [key, en] of Object.entries(dict || {})) {
       const ar = key.replace(EDGE, '');
@@ -41,7 +42,8 @@
           const raw = m[i + 1], done = translate(raw, depth + 1);
           // A translated label inside a sentence reads lower case ("7 orders in review"); names keep their case.
           const inside = !p.en.startsWith(`{${slot}}`);
-          values[slot] = inside && done !== raw && !/^(Bosta|Meta|Google|Facebook|Instagram|TikTok|WhatsApp|Telegram|EGP|Rou7)\b/.test(done)
+          const isName = [...names].some(n => done.startsWith(n));
+          values[slot] = inside && done !== raw && !isName && !/^(Bosta|Meta|Google|Facebook|Instagram|TikTok|WhatsApp|Telegram|EGP|Rou7)\b/.test(done)
             ? done.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()) : done;
         });
         // A gap holds a value (a name, a number), never a whole Arabic sentence the entry did not cover.
@@ -60,8 +62,8 @@
       return text;
     }
     // Names from the store's data (a perfume's English name, a brand's) join as exact entries.
-    translate.addNames = names => {
-      for (const [ar, en] of names) if (ar && en && ARABIC.test(ar) && !exact.has(ar.trim())) exact.set(ar.trim(), en.trim());
+    translate.addNames = pairs => {
+      for (const [ar, en] of pairs) if (ar && en && ARABIC.test(ar) && !exact.has(ar.trim())) { exact.set(ar.trim(), en.trim()); names.add(en.trim()); }
     };
     return translate;
   }
@@ -70,8 +72,9 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.document) return;
 
-  let lang = 'ar';
-  try { lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'ar'; } catch (_) {}
+  // English unless this browser picked Arabic with the switch.
+  let lang = 'en';
+  try { lang = localStorage.getItem(KEY) === 'ar' ? 'ar' : 'en'; } catch (_) {}
   root.RoohAdminLang = lang;
   root.RoohAdminLocale = lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn';
   const doc = root.document;

@@ -38,3 +38,11 @@ test('every Arabic text in the admin sources has English in admin/i18n-en.js', (
     .filter(k => k && !keys.has(k) && /[؀-ۿ]/.test(k) && k !== '٠١٢٣٤٥٦٧٨٩');
   assert.deepEqual(missing, [], 'add these to admin/i18n-en.js');
 });
+
+test('names from the store keep their capitals inside a sentence; UI labels go lower case', () => {
+  const { makeTranslator } = require('../admin/i18n.js');
+  const t = makeTranslator({ 'اتباع {0}': 'Sold {0}', 'قيد المراجعة': 'Pending review', '{0} طلب {1}': '{0} orders {1}' });
+  t.addNames([['ديور', 'Dior']]);
+  assert.equal(t('اتباع ديور'), 'Sold Dior');
+  assert.equal(t('7 طلب قيد المراجعة'), '7 orders pending review');
+});

@@ -1183,5 +1183,6 @@ window.RoohAdminEN = {
  "قيد": "Pending",
  "ج": "EGP",
  "{0} عطر عندهم إزايز كاملة من غير سعر شراء، فمش محسوبين: {1}": "{0} perfumes have full bottles without a purchase price, so they are not counted: {1}",
- ". فلتر «من غير تكلفة» في المنتجات بيجيبهم.": ". The «No cost» filter in Products lists them."
+ ". فلتر «من غير تكلفة» في المنتجات بيجيبهم.": ". The «No cost» filter in Products lists them.",
+ "مقدرناش نجيب أرقام آخر 30 يوم. حدّث الصفحة.": "Could not load the last 30 days. Refresh the page."
 };

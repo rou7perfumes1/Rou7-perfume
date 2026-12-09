@@ -73,8 +73,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { roohTraf
           localStorage.setItem('rooh-visitor', visitorId);
         }
       } catch (_) {}
-      const widths = [globalThis.innerWidth, globalThis.screen?.width].filter(n => n > 0);
-      const width = widths.length ? Math.min(...widths) : 1024;
+      // The screen, not the window: a desktop browser in half a screen is still a desktop.
+      const width = globalThis.screen?.width > 0 ? globalThis.screen.width : globalThis.innerWidth > 0 ? globalThis.innerWidth : 1024;
       visit = { ...roohTrafficSource(location.search, document.referrer, location.hostname), device: roohDevice(width), visitor_id: visitorId, is_returning: returning };
       try { sessionStorage.setItem(visitKey, JSON.stringify(visit)); } catch (_) {}
     }
