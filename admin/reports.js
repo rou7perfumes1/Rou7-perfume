@@ -254,6 +254,8 @@
       h('p', { class: 'muted small' }, `أكتر وقت: ${WEEK[g.peak.row]} من ${slot(g.peak.col)} (${g.peak.n} طلب). الساعة بتوقيت الجهاز اللي فاتح الصفحة.`));
   }
 
+  root.RoohAdmin.downloadCsv = download;
+
   register({
     id: 'reports', title: 'التقارير', icon: '▤',
     async render(page, [fromArg, toArg]) {

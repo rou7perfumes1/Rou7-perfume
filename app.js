@@ -435,6 +435,8 @@
   let appliedCoupon = null;
   // The subtotal a coupon check is running for, so a re-render does not start the same check again.
   let couponCheckFor = null;
+  // The saved welcome code is put in the coupon field once per page load, so removing it sticks.
+  let welcomeCouponTried = false;
   // check_coupon and create_public_order answer a wrong code with { error } (so the try is counted).
   const couponError = code => Object.assign(new Error(code), { code: code === 'RATE_LIMITED' ? 'COUPON_RATE_LIMITED' : code });
   let currentLang = 'ar';
@@ -3899,6 +3901,16 @@
     checkoutSubtotal = total;
     // A cart change re-checks the coupon against the new subtotal.
     if (appliedCoupon && appliedCoupon.subtotal !== total && total > 0 && couponCheckFor !== total) void applyCoupon(appliedCoupon.code, { quiet: true });
+    // The welcome popup saved its code: put it in the coupon field once, after every item has its price.
+    if (!appliedCoupon && !welcomeCouponTried && total > 0 && !pendingProducts && couponCheckFor === null) {
+      let welcome = null;
+      try { welcome = localStorage.getItem('rou7-welcome-code'); } catch (_) {}
+      if (welcome) {
+        welcomeCouponTried = true;
+        $('#checkoutCoupon').value = welcome;
+        void applyCoupon(welcome);
+      }
+    }
     const discount = appliedCoupon && appliedCoupon.subtotal === total ? appliedCoupon.discount : 0;
     $('#checkoutDiscountRow').hidden = !discount;
     $('#checkoutDiscountCode').textContent = discount ? appliedCoupon.code : '';
@@ -5050,6 +5062,11 @@
       items: orderItems.length ? orderItems : cart,
     });
 
+    try {
+      // An order ends the welcome offer on this browser; its code is used up once the order went through.
+      localStorage.setItem('rou7-ordered', '1');
+      if (appliedCoupon?.code === 'WELCOME5') localStorage.removeItem('rou7-welcome-code');
+    } catch (_) {}
     form.reset();
     appliedCoupon = null;
     $('#checkoutCouponStatus').textContent = '';

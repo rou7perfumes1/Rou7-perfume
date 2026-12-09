@@ -1184,5 +1184,13 @@ window.RoohAdminEN = {
  "ج": "EGP",
  "{0} عطر عندهم إزايز كاملة من غير سعر شراء، فمش محسوبين: {1}": "{0} perfumes have full bottles without a purchase price, so they are not counted: {1}",
  ". فلتر «من غير تكلفة» في المنتجات بيجيبهم.": ". The «No cost» filter in Products lists them.",
- "مقدرناش نجيب أرقام آخر 30 يوم. حدّث الصفحة.": "Could not load the last 30 days. Refresh the page."
+ "مقدرناش نجيب أرقام آخر 30 يوم. حدّث الصفحة.": "Could not load the last 30 days. Refresh the page.",
+ "المشتركين": "Subscribers",
+ "الأرقام اللي سابها الزوار في نافذة خصم أول طلب، والإيميلات من خانة الاشتراك. ابعت عروض بس للموافقين.": "Numbers visitors left in the first-order discount popup, and emails from the newsletter form. Send offers only to those who agreed.",
+ "تنزيل CSV": "Download CSV",
+ "كل الأرقام": "All numbers",
+ "لسه مفيش مشتركين.": "No subscribers yet.",
+ "من غير موافقة": "No consent",
+ "موافق على العروض": "Agreed to offers",
+ "موافقين على العروض": "Agreed to offers",
 };

@@ -1,0 +1,161 @@
+/* Welcome offer: corner ticket card on desktop, a bar at the bottom on phones (WhatsApp button stays on the left). */
+.welcome-offer {
+  position: fixed;
+  z-index: 75;
+  right: 24px;
+  bottom: 24px;
+  font-family: var(--font-locale-prefix,) 'IBM Plex Sans Arabic', 'DM Sans', sans-serif;
+  color: var(--color-secondary);
+}
+.welcome-offer-bar { display: none; }
+.welcome-offer[data-state="bar"] .welcome-offer-card { display: none; }
+
+.welcome-offer-card {
+  position: relative;
+  width: 340px;
+  padding: 24px 24px 20px;
+  background: var(--surface, #F5EFE6);
+  border: 1px solid rgba(75, 90, 60, .16);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(75, 90, 60, .18);
+  animation: welcome-offer-in .35s cubic-bezier(.2, .7, .2, 1);
+}
+/* Ticket notches on both sides. */
+.welcome-offer-card::before,
+.welcome-offer-card::after {
+  content: "";
+  position: absolute;
+  top: 88px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-primary, #E3D8C5);
+  border: 1px solid rgba(75, 90, 60, .16);
+}
+.welcome-offer-card::before { left: -9px; clip-path: inset(0 0 0 50%); }
+.welcome-offer-card::after { right: -9px; clip-path: inset(0 50% 0 0); }
+
+.welcome-offer-head { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px dashed rgba(75, 90, 60, .28); }
+.welcome-offer-kicker { margin: 0 0 4px; font-size: 12px; color: var(--color-accent-dark, #E67E33); }
+.welcome-offer-head h2 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.4; }
+.welcome-offer-lead { margin: 0 0 14px; font-size: 13px; line-height: 1.8; color: var(--muted, #716d6c); }
+
+.welcome-offer-close {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted, #716d6c);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.welcome-offer-close:hover { background: rgba(75, 90, 60, .08); color: var(--color-secondary); }
+
+.welcome-offer-field { display: block; }
+.welcome-offer-label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--muted, #716d6c); }
+.welcome-offer-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 46px;
+  background: #fff;
+  border: 1px solid rgba(75, 90, 60, .22);
+  border-radius: 10px;
+}
+.welcome-offer-input:focus-within { border-color: var(--color-secondary); box-shadow: 0 0 0 3px rgba(75, 90, 60, .12); }
+.welcome-offer-input svg { flex: none; width: 18px; height: 18px; color: #1DA851; }
+.welcome-offer-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--color-secondary);
+  font: 15px 'DM Sans', sans-serif;
+  letter-spacing: .02em;
+}
+.welcome-offer-input input[aria-invalid="true"] { color: #b3261e; }
+
+.welcome-offer-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+.welcome-offer-consent input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--color-secondary); }
+
+.welcome-offer-error { margin: 10px 0 0; font-size: 12px; color: #b3261e; }
+
+.welcome-offer .welcome-offer-submit {
+  width: 100%;
+  margin-top: 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.welcome-offer .welcome-offer-submit:disabled { opacity: .7; cursor: wait; transform: none; }
+
+.welcome-offer-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border: 1px dashed var(--color-secondary);
+  border-radius: 10px;
+  background: #fff;
+}
+.welcome-offer-code strong { font: 600 22px 'DM Sans', sans-serif; letter-spacing: .12em; }
+.welcome-offer-code button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(75, 90, 60, .22);
+  border-radius: 8px;
+  background: var(--surface, #F5EFE6);
+  color: var(--color-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.welcome-offer-code button:hover { background: rgba(75, 90, 60, .08); }
+.welcome-offer-note { margin: 12px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted, #716d6c); }
+
+.welcome-offer :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+@keyframes welcome-offer-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 600px) {
+  .welcome-offer { right: 12px; left: 80px; bottom: 20px; }
+  .welcome-offer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-secondary);
+    color: var(--color-primary, #E3D8C5);
+    font-size: 14px;
+    box-shadow: 0 10px 28px rgba(75, 90, 60, .28);
+    cursor: pointer;
+  }
+  .welcome-offer-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+  .welcome-offer[data-state="open"] { left: 12px; bottom: 80px; }
+  .welcome-offer[data-state="open"] .welcome-offer-bar { display: none; }
+  .welcome-offer-card { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-offer-card { animation: none; }
+}
