@@ -144,7 +144,58 @@
     return qty !== undefined && qty !== null && qty !== '' && Number.isFinite(Number(qty));
   }
 
-  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, hasTrackedStock, CHECKS };
+  function sizeMlOf(entry) {
+    const digits = String(entry?.size || entry?.label || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const ml = Number((digits.match(/\d+(?:\.\d+)?/) || [])[0]);
+    return Number.isFinite(ml) ? ml : 0;
+  }
+
+  function unitCostOf(rawNotes, sizeLabel) {
+    const fn = root?.RoohAdmin?.unitCostFromNotes || (typeof require === 'function' ? require('./core.js').unitCostFromNotes : null);
+    return fn ? fn(rawNotes, sizeLabel) : null;
+  }
+
+  // Matches legacy scalar cost_price onto the largest full-size bottle when a product has multiple sizes.
+  function resolveCosts(sizes, storedCost) {
+    const costs = {};
+    const fullSizes = (sizes || []).filter(s => String(s?.size || '').trim() && sizeKind(s) === 'full');
+    const scalar = storedCost && typeof storedCost === 'object' ? num(storedCost.amount) : num(storedCost);
+    let primaryFull = fullSizes[0] ? String(fullSizes[0].size).trim() : '';
+    let maxMl = -1;
+    for (const s of fullSizes) {
+      const m = sizeMlOf(s);
+      if (m > maxMl) { maxMl = m; primaryFull = String(s.size).trim(); }
+    }
+    for (const s of sizes || []) {
+      const label = String(s?.size || '').trim();
+      if (!label) continue;
+      const perSize = storedCost && typeof storedCost === 'object' ? storedCost.sizes?.[label] : undefined;
+      costs[label] = perSize ?? ((label === primaryFull || sizes.length === 1) && scalar !== null ? scalar : '');
+    }
+    return costs;
+  }
+
+  function productCostSummary(product) {
+    const live = (product?.product_variants || []).filter(v => v.status !== 'archived').sort((a, b) => a.sort_order - b.sort_order);
+    const active = live.filter(v => v.status === 'active');
+    const pool = active.length ? active : live;
+    const fullPool = pool.filter(v => v.kind !== 'decant');
+    const primary = (fullPool.length ? [...fullPool].sort((a, b) => (Number(b.size_ml) || sizeMlOf(b)) - (Number(a.size_ml) || sizeMlOf(a)))[0] : pool[0]) || null;
+    const cost = unitCostOf(product?.notes, primary?.label);
+    if (!(cost > 0)) return { cost: null, sell: null, profit: null, label: primary?.label || '' };
+    const notes = parseNotes(product?.notes);
+    const sell = primary
+      ? (Number(primary.sale_price || primary.price) || 0)
+      : (Number(notes.sale_price || product?.price) || 0);
+    return {
+      cost,
+      sell: sell > 0 ? sell : null,
+      profit: sell > 0 ? Math.round((sell - cost) * 100) / 100 : null,
+      label: primary?.label || '',
+    };
+  }
+
+  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, hasTrackedStock, resolveCosts, productCostSummary, CHECKS };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -221,6 +272,7 @@
     const variants = liveVariants(p);
     const active = variants.filter(v => v.status === 'active');
     const prices = active.map(v => Number(v.sale_price || v.price)).filter(n => n > 0);
+    const costInfo = productCostSummary(p);
     const src = imageUrl(p.image_url);
     const edit = `#products/${encodeURIComponent(p.id)}`;
     const remove = h('button', { class: 'btn small ghost danger', type: 'button' }, 'امسح');
@@ -245,6 +297,9 @@
           h('span', { class: 'chips' }, variants.map(v => h('span', { class: `chip${v.status === 'hidden' ? ' hidden-size' : ''}`, title: v.status === 'hidden' ? 'مخفي' : null }, v.label))),
           h('span', { class: 'price' },
             prices.length ? h('span', { class: 'num' }, prices.length > 1 ? `من ${money(Math.min(...prices))}` : money(prices[0])) : null,
+            costInfo.cost !== null ? h('span', { class: 'pill' }, `شراء ${money(costInfo.cost)}`) : null,
+            costInfo.profit !== null ? h('span', { class: `pill ${costInfo.profit >= 0 ? 'delivered' : 'off'}` },
+              costInfo.profit >= 0 ? `ربح ${money(costInfo.profit)}` : `خسارة ${money(-costInfo.profit)}`) : null,
             p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null),
           p.check ? completeBar(p.check) : null)),
       h('div', { class: 'product-card-actions' },
@@ -407,13 +462,7 @@
     addTree(null);
 
     const tbody = h('tbody');
-    const storedCost = notes.cost_price;
-    const costs = {};
-    for (const s of sizes) {
-      const label = String(s.size).trim();
-      const perSize = storedCost && typeof storedCost === 'object' ? storedCost.sizes?.[label] : undefined;
-      costs[label] = perSize ?? (sizes.length === 1 ? (typeof storedCost === 'object' ? storedCost?.amount : storedCost) ?? '' : '');
-    }
+    const costs = resolveCosts(sizes, notes.cost_price);
     // Pre-orders sold beyond the stock leave it below zero: the field then shows how many bottles are owed.
     const stockInput = h('input', { type: 'number', ...(Number(notes.stock_quantity) < 0 ? {} : { min: '0' }), step: '1', value: notes.stock_quantity ?? '', placeholder: 'مش متتبع', 'aria-label': 'عدد الإزايز الكاملة في المخزن' });
     const preorderInput = h('input', { type: 'number', min: '1', max: '90', step: '1', value: notes.preorder_days ?? '', placeholder: 'مقفول' });
@@ -435,6 +484,10 @@
       );
     }
     const decantBox = h('div', { class: 'stack' });
+    const hasDecantSizes = sizes.some(s => sizeKind(s) === 'decant');
+    const decantFold = h('details', { class: 'move-fold', ...(hasDecantSizes ? { open: true } : {}) },
+      h('summary', {}, 'التقسيمات (ديكانت) · اختياري لو بتبيع بالمل'),
+      decantBox);
     const marginBox = h('div');
     const presetBar = h('div', { class: 'size-actions' });
     const error = h('p', { class: 'form-error', role: 'alert' });
@@ -515,12 +568,11 @@
       ),
       h('section', { class: 'panel glass' },
         h('h2', {}, 'التكلفة والربحية'),
-        h('h3', {}, 'التقسيمات (ديكانت)'),
-        decantBox,
         h('h3', {}, 'الإزايز الكاملة'),
         fullCostBox,
         h('h3', {}, 'الربح لكل حجم'),
         marginBox,
+        decantFold,
       ),
       familyPanel,
       h('div', { class: 'sticky-save glass' }, error, saveBtn),
@@ -602,11 +654,11 @@
     drawGallery();
     drawPreview();
     root.append(form);
-    drawInventory(decantBox, marginBox, product, isNew);
+    drawInventory(decantBox, marginBox, product, isNew, decantFold);
   }
 
   // Decant stock: each source bottle = how many ml are available for decants and what that amount cost.
-  async function drawInventory(decantBox, marginBox, product, isNew) {
+  async function drawInventory(decantBox, marginBox, product, isNew, decantFold) {
     if (isNew) {
       decantBox.replaceChildren(h('p', { class: 'muted' }, 'احفظ المنتج الأول، وبعدها تقدر تضيف كميات التقسيم.'));
       marginBox.replaceChildren(h('p', { class: 'muted' }, 'الربح بيتحسب بعد الحفظ.'));
@@ -618,6 +670,7 @@
       rpc('rooh_admin_variant_margins', { p_product_id: pid }),
     ]);
     const active = bottles.filter(b => b.status === 'active');
+    if (decantFold && active.length) decantFold.open = true;
     const remaining = active.reduce((sum, b) => sum + Number(b.remaining_ml), 0);
     const perMl = b => Number(b.purchase_price) / Number(b.original_ml);
 
@@ -640,7 +693,7 @@
           purchased_at: dateInput.value || undefined, supplier: supplierInput.value.trim() || null,
         } });
         toast('الكمية اتضافت للتقسيم.');
-        drawInventory(decantBox, marginBox, product, false);
+        drawInventory(decantBox, marginBox, product, false, decantFold);
       } catch (e) { addError.textContent = e.message; addBtn.disabled = false; }
     });
     // Correcting the ml left (spill, recount) is logged by the database as an 'adjust' movement.
@@ -653,14 +706,14 @@
         try {
           await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { remaining_ml: ml } });
           toast('الباقي اتعدّل.');
-          drawInventory(decantBox, marginBox, product, false);
+          drawInventory(decantBox, marginBox, product, false, decantFold);
         } catch (e) { toast(e.message, 'error'); }
       },
     });
     const archive = bottle => async () => {
       await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { status: 'archived' } });
       toast('الكمية اتشالت من التقسيم.');
-      drawInventory(decantBox, marginBox, product, false);
+      drawInventory(decantBox, marginBox, product, false, decantFold);
     };
 
     decantBox.replaceChildren(

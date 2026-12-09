@@ -35,8 +35,46 @@
     return groups;
   }
 
+  function parseProductNotes(raw) {
+    if (!raw) return {};
+    if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+    try {
+      const v = JSON.parse(String(raw));
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch (_) { return {}; }
+  }
+
+  function positiveCost(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(String(value).trim());
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  // Matches rou7_unit_cost SQL semantics: sizes[label] -> scalar amount -> plain numeric cost_price -> first sizes entry.
+  function unitCostFromNotes(rawNotes, sizeLabel) {
+    const notes = parseProductNotes(rawNotes);
+    const cost = notes.cost_price;
+    if (cost === null || cost === undefined || cost === '') return null;
+    if (typeof cost !== 'object') return positiveCost(cost);
+    const label = sizeLabel ? String(sizeLabel).trim() : '';
+    const sizes = cost.sizes && typeof cost.sizes === 'object' ? cost.sizes : null;
+    if (label && sizes) {
+      const exact = positiveCost(sizes[label]);
+      if (exact !== null) return exact;
+    }
+    const amt = positiveCost(cost.amount);
+    if (amt !== null) return amt;
+    if (sizes) {
+      for (const v of Object.values(sizes)) {
+        const n = positiveCost(v);
+        if (n !== null) return n;
+      }
+    }
+    return null;
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { NAV_GROUPS, groupNavSections };
+    module.exports = { NAV_GROUPS, groupNavSections, unitCostFromNotes };
   }
   if (typeof window === 'undefined' || !window.RoohAdminAuth) return;
 
@@ -237,5 +275,5 @@
   // An empty list says what goes here and offers the one action that fills it.
   const emptyState = (text, href, label) => h('div', { class: 'empty-state panel glass' }, h('p', {}, text), h('a', { class: 'btn primary small', href }, label));
 
-  window.RoohAdmin = { h, emptyState, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, groupNavSections, auth, ORDER_STATUS };
+  window.RoohAdmin = { h, emptyState, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, groupNavSections, unitCostFromNotes, auth, ORDER_STATUS };
 })();

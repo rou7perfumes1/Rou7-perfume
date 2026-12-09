@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildReport, toCsv } = require('../admin/reports.js');
+const { buildReport, fallbackMovements, toCsv } = require('../admin/reports.js');
 
 test('report: closed orders not counted, profit only where cost is recorded, products summed', () => {
   const orders = [
@@ -64,4 +64,24 @@ test('hour grid: Saturday first row, two-hour columns, closed orders skipped, pe
   assert.equal(g.cells[6][4], 1);
   assert.deepEqual(g.peak, { row: 0, col: 10, n: 2 });
   assert.equal(g.total, 3);
+});
+
+test('fallbackMovements estimates cost from products.notes.cost_price only for uncosted non-closed orders', () => {
+  const products = [
+    { id: 'p1', notes: JSON.stringify({ cost_price: 3000 }) },
+    { id: 'p2', notes: JSON.stringify({ cost_price: { amount: 1700, sizes: { '200 مل': 1700 } } }) },
+  ];
+  const orders = [
+    { id: 'o1', status: 'pending', total: 4000, items: [{ id: 'p1', qty: 1, price: 4000 }] },
+    { id: 'o2', status: 'confirmed', total: 2200, items: [{ id: 'p2', qty: 1, price: 2200, selectedSize: '200 مل' }] },
+    { id: 'o3', status: 'cancelled', total: 4000, items: [{ id: 'p1', qty: 1, price: 4000 }] },
+    { id: 'o4', status: 'pending', total: 1500, items: [{ id: 'missing', qty: 1, price: 1500 }] },
+    { id: 'o5', status: 'pending', total: 2800, items: [{ id: 'box', is_custom_box: true, qty: 1, price: 2800 }] },
+  ];
+  const existing = [{ order_id: 'o2', cost: 1650 }];
+  const est = fallbackMovements(orders, products, existing);
+  assert.deepEqual(est, [{ order_id: 'o1', product_id: 'p1', cost: 3000, estimated: true }]);
+  const rep = buildReport(orders, [...existing, ...est]);
+  assert.equal(rep.summary.cost, 4650);
+  assert.equal(rep.summary.noCost, 2);
 });

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, hasTrackedStock, FULL } = require('../admin/products.js');
+const { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, hasTrackedStock, resolveCosts, productCostSummary, FULL } = require('../admin/products.js');
 const { SCENT_FAMILIES } = require('../constants.js');
 
 test('admin sizes validation catches empty, duplicate, bad sale and bad weight', () => {
@@ -133,4 +133,24 @@ test('hasTrackedStock checks active source bottles and finite stock_quantity', (
   assert.equal(hasTrackedStock({ id: 'c', notes: '{"stock_quantity":null}' }, new Set()), false);
   assert.equal(hasTrackedStock({ id: 'd', notes: '{"stock_quantity":""}' }, new Set()), false);
   assert.equal(hasTrackedStock({ id: 'e', notes: 'نص قديم' }, new Set()), false);
+});
+
+test('resolveCosts maps scalar cost_price onto largest full bottle when multiple sizes exist', () => {
+  const multi = [{ size: '200 مل', price: 2600 }, { size: '100 مل', price: 1600 }];
+  assert.deepEqual(resolveCosts(multi, 1850), { '200 مل': 1850, '100 مل': '' });
+  assert.deepEqual(resolveCosts(multi, { amount: 1850, sizes: { '100 مل': 1100 } }), { '200 مل': 1850, '100 مل': 1100 });
+  assert.deepEqual(resolveCosts([{ size: '100 مل', price: 2000 }], 1500), { '100 مل': 1500 });
+});
+
+test('productCostSummary computes unit purchase cost and profit from primary full variant', () => {
+  const p = {
+    price: 2600,
+    notes: JSON.stringify({ cost_price: 1850 }),
+    product_variants: [
+      { label: '200 مل', size_ml: 200, kind: 'full', price: 2600, sale_price: 2200, status: 'active', sort_order: 0 },
+      { label: '100 مل', size_ml: 100, kind: 'full', price: 1600, sale_price: 1250, status: 'active', sort_order: 1 },
+    ],
+  };
+  assert.deepEqual(productCostSummary(p), { cost: 1850, sell: 2200, profit: 350, label: '200 مل' });
+  assert.deepEqual(productCostSummary({ price: 1000, notes: '{}' }), { cost: null, sell: null, profit: null, label: '' });
 });

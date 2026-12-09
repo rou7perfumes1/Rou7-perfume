@@ -141,17 +141,18 @@
     for (let i = 0; i < current.length; i += 100) {
       movements.push(...await api(`stock_movements?select=order_id,cost&order_id=in.(${current.slice(i, i + 100).map(o => o.id).join(',')})`));
     }
-    const { buildReport } = root.RoohAdmin.report;
+    const { buildReport, fallbackMovements } = root.RoohAdmin.report;
+    const allMoves = [...movements, ...(fallbackMovements ? fallbackMovements(current, products, movements) : [])];
     const pictures = new Map(products.map(p => [p.id, p.image_url]));
     return {
       now,
       top: topSellers(current, TOP).map(t => ({ ...t, image: pictures.get(t.id) || '' })),
-      summary: buildReport(current, movements).summary,
+      summary: buildReport(current, allMoves).summary,
       prev: buildReport(previous, []).summary,
       points: series(current, period, now),
       board: boardColumns(open, now),
       alerts,
-      signature: JSON.stringify([orders.map(o => [o.id, o.status, o.total]), open.map(o => [o.id, o.status]), movements.map(m => m.cost), alerts]),
+      signature: JSON.stringify([orders.map(o => [o.id, o.status, o.total]), open.map(o => [o.id, o.status]), allMoves.map(m => m.cost), alerts]),
     };
   }
 

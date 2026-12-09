@@ -133,7 +133,38 @@
     return { cells, total, peak };
   }
 
-  const helpers = { buildReport, toCsv, dayKey, series, change, moneySplit, productProfit, hourGrid };
+  function unitCostOf(rawNotes, sizeLabel) {
+    const fn = root?.RoohAdmin?.unitCostFromNotes || (typeof require === 'function' ? require('./core.js').unitCostFromNotes : null);
+    return fn ? fn(rawNotes, sizeLabel) : null;
+  }
+
+  // Legacy orders placed before stock tracking lack stock_movements; fall back to saved products.notes.cost_price.
+  function fallbackMovements(orders, products, existingMovements = []) {
+    if (!Array.isArray(orders) || !orders.length || !Array.isArray(products) || !products.length) return [];
+    const hasMove = new Set((existingMovements || []).map(m => m.order_id));
+    const byId = new Map(products.map(p => [p.id, p]));
+    const extra = [];
+    for (const o of orders) {
+      if (CLOSED.includes(o.status) || hasMove.has(o.id)) continue;
+      let items = o.items;
+      try { if (typeof items === 'string') items = JSON.parse(items); } catch (_) { items = []; }
+      if (!Array.isArray(items) || !items.length) continue;
+      const lines = [];
+      let complete = true;
+      for (const it of items) {
+        if (!it || it.is_custom_box) { complete = false; break; }
+        const prod = (it.id || it.product_id) ? byId.get(it.id || it.product_id) : null;
+        const unit = prod ? unitCostOf(prod.notes, it.selectedSize || it.size) : null;
+        if (!(unit > 0)) { complete = false; break; }
+        const qty = Number(it.qty) || 1;
+        lines.push({ order_id: o.id, product_id: prod.id, cost: round2(qty * unit), estimated: true });
+      }
+      if (complete && lines.length) extra.push(...lines);
+    }
+    return extra;
+  }
+
+  const helpers = { buildReport, fallbackMovements, toCsv, dayKey, series, change, moneySplit, productProfit, hourGrid };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
   root.RoohAdmin.report = helpers;
@@ -232,12 +263,16 @@
       const start = new Date(`${from}T00:00:00`).toISOString();
       const end = new Date(`${addDays(to, 1)}T00:00:00`).toISOString();
 
-      const orders = await all(`orders?select=id,order_number,created_at,status,customer_name,phone,address,coupon_code,discount,total,bosta_checkout_fee,items&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}&order=created_at.asc`);
+      const [orders, products] = await Promise.all([
+        all(`orders?select=id,order_number,created_at,status,customer_name,phone,address,coupon_code,discount,total,bosta_checkout_fee,items&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}&order=created_at.asc`),
+        all('products?select=id,notes&name=not.like.__system_*'),
+      ]);
       const movements = [];
       for (let i = 0; i < orders.length; i += 100) {
         movements.push(...await all(`stock_movements?select=order_id,cost,product_id,packaging_item_id&order_id=in.(${orders.slice(i, i + 100).map(o => o.id).join(',')})`));
       }
-      const r = buildReport(orders, movements);
+      const allMoves = [...movements, ...fallbackMovements(orders, products, movements)];
+      const r = buildReport(orders, allMoves);
       const s = r.summary;
       const cur = series(r.days, from, to);
       const prevFrom = addDays(from, -cur.length), prevTo = addDays(from, -1);
@@ -245,7 +280,7 @@
       const prevSum = buildReport(prevOrders, []);
       const prev = series(prevSum.days, prevFrom, prevTo);
       const delta = change(s.revenue, prevSum.summary.revenue);
-      const profits = productProfit(orders, movements).slice(0, 5);
+      const profits = productProfit(orders, allMoves).slice(0, 5);
       const bestProfit = Math.max(1, ...profits.map(p => p.profit));
 
       const fromInput = h('input', { type: 'date', value: from, max: today, 'aria-label': 'من' });
@@ -295,7 +330,7 @@
             bar(d.revenue / peak),
             h('span', { class: 'num' }, `${money(d.revenue)} · ${d.orders}`))))) : ''),
         h('div', { class: 'two-col' },
-          h('section', { class: 'panel glass stack' }, h('h2', {}, 'الجنيه بيروح فين'), splitBar(moneySplit(orders, movements)),
+          h('section', { class: 'panel glass stack' }, h('h2', {}, 'الجنيه بيروح فين'), splitBar(moneySplit(orders, allMoves)),
             profits.length ? h('div', { class: 'stack' }, h('h3', {}, 'أكتر العطور ربحًا'),
               h('div', { class: 'rows' }, profits.map(p => h('div', { class: 'row day-bar' },
                 p.id ? h('a', { href: `#products/${encodeURIComponent(p.id)}` }, p.name) : h('span', {}, p.name),

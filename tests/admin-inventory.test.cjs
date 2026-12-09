@@ -144,3 +144,15 @@ test('untrackedPerfumes returns products with no source bottles and no piece cou
     { id: '1', name: 'رير رييف', latin: 'Rare Reef', in_stock: true },
   ]);
 });
+
+test('perfumeStock reads saved full-bottle purchase cost and size label', () => {
+  const products = [
+    { id: 'p1', name: 'كلمات', notes: JSON.stringify({ stock_quantity: 2, cost_price: 3000 }) },
+    { id: 'p2', name: 'اروجيت', notes: JSON.stringify({ stock_quantity: 1, cost_price: { amount: 1700, sizes: { '200 مل': 1750 } } }) },
+  ];
+  const fullSizes = [{ product_id: 'p2', kind: 'full', label: '200 مل', size_ml: 200, status: 'active' }];
+  const rows = perfumeStock(products, [], fullSizes);
+  assert.equal(rows.find(r => r.id === 'p1').unit_cost, 3000);
+  assert.equal(rows.find(r => r.id === 'p2').unit_cost, 1750);
+  assert.equal(rows.find(r => r.id === 'p2').size_label, '200 مل');
+});

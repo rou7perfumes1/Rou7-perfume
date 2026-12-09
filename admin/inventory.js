@@ -13,9 +13,25 @@
     return raw !== undefined && raw !== null && raw !== '' && Number.isFinite(Number(raw));
   }
 
+  function biggestFullMap(variants) {
+    const biggest = new Map();
+    for (const v of variants || []) {
+      if (v.kind !== 'full' || v.status === 'archived') continue;
+      const cur = biggest.get(v.product_id);
+      if (!cur || Number(v.size_ml || 0) > Number(cur.size_ml || 0)) biggest.set(v.product_id, v);
+    }
+    return biggest;
+  }
+
+  function unitCostOf(rawNotes, sizeLabel) {
+    const fn = root?.RoohAdmin?.unitCostFromNotes || (typeof require === 'function' ? require('./core.js').unitCostFromNotes : null);
+    return fn ? fn(rawNotes, sizeLabel) : null;
+  }
+
   // One row per product that has decant bottles or tracked full pieces; lowest decant stock first.
-  function perfumeStock(products, bottles) {
+  function perfumeStock(products, bottles, fullSizes = []) {
     const byProduct = new Map();
+    const biggest = biggestFullMap(fullSizes);
     for (const b of bottles) {
       if (b.status !== 'active') continue;
       const row = byProduct.get(b.product_id) || { ml: 0, bottles: [] };
@@ -27,10 +43,13 @@
       const stock = byProduct.get(p.id);
       const pieces = parseNotes(p.notes).stock_quantity;
       const threshold = p.low_stock_ml ?? DEFAULT_LOW_ML;
+      const sizeLabel = biggest.get(p.id)?.label || '';
       const next = stock?.bottles.filter(b => Number(b.remaining_ml) > 0)
         .sort((a, b) => String(a.purchased_at).localeCompare(String(b.purchased_at)) || String(a.created_at).localeCompare(String(b.created_at)))[0];
       return {
         id: p.id, name: p.name, threshold, low_stock_ml: p.low_stock_ml,
+        size_label: sizeLabel,
+        unit_cost: unitCostOf(p.notes, sizeLabel),
         ml: stock ? stock.ml : null,
         bottles: stock ? stock.bottles.length : 0,
         capacity: stock ? stock.bottles.reduce((sum, b) => sum + Number(b.original_ml), 0) : 0,
@@ -55,21 +74,15 @@
   // What the stock cost to buy. Full bottles: pieces x the saved cost of the biggest full size, read like
   // rou7_unit_cost (sizes[label], then amount, then a plain number). Decants: the ml left of each active bottle.
   function stockCost(products, variants, bottles) {
-    const biggest = new Map();
-    for (const v of variants) {
-      if (v.kind !== 'full' || v.status === 'archived') continue;
-      const cur = biggest.get(v.product_id);
-      if (!cur || Number(v.size_ml || 0) > Number(cur.size_ml || 0)) biggest.set(v.product_id, v);
-    }
+    const biggest = biggestFullMap(variants);
     let full = 0, pieces = 0;
     const noCost = [];
     for (const p of products) {
       const n = parseNotes(p.notes);
       const count = Number(n.stock_quantity);
       if (!(count > 0)) continue;
-      const c = n.cost_price;
       const label = biggest.get(p.id)?.label;
-      const unit = Number((c && typeof c === 'object') ? ((label && c.sizes?.[label]) ?? c.amount) : c);
+      const unit = unitCostOf(p.notes, label) || 0;
       pieces += count;
       if (unit > 0) full += count * unit; else noCost.push(p.name);
     }
@@ -217,7 +230,9 @@
         api(`stock_movements?select=created_at,kind,product_id,packaging_item_id,order_id,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&created_at=gte.${since().toISOString()}&order=created_at.desc&limit=2000`),
         api('product_variants?select=product_id,label,size_ml,kind,status&kind=eq.full'),
       ]);
-      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles), moves, stockCost(products, fullSizes, bottles), untrackedPerfumes(products, bottles))],
+      const biggest = biggestFullMap(fullSizes);
+      const untrackedCosts = new Map(products.map(p => [p.id, unitCostOf(p.notes, biggest.get(p.id)?.label)]));
+      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles, fullSizes), moves, stockCost(products, fullSizes, bottles), untrackedPerfumes(products, bottles), untrackedCosts)],
         ['packaging', 'التغليف', () => packagingPanel(packagingTypes(variants, rules, items))],
         ['moves', 'الحركة', () => movesPanel(moves)]];
       let current = sessionStorage.getItem(TAB_KEY);
@@ -278,7 +293,7 @@
       h('div', { class: 'curve-axis muted small' }, h('span', {}, `من ${MOVE_DAYS} يوم`), h('span', {}, `النهارده · ${Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')} مل`)));
   }
 
-  function perfumePanel(rows, moves, cost, untracked = []) {
+  function perfumePanel(rows, moves, cost, untracked = [], untrackedCosts = new Map()) {
     const shelf = rows.map(r => ({ ...r, ...shelfState(r), days: daysLeft(r.ml, moves, r.id) }));
     // Out first, then whatever runs out soonest at the current pace.
     const low = shelf.filter(r => r.state !== 'ok')
@@ -309,6 +324,7 @@
       return h('button', { type: 'button', class: `shelf-card glass ${state}`, 'aria-pressed': String(open === r.id),
         'aria-label': `${r.name}: ${text}، ${STATE_LABEL[state]}`, onclick: () => { open = open === r.id ? null : r.id; draw(); } },
         pic, h('strong', {}, r.name), h('span', { class: 'muted small' }, text),
+        full && r.unit_cost > 0 ? h('span', { class: 'muted small' }, `شراء ${money(r.unit_cost)}`) : null,
         full || r.days === 0 ? null : h('span', { class: `days ${daysClass(r.days)}` }, daysText(r.days)));
     }
 
@@ -324,7 +340,7 @@
       });
       const fact = (label, value) => h('div', {}, h('span', { class: 'muted small' }, label), h('strong', {}, value));
 
-      // Full bottles: the piece count lives in notes.stock_quantity; empty = not tracked. Same rule as the sale trigger: 0 = not in stock.
+      // Full bottles: the piece count lives in notes.stock_quantity; purchase price lives in notes.cost_price.
       const piecesInput = h('input', { type: 'number', min: '0', step: '1', value: r.pieces ?? '', placeholder: 'مش متتبع', 'aria-label': `عدد الإزايز الكاملة لـ ${r.name}` });
       const piecesSave = h('button', { class: 'btn small', type: 'button' }, 'حفظ العدد');
       piecesSave.addEventListener('click', () => {
@@ -337,6 +353,33 @@
           if (n === null) delete notes.stock_quantity; else notes.stock_quantity = n;
           await api(`products?id=eq.${r.id}`, { method: 'PATCH', body: n === null ? { notes: JSON.stringify(notes) } : { notes: JSON.stringify(notes), in_stock: n > 0 } });
         }, 'عدد الإزايز اتحفظ.');
+      });
+      const costInput = h('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: r.unit_cost ?? '', placeholder: '—', 'aria-label': `سعر شراء ${r.name}` });
+      const costSave = h('button', { class: 'btn small', type: 'button' }, 'حفظ السعر');
+      costSave.addEventListener('click', () => {
+        const c = costInput.value === '' ? null : Number(costInput.value);
+        if (c !== null && (!Number.isFinite(c) || c < 0)) { toast('سعر الشراء لازم يكون صفر أو أكتر.', 'error'); return; }
+        run(costSave, async () => {
+          const [p] = await api(`products?select=notes&id=eq.${r.id}`);
+          if (p.notes && !String(p.notes).trim().startsWith('{')) throw new Error('بيانات العطر ده قديمة. عدّل السعر من صفحة المنتج.');
+          const notes = parseNotes(p.notes);
+          const label = r.size_label;
+          if (c === null) {
+            if (notes.cost_price && typeof notes.cost_price === 'object' && label) {
+              const sizes = { ...(notes.cost_price.sizes || {}) };
+              delete sizes[label];
+              if (Object.keys(sizes).length) notes.cost_price = { ...notes.cost_price, sizes };
+              else delete notes.cost_price;
+            } else delete notes.cost_price;
+          } else {
+            const old = notes.cost_price;
+            const base = old && typeof old === 'object' ? { ...old } : {};
+            const sizes = { ...(base.sizes || {}) };
+            if (label) sizes[label] = c;
+            notes.cost_price = label ? { ...base, amount: c, sizes } : c;
+          }
+          await api(`products?id=eq.${r.id}`, { method: 'PATCH', body: { notes: JSON.stringify(notes) } });
+        }, 'سعر الشراء اتحفظ.');
       });
 
       // Decants: fix the ml left in each original bottle (logged as an 'adjust' movement by the database), or add a new one.
@@ -377,9 +420,11 @@
           r.ml === null ? null : fact('متاح للتقسيم', `${r.ml.toLocaleString('ar-EG-u-nu-latn')} مل من ${r.bottles.toLocaleString('ar-EG-u-nu-latn')} إزازة أصلية`),
           r.ml_cost === null ? null : fact('تكلفة المل', money(r.ml_cost)),
           r.ml === null ? null : fact('قيمة المتاح', money(r.value)),
-          r.pieces === null ? null : fact('إزايز كاملة', `${r.pieces.toLocaleString('ar-EG-u-nu-latn')} قطعة`)),
+          r.pieces === null ? null : fact('إزايز كاملة', `${r.pieces.toLocaleString('ar-EG-u-nu-latn')} قطعة`),
+          r.unit_cost > 0 ? fact('سعر شراء الإزازة', money(r.unit_cost)) : null,
+          r.pieces !== null && r.unit_cost > 0 ? fact('قيمة المخزون', money(Math.round(Math.max(0, r.pieces) * r.unit_cost * 100) / 100)) : null),
         h('h3', {}, 'الإزايز الكاملة'),
-        h('div', { class: 'size-actions' }, h('label', {}, 'العدد في المخزن', piecesInput), piecesSave),
+        h('div', { class: 'size-actions' }, h('label', {}, 'العدد في المخزن', piecesInput), piecesSave, h('label', {}, 'سعر شراء الإزازة', costInput), costSave),
         h('h3', {}, 'التقسيمات'),
         bottlesBox,
         h('div', { class: 'size-actions' }, h('label', {}, 'إزازة جديدة: كام مل', addMl), h('label', {}, 'سعر شرائها', addPrice), addBtn),
@@ -450,11 +495,14 @@
               await api(`products?id=eq.${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { notes: JSON.stringify(notes), in_stock: n > 0 } });
             }, `تم تفعيل تتبع "${item.name}" في المخزون.`);
           });
+          const savedCost = untrackedCosts.get(item.id);
           return h('div', { class: 'untracked-row' },
             h('div', { class: 'grow' },
               h('strong', {}, item.name),
               item.latin ? h('span', { class: 'muted small', dir: 'ltr' }, ` · ${item.latin}`) : null,
-              h('div', { class: 'chips' }, h('span', { class: `pill ${item.in_stock ? 'delivered' : 'off'}` }, item.in_stock ? 'متاح في المتجر' : 'مخفي'))),
+              h('div', { class: 'chips' },
+                h('span', { class: `pill ${item.in_stock ? 'delivered' : 'off'}` }, item.in_stock ? 'متاح في المتجر' : 'مخفي'),
+                savedCost > 0 ? h('span', { class: 'pill' }, `شراء ${money(savedCost)}`) : null)),
             h('div', { class: 'size-actions' },
               qtyInput,
               saveBtn,
