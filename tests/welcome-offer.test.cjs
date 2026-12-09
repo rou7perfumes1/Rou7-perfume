@@ -15,7 +15,7 @@ test('normalizePhone accepts Egyptian mobiles in any common form and rejects the
     assert.equal(offer.normalizePhone(raw), null, raw);
 });
 
-test('shouldShow hides the offer on checkout, after an order, after signing up, and for 7 days after closing', () => {
+test('shouldShow hides the offer on checkout, after an order and after signing up; closing keeps the icon for 7 days', () => {
   const now = Date.parse('2026-12-09T12:00:00Z');
   let page = 'home';
   global.Rou7StoreLayout = { currentPage: () => page };
@@ -24,10 +24,14 @@ test('shouldShow hides the offer on checkout, after an order, after signing up, 
   page = 'checkout';
   assert.equal(offer.shouldShow(now), false);
   page = 'shop';
+  assert.equal(offer.startState(now, false), 'open');
+  assert.equal(offer.startState(now, true), 'bar');
   storage.set(offer.STATE_KEY, JSON.stringify({ state: 'closed', at: now - 6 * 864e5 }));
-  assert.equal(offer.shouldShow(now), false);
-  storage.set(offer.STATE_KEY, JSON.stringify({ state: 'closed', at: now - 8 * 864e5 }));
   assert.equal(offer.shouldShow(now), true);
+  assert.equal(offer.startState(now, false), 'icon');
+  assert.equal(offer.startState(now, true), 'icon');
+  storage.set(offer.STATE_KEY, JSON.stringify({ state: 'closed', at: now - 8 * 864e5 }));
+  assert.equal(offer.startState(now, false), 'open');
   storage.set(offer.STATE_KEY, JSON.stringify({ state: 'joined', at: now - 99 * 864e5 }));
   assert.equal(offer.shouldShow(now), false);
   storage.clear();

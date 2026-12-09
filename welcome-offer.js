@@ -67,11 +67,18 @@
     if (store.get(ORDERED_KEY)) return false;
     const page = window.Rou7StoreLayout?.currentPage?.() || 'home';
     if (page === 'checkout') return false;
-    let saved = null;
-    try { saved = JSON.parse(store.get(STATE_KEY) || 'null'); } catch (_) {}
-    if (saved?.state === 'joined') return false;
-    if (saved?.state === 'closed' && now - Number(saved.at || 0) < HIDE_DAYS * 864e5) return false;
-    return true;
+    return readState()?.state !== 'joined';
+  }
+
+  function readState() {
+    try { return JSON.parse(store.get(STATE_KEY) || 'null'); } catch (_) { return null; }
+  }
+
+  // Closed in the last 7 days: only the corner icon. Otherwise the card (desktop) or the bar (phones).
+  function startState(now = Date.now(), mobile = false) {
+    const saved = readState();
+    if (saved?.state === 'closed' && now - Number(saved.at || 0) < HIDE_DAYS * 864e5) return 'icon';
+    return mobile ? 'bar' : 'open';
   }
 
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
@@ -89,22 +96,33 @@
 
   const WHATSAPP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3Z"/></svg>';
 
-  function mount() {
-    const root = el('aside', { class: 'welcome-offer', 'data-state': 'bar', 'aria-label': t('title') });
+  const GIFT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12M12 8v12.5M12 8S10.5 3.5 8 4.2C6 4.8 6.8 8 12 8Zm0 0s1.5-4.5 4-3.8c2 .6 1.2 3.8-4 3.8Z"/></g></svg>';
+
+  function mount(state) {
+    const root = el('aside', { class: 'welcome-offer', 'data-state': state, 'aria-label': t('title') });
     const bar = el('button', { type: 'button', class: 'welcome-offer-bar' });
+    const icon = el('button', { type: 'button', class: 'welcome-offer-icon' });
     const card = el('div', { class: 'welcome-offer-card', role: 'dialog', 'aria-labelledby': 'welcomeOfferTitle' });
-    root.append(bar, card);
+    root.append(bar, icon, card);
     let step = 'form';
     let phoneValue = '';
     let consentValue = false;
     let error = '';
     let busy = false;
 
+    // Closing before signing up folds the card into the corner icon; after signing up it goes away.
     const close = () => {
-      store.set(STATE_KEY, JSON.stringify({ state: step === 'done' ? 'joined' : 'closed', at: Date.now() }));
-      root.remove();
-      langWatch.disconnect();
+      if (step === 'done') {
+        store.set(STATE_KEY, JSON.stringify({ state: 'joined', at: Date.now() }));
+        root.remove();
+        langWatch.disconnect();
+        return;
+      }
+      store.set(STATE_KEY, JSON.stringify({ state: 'closed', at: Date.now() }));
+      root.dataset.state = 'icon';
+      icon.focus();
     };
+    const open = () => { root.dataset.state = 'open'; card.querySelector('input, button')?.focus(); };
 
     async function submit(event) {
       event.preventDefault();
@@ -135,6 +153,9 @@
     function render() {
       root.setAttribute('aria-label', t('title'));
       bar.replaceChildren(el('span', { class: 'welcome-offer-dot', 'aria-hidden': 'true' }), t('bar'));
+      icon.setAttribute('aria-label', t('bar'));
+      icon.innerHTML = GIFT_ICON;
+      icon.append(el('span', { class: 'welcome-offer-badge', dir: 'ltr', 'aria-hidden': 'true', text: '5%' }));
       const closeBtn = el('button', { type: 'button', class: 'welcome-offer-close', 'aria-label': t('close'), text: '×' });
       closeBtn.addEventListener('click', close);
       const head = el('div', { class: 'welcome-offer-head' },
@@ -173,26 +194,27 @@
       }
     }
 
-    bar.addEventListener('click', () => { root.dataset.state = 'open'; card.querySelector('input, button')?.focus(); });
-    root.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+    bar.addEventListener('click', open);
+    icon.addEventListener('click', open);
+    root.addEventListener('keydown', event => { if (event.key === 'Escape' && root.dataset.state === 'open') close(); });
     const langWatch = new MutationObserver(render);
     langWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
     render();
     document.body.append(root);
-    // Desktop opens the card; phones show the bar until it is tapped.
-    root.dataset.state = matchMedia('(max-width: 600px)').matches ? 'bar' : 'open';
   }
 
   function start() {
     if (!shouldShow()) return;
+    const mobile = () => matchMedia('(max-width: 600px)').matches;
+    if (startState(Date.now(), mobile()) === 'icon') { mount('icon'); return; }
     let done = false;
     const go = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       removeEventListener('scroll', onScroll);
-      if (shouldShow()) mount();
+      if (shouldShow()) mount(startState(Date.now(), mobile()));
     };
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
@@ -202,7 +224,7 @@
     addEventListener('scroll', onScroll, { passive: true });
   }
 
-  const api = { normalizePhone, shouldShow, CODE, CODE_KEY, ORDERED_KEY, STATE_KEY };
+  const api = { normalizePhone, shouldShow, startState, CODE, CODE_KEY, ORDERED_KEY, STATE_KEY };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   window.RoohWelcomeOffer = api;
   if (document.body) start();
