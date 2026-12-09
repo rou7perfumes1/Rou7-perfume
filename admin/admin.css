@@ -631,3 +631,35 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
 .bulk-bar input { inline-size: 90px; }
 .gov-table tr[hidden] { display: none; }
+/* Reports: sales curve against the period before, where each pound goes, and when people order. */
+.curve-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.curve-head h2 { margin: 0; flex-basis: 100%; }
+.curve-total { font-size: 1.6rem; font-weight: 700; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.curve-wrap { position: relative; }
+.sales-curve { display: block; inline-size: 100%; block-size: 170px; touch-action: pan-y; }
+.sales-curve .base { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sales-curve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sales-curve .cur { stroke: var(--amber); }
+.sales-curve .prev { stroke: var(--muted); stroke-dasharray: 4 4; }
+.sales-curve .cross { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; visibility: hidden; }
+.curve-wrap.hovering .cross { visibility: visible; }
+.curve-tip { position: absolute; inset-block-start: 0; display: grid; gap: 2px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--glass-strong); border: 1px solid var(--glass-edge); font-size: .8rem; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.curve-tip span { color: var(--muted); }
+.curve-legend { display: inline-flex; align-items: center; gap: 6px; }
+.curve-legend i { display: inline-block; inline-size: 16px; block-size: 0; border-block-start: 2px solid var(--amber); }
+.curve-legend i.leg-prev { border-block-start: 2px dashed var(--muted); margin-inline-start: 8px; }
+.split-bar { display: flex; gap: 2px; block-size: 28px; border-radius: 8px; overflow: hidden; }
+.split-bar span { flex-basis: 0; min-inline-size: 3px; }
+.split-perfume { --c: rgba(255, 255, 255, .42); }
+.split-pack { --c: rgba(255, 255, 255, .22); }
+.split-discount { --c: #FF8A7A; }
+.split-profit { --c: var(--mint); }
+.split-bar span { background: var(--c); }
+.split-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .85rem; }
+.split-key li { display: inline-flex; align-items: center; gap: 6px; }
+.split-key i { inline-size: 10px; block-size: 10px; border-radius: 3px; background: var(--c); }
+.split-key b { font-variant-numeric: tabular-nums; }
+.heat { display: grid; grid-template-columns: 52px repeat(12, minmax(0, 1fr)); gap: 3px; font-size: .72rem; }
+.heat-hour { text-align: center; color: var(--muted); }
+.heat-day { color: var(--muted); align-self: center; }
+.heat-cell { block-size: 20px; border-radius: 4px; background: var(--hover); }
