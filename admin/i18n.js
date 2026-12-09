@@ -59,6 +59,10 @@
       }
       return text;
     }
+    // Names from the store's data (a perfume's English name, a brand's) join as exact entries.
+    translate.addNames = names => {
+      for (const [ar, en] of names) if (ar && en && ARABIC.test(ar) && !exact.has(ar.trim())) exact.set(ar.trim(), en.trim());
+    };
     return translate;
   }
 
@@ -143,6 +147,7 @@
       .observe(doc.querySelector('title'), { childList: true });
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
+  root.RoohAdminAddNames = names => { translate.addNames(names); walk(doc.body); };
 
   // Confirm dialogs and alerts are text the page shows too.
   const nativeConfirm = root.confirm.bind(root), nativeAlert = root.alert.bind(root), nativePrompt = root.prompt.bind(root);

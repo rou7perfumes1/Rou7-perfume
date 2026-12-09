@@ -239,8 +239,24 @@
     );
   }
 
+  // English mode shows the English names the store already keeps (perfume latin, brand and category name_en).
+  let namesLoaded = false;
+  function loadEnglishNames() {
+    if (namesLoaded || !EN || !window.RoohAdminAddNames) return;
+    namesLoaded = true;
+    Promise.all([
+      api('products?select=name,latin&latin=not.is.null').catch(() => []),
+      api('brands?select=name_ar,name_en').catch(() => []),
+      api('categories?select=name_ar,name_en').catch(() => []),
+    ]).then(([products, brands, categories]) => window.RoohAdminAddNames([
+      ...products.map(p => [p.name, p.latin]),
+      ...brands.concat(categories).map(b => [b.name_ar, b.name_en]),
+    ]));
+  }
+
   let renderToken = 0;
   async function route() {
+    loadEnglishNames();
     const [id = 'dashboard', ...rest] = location.hash.replace(/^#/, '').split('/');
     const allowed = sections.filter(can);
     const section = allowed.find(s => s.id === id) || allowed[0];

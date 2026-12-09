@@ -498,7 +498,7 @@
           const savedCost = untrackedCosts.get(item.id);
           return h('div', { class: 'untracked-row' },
             h('div', { class: 'grow' },
-              h('strong', {}, item.name),
+              h('strong', globalThis.RoohAdminLang === 'en' && item.latin ? { 'data-no-i18n': '' } : {}, item.name),
               item.latin ? h('span', { class: 'muted small', dir: 'ltr' }, ` · ${item.latin}`) : null,
               h('div', { class: 'chips' },
                 h('span', { class: `pill ${item.in_stock ? 'delivered' : 'off'}` }, item.in_stock ? 'متاح في المتجر' : 'مخفي'),
