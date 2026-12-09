@@ -40,6 +40,8 @@
     const label = pair => model.local(pair, options.language());
     const page = () => draft.pages[activePage];
     const status = () => root.querySelector('[data-editor-status]');
+    // Optional: the new admin draws a page map, checks and a live preview from the draft.
+    const notify = () => { try { options.onChange?.({ draft, page: activePage, selected, dirty }); } catch { /* A broken listener never blocks editing. */ } };
 
     function updateStatus() {
       if (status()) status().textContent = message
@@ -59,6 +61,7 @@
         else sessionStorage.removeItem(draftKey);
       } catch { /* A local draft can stay in memory. */ }
       updateStatus();
+      notify();
     }
 
     function editField(f, settings, lang) {
@@ -160,6 +163,7 @@
         </details>
         <p class="store-editor-status" data-editor-status role="status"></p>`;
       updateStatus();
+      notify();
     }
 
     function move(id, to, focusDirection) {
@@ -202,7 +206,7 @@
       if (previewLink) {
         try {
           const mode = previewLink.dataset.editorPreview === 'visual' ? 'visual' : 'preview';
-          const href = model.createPreview(draft, model.href(activePage, options.productId()), options.language(), mode);
+          const href = model.createPreview(draft, (options.storeUrl || (path => path))(model.href(activePage, options.productId())), options.language(), mode);
         if (mode === 'preview') {
           event.preventDefault();
           location.assign(href);

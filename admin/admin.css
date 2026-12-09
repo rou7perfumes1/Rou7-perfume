@@ -771,3 +771,25 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
 .section-tabs .status-chip { text-decoration: none; }
 .section-tabs .status-chip[aria-current="page"] { border-color: var(--accent); background: rgba(127, 168, 255, .14); color: var(--ink-strong); }
 @media print { .section-tabs { display: none; } }
+
+/* Store content (#content) */
+.bar-preview { padding: 8px 14px; border-radius: var(--radius-sm); background: #4b5a3c; color: #f4ecdf; text-align: center; font-size: .9rem; overflow-wrap: anywhere; }
+.bar-preview.off { opacity: .45; text-decoration: line-through; }
+.content-notes { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+.page-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.page-card { display: grid; gap: 4px; align-content: start; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.page-card:hover { background: var(--hover); }
+.page-card.current { border-color: var(--accent); background: rgba(127, 168, 255, .12); }
+.page-card strong { color: var(--ink-strong); }
+.page-blocks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.page-blocks li { padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); font-size: .78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-blocks li.off { border-style: dashed; text-decoration: line-through; opacity: .6; }
+.page-blocks li.sel { border-color: var(--accent); color: var(--ink-strong); }
+.content-workbench { display: grid; gap: 16px; align-items: start; }
+.store-preview { display: grid; gap: 10px; }
+.store-preview h2 { margin: 0; }
+.store-preview-frame { inline-size: 100%; block-size: 72vh; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+@media (min-width: 1200px) {
+  .content-workbench { grid-template-columns: minmax(0, 1.1fr) minmax(360px, .9fr); }
+  .store-preview { position: sticky; inset-block-start: 16px; }
+}
