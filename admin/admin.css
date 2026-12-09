@@ -697,3 +697,26 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
   .net-hub { margin: 0; text-align: center; order: -1; }
   .net-node::after { display: none; }
 }
+
+/* Team and activity log (#users) */
+.team-alert { border: 1px solid rgba(242, 179, 94, .55); background: rgba(242, 179, 94, .12); color: #FFD9A3; border-radius: var(--radius-sm); padding: 12px 16px; display: grid; gap: 4px; }
+.team-alert p { margin: 0; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.team-card { align-content: start; gap: 12px; }
+.team-card > .btn { justify-self: start; }
+.team-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.team-who strong { overflow-wrap: anywhere; }
+.team-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.team-activity { display: flex; align-items: flex-end; gap: 10px; }
+.team-strip { display: flex; align-items: flex-end; gap: 3px; block-size: 32px; flex: 1; }
+.team-strip i { flex: 1; max-inline-size: 10px; border-radius: 3px; background: var(--hover); }
+.team-strip i.today { background: var(--accent); }
+.log-icon { inline-size: 32px; block-size: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--field); color: var(--muted); }
+.log-icon svg { inline-size: 18px; block-size: 18px; }
+.log-day { gap: 4px; }
+.log-day h3 { margin: 0; font-weight: 600; }
+.log-things { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.log-thing { gap: 10px; align-content: start; }
+.log-thing p { margin: 0; }
+.log-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.log-trail small { font-weight: 400; opacity: .8; }

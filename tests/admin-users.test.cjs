@@ -58,3 +58,37 @@ test('log shows changed columns as Arabic words and hides bookkeeping ones', () 
   assert.equal(changedFields(['updated_at', 'mystery_col']), '');
   assert.equal(changedFields(['is_active', 'enabled']), 'التفعيل');
 });
+
+test('team log: grouped by day, per-person strip, by thing, order trail, staff alerts', () => {
+  const { groupByDay, activityStrip, groupByTarget, statusTrail, staffAlerts } = require('../admin/users.js');
+  const now = new Date(2026, 11, 9, 15, 0).getTime();
+  const at = (d, h = 10) => new Date(2026, 11, 9 - d, h).toISOString();
+  const log = [
+    { email: 'a@x', target: 'orders', target_id: 'o1', label: 'RO-1', created_at: at(0, 14), details: { from: 'confirmed', to: 'shipped' } },
+    { email: 'b@x', target: 'products', target_id: 'p1', label: 'عود', created_at: at(0, 9), details: { changed: ['price'] } },
+    { email: 'a@x', target: 'orders', target_id: 'o1', label: 'RO-1', created_at: at(1), details: { from: 'pending', to: 'confirmed' } },
+    { email: 'a@x', target: 'coupons', target_id: 'c1', label: 'TEN', created_at: at(5) },
+    { email: 'a@x', target: 'coupons', target_id: 'c2', label: 'OLD', created_at: at(20) },
+  ];
+  const days = groupByDay(log, now);
+  assert.deepEqual(days.map(d => [d.label, d.items.length]), [['النهارده', 2], ['إمبارح', 1], [null, 1], [null, 1]]);
+
+  const strip = activityStrip(log, 'a@x', now);
+  assert.equal(strip.length, 14);
+  assert.deepEqual([strip[13], strip[12], strip[8]], [1, 1, 1]);
+  assert.equal(strip.reduce((x, y) => x + y), 3, 'the change 20 days ago is outside the 14 days');
+
+  const groups = groupByTarget(log);
+  assert.deepEqual(groups.map(g => [g.label, g.items.length]), [['RO-1', 2], ['عود', 1], ['TEN', 1], ['OLD', 1]]);
+  assert.deepEqual(statusTrail(groups[0].items).map(s => [s.status, s.email]), [['pending', undefined], ['confirmed', 'a@x'], ['shipped', 'a@x']]);
+  assert.deepEqual(statusTrail(groups[1].items), []);
+
+  const staff = [
+    { email: 'a@x', has_totp: true, last_sign_in_at: at(2) },
+    { email: 'b@x', has_totp: false, last_sign_in_at: null },
+    { email: 'c@x', has_totp: true, last_sign_in_at: at(40) },
+  ];
+  const alerts = staffAlerts(staff, now);
+  assert.deepEqual(alerts.noTotp.map(s => s.email), ['b@x']);
+  assert.deepEqual(alerts.stale.map(s => s.email), ['b@x', 'c@x']);
+});
