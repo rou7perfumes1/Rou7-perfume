@@ -53,11 +53,52 @@
     return next;
   }
 
-  const helpers = { slugify, uniqueId, validateCategory, validateBrand, putBrand, moveItem };
+  // Drag and drop: take the brand at from and put it at to.
+  function moveTo(list, from, to) {
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+    const next = [...list];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    return next;
+  }
+
+  // Money and pieces per brand from order items (gift boxes have no single brand and are left out).
+  function brandSales(orders, brandOf) {
+    const out = new Map();
+    for (const o of orders) for (const item of o.items || []) {
+      const brand = brandOf.get(String(item.id));
+      if (!brand || item.is_custom_box) continue;
+      const qty = Number(item.qty) || 0;
+      const row = out.get(brand) || { revenue: 0, units: 0 };
+      row.revenue += (Number(item.price) || 0) * qty;
+      row.units += qty;
+      out.set(brand, row);
+    }
+    return out;
+  }
+
+  // One row per brand for the sales view: most money first, then most perfumes.
+  function brandBoard(list, products, sales) {
+    return list.map(brand => {
+      const mine = products.filter(p => p.brand_id === brand.id);
+      return { brand, count: mine.length, available: mine.filter(p => p.in_stock !== false).length, ...(sales.get(brand.id) || { revenue: 0, units: 0 }) };
+    }).sort((a, b) => b.revenue - a.revenue || b.count - a.count);
+  }
+
+  const brandGaps = b => [!b.logo_url && 'من غير لوجو', !String(b.description || '').trim() && 'الوصف ناقص'].filter(Boolean);
+
+  // The product's notes with its brand set; the database trigger turns notes.brand into brand_id.
+  function withBrand(notesRaw, brandId) {
+    let notes = {};
+    try { notes = JSON.parse(notesRaw || '{}'); } catch (_) { notes = {}; }
+    if (!notes || typeof notes !== 'object' || Array.isArray(notes)) notes = {};
+    return JSON.stringify({ ...notes, brand: brandId });
+  }
+
+  const helpers = { slugify, uniqueId, validateCategory, validateBrand, putBrand, moveItem, moveTo, brandSales, brandBoard, brandGaps, withBrand };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, imageUrl, uploadImage, register, go, route } = root.RoohAdmin;
+  const { h, api, toast, imageUrl, uploadImage, register, go, route, money } = root.RoohAdmin;
 
   // A link field plus an upload button that fills it; the preview follows the field.
   function imageField(label, value, prefix) {
@@ -182,28 +223,134 @@
     return next;
   }
 
+  const isPerfume = p => !String(p.name || '').startsWith('__');
+  const brandName = b => b.name_ar || b.name_en || b.id;
+  const brandLogo = (b, cls = 'brand-logo') => imageUrl(b.logo_url)
+    ? h('img', { class: cls, src: imageUrl(b.logo_url), alt: '', loading: 'lazy' })
+    : h('span', { class: `${cls} empty`, 'aria-hidden': 'true' }, (b.name_en || b.name_ar || '?').slice(0, 2).toUpperCase());
+
+  // Wall of logos in store order; drag a tile onto another to move it there (the arrows do the same by keyboard).
+  function brandWall(list, count) {
+    let dragFrom = -1;
+    const place = async (from, to) => {
+      const id0 = list[from]?.id;
+      if (!id0 || from === to) return;
+      try {
+        await saveBrands(fresh => { const i = fresh.findIndex(b => b.id === id0); return i < 0 ? fresh : moveTo(fresh, i, Math.min(to, fresh.length - 1)); });
+        toast('الترتيب اتحفظ.');
+        route();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    return h('div', { class: 'brand-wall' }, list.map((b, i) => {
+      const gaps = brandGaps(b);
+      const tile = h('article', { class: 'brand-tile panel glass', draggable: 'true' },
+        h('span', { class: 'brand-order', 'aria-label': `ترتيبه ${i + 1}` }, i + 1),
+        brandLogo(b),
+        h('a', { class: 'names', href: `#brands/${encodeURIComponent(b.id)}` }, h('strong', {}, brandName(b)), h('span', {}, `${count(b.id)} عطر`)),
+        gaps.length ? h('div', { class: 'team-pills' }, gaps.map(g => h('span', { class: 'pill warn' }, g))) : null,
+        h('div', { class: 'size-actions' },
+          h('button', { class: 'btn small ghost', type: 'button', disabled: i === 0, 'aria-label': `${brandName(b)} قبل اللي قبله`, onclick: () => place(i, i - 1) }, '→'),
+          h('button', { class: 'btn small ghost', type: 'button', disabled: i === list.length - 1, 'aria-label': `${brandName(b)} بعد اللي بعده`, onclick: () => place(i, i + 1) }, '←')));
+      tile.addEventListener('dragstart', e => { dragFrom = i; tile.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+      tile.addEventListener('dragend', () => tile.classList.remove('dragging'));
+      tile.addEventListener('dragover', e => { if (dragFrom >= 0) { e.preventDefault(); tile.classList.add('drop-here'); } });
+      tile.addEventListener('dragleave', () => tile.classList.remove('drop-here'));
+      tile.addEventListener('drop', e => { e.preventDefault(); tile.classList.remove('drop-here'); const from = dragFrom; dragFrom = -1; place(from, i); });
+      return tile;
+    }));
+  }
+
+  // Brands by money from the last 30 days of orders, with how many of their perfumes are on sale.
+  function brandSalesView(board) {
+    const top = Math.max(1, ...board.map(r => r.revenue));
+    return h('section', { class: 'panel glass' }, h('div', { class: 'rows' }, board.map(r => {
+      const fill = h('span');
+      fill.style.inlineSize = `${r.revenue ? Math.max(2, Math.round((r.revenue / top) * 100)) : 0}%`;
+      return h('a', { class: 'row brand-sale', href: `#brands/${encodeURIComponent(r.brand.id)}` },
+        brandLogo(r.brand, 'brand-logo small'),
+        h('strong', { class: 'brand-sale-name' }, brandName(r.brand)),
+        h('span', { class: 'grow bar', 'aria-hidden': 'true' }, fill),
+        h('span', { class: 'num' }, r.revenue ? `${money(r.revenue)} · ${r.units} قطعة` : 'مفيش بيع'),
+        h('span', { class: 'muted small num' }, `${r.available} من ${r.count} متاح`));
+    })));
+  }
+
+  // Perfumes with no brand: pick one and link it (writes notes.brand on a fresh copy of the row).
+  function unlinkedView(page, list, products) {
+    const loose = products.filter(p => !p.brand_id);
+    page.append(h('div', { class: 'page-head' }, h('h1', {}, 'عطور من غير براند'), h('a', { class: 'btn ghost small', href: '#brands' }, 'رجوع')));
+    if (!loose.length) { page.append(h('p', { class: 'empty' }, 'كل العطور مربوطة ببراند.')); return; }
+    page.append(h('p', { class: 'muted' }, 'اختار البراند واضغط ربط. ده نفس حقل البراند في صفحة المنتج.'),
+      h('section', { class: 'panel glass' }, h('div', { class: 'rows' }, loose.map(p => {
+        const pick = h('select', { 'aria-label': `براند ${p.name}` }, h('option', { value: '' }, 'اختار براند'), list.map(b => h('option', { value: b.id }, brandName(b))));
+        const link = h('button', { class: 'btn small', type: 'button' }, 'ربط');
+        link.addEventListener('click', async () => {
+          if (!pick.value) { toast('اختار البراند الأول.', 'error'); return; }
+          link.disabled = true;
+          try {
+            const [fresh] = await api(`products?select=notes&id=eq.${encodeURIComponent(p.id)}`);
+            await api(`products?id=eq.${encodeURIComponent(p.id)}`, { method: 'PATCH', body: { notes: withBrand(fresh?.notes, pick.value) } });
+            toast(`${p.name} اتربط.`);
+            route();
+          } catch (e) { toast(e.message, 'error'); link.disabled = false; }
+        });
+        return h('div', { class: 'row' },
+          imageUrl(p.image_url) ? h('img', { class: 'brand-logo small', src: imageUrl(p.image_url), alt: '', loading: 'lazy' }) : h('span', { class: 'brand-logo small empty' }),
+          h('a', { class: 'grow', href: `#products/${p.id}` }, p.name), pick, link);
+      }))));
+  }
+
+  // The brand's perfumes as small store cards, above its form.
+  function brandShelf(brand, products) {
+    const mine = products.filter(p => p.brand_id === brand.id);
+    const gaps = brandGaps(brand);
+    return h('section', { class: 'panel glass' },
+      h('div', { class: 'team-who' }, brandLogo(brand),
+        h('div', { class: 'grow' }, h('strong', {}, brandName(brand)), h('div', { class: 'muted small' }, `${mine.length} عطر · ${mine.filter(p => p.in_stock !== false).length} متاح`)),
+        gaps.length ? h('div', { class: 'team-pills' }, gaps.map(g => h('span', { class: 'pill warn' }, g))) : null),
+      mine.length ? h('div', { class: 'brand-shelf' }, mine.map(p => h('a', { class: 'brand-perfume', href: `#products/${p.id}` },
+        imageUrl(p.image_url) ? h('img', { src: imageUrl(p.image_url), alt: '', loading: 'lazy' }) : h('span', { class: 'thumb-empty' }),
+        h('strong', {}, p.name),
+        p.in_stock === false ? h('span', { class: 'pill off' }, 'خلصان') : h('span', { class: 'muted small' }, money(p.price)))))
+        : h('p', { class: 'muted small' }, 'مفيش عطور مربوطة بالبراند ده لسه.'));
+  }
+
   register({
     id: 'brands', title: 'البراندات', icon: '◎',
     async render(page, [id]) {
-      const [{ list }, products] = await Promise.all([loadBrands(), api('products?select=brand_id&brand_id=not.is.null')]);
+      const since = new Date(Date.now() - 30 * 864e5).toISOString();
+      const [{ list }, allProducts, orders] = await Promise.all([
+        loadBrands(),
+        api('products?select=id,name,image_url,price,in_stock,brand_id&order=sort_order.asc.nullslast,name'),
+        api(`orders?select=items&created_at=gte.${since}&status=not.in.(cancelled,returned)&limit=1000`),
+      ]);
+      const products = allProducts.filter(isPerfume);
       const count = bid => products.filter(p => p.brand_id === bid).length;
-      if (id) return brandForm(page, id === 'new' ? null : list.find(b => b.id === id), count);
-      const step = (index, delta) => async event => {
-        event.preventDefault();
-        const id0 = list[index].id;
-        try { await saveBrands(fresh => moveItem(fresh, fresh.findIndex(b => b.id === id0), delta)); route(); } catch (e) { toast(e.message, 'error'); }
-      };
-      page.append(
+      if (id === 'unlinked') return unlinkedView(page, list, products);
+      if (id) {
+        const brand = id === 'new' ? null : list.find(b => b.id === id);
+        brandForm(page, brand, count);
+        if (brand) page.querySelector('.page-head')?.after(brandShelf(brand, products));
+        return;
+      }
+      const loose = products.filter(p => !p.brand_id).length;
+      const board = brandBoard(list, products, brandSales(orders, new Map(products.map(p => [String(p.id), p.brand_id]))));
+      const body = h('div', { class: 'stack' });
+      let view = 'wall';
+      const chip = (key, label) => h('button', { type: 'button', class: 'status-chip', 'aria-pressed': String(view === key), onclick: () => { view = key; draw(); } }, label);
+      const draw = () => body.replaceChildren(
+        h('div', { class: 'status-chips' }, chip('wall', 'الترتيب في المتجر'), chip('sales', 'البيع في 30 يوم')),
+        view === 'wall'
+          ? h('p', { class: 'muted' }, 'اسحب الكارت لمكانه، أو استخدم الأسهم. الترتيب هنا هو ترتيب البراندات في المتجر.')
+          : h('p', { class: 'muted' }, 'فلوس كل براند من طلبات آخر 30 يوم (من غير الملغي والمرتجع وبوكسات الهدايا).'),
+        view === 'wall' ? brandWall(list, count) : brandSalesView(board));
+      page.append(...[
         h('div', { class: 'page-head' }, h('h1', {}, 'البراندات'), h('a', { class: 'btn primary small', href: '#brands/new' }, 'براند جديد')),
-        h('p', { class: 'muted' }, 'الترتيب هنا هو ترتيب البراندات في المتجر. المنتج بيتربط بالبراند من اسمه في صفحة المنتج.'),
-        list.length ? h('div', { class: 'product-list' }, list.map((b, i) => h('div', { class: 'product-row glass brand-row' },
-          imageUrl(b.logo_url) ? h('img', { src: imageUrl(b.logo_url), alt: '', loading: 'lazy' }) : h('span', { class: 'thumb-empty' }),
-          h('a', { class: 'names', href: `#brands/${encodeURIComponent(b.id)}` }, h('strong', {}, b.name_ar || b.name_en), h('span', {}, `${b.name_en || ''} · ${count(b.id)} منتج`)),
-          h('div', { class: 'size-actions' },
-            h('button', { class: 'btn small ghost', type: 'button', disabled: i === 0, 'aria-label': `${b.name_ar || b.name_en} لفوق`, onclick: step(i, -1) }, '↑'),
-            h('button', { class: 'btn small ghost', type: 'button', disabled: i === list.length - 1, 'aria-label': `${b.name_ar || b.name_en} لتحت`, onclick: step(i, 1) }, '↓')),
-        ))) : root.RoohAdmin.emptyState('مفيش براندات لسه. ضيف البراند وبعدين اربط العطور بيه من صفحة المنتج.', '#brands/new', 'براند جديد'),
-      );
+        loose ? h('a', { class: 'team-alert brand-loose', href: '#brands/unlinked' }, `${loose} عطر مش مربوط ببراند. اربطهم من هنا`) : null,
+      ].filter(Boolean));
+      if (!list.length) { page.append(root.RoohAdmin.emptyState('مفيش براندات لسه. ضيف البراند وبعدين اربط العطور بيه من صفحة المنتج.', '#brands/new', 'براند جديد')); return; }
+      draw();
+      page.append(body);
     },
   });
 

@@ -32,3 +32,30 @@ test('brands: edit keeps id and extra keys, add appends with a new id, move swap
   assert.match(validateBrand({ name_ar: '', name_en: ' ' }), /اسم/);
   assert.match(validateBrand({ name_en: 'X', logo_url: 'http://x' }), /https/);
 });
+
+test('brands: drag order, sales per brand, board, gaps, linking a perfume', () => {
+  const { moveTo, brandSales, brandBoard, brandGaps, withBrand } = require('../admin/catalog.js');
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(moveTo(list, 0, 2).map(b => b.id), ['b', 'c', 'a']);
+  assert.deepEqual(moveTo(list, 2, 0).map(b => b.id), ['c', 'a', 'b']);
+  assert.equal(moveTo(list, 1, 1), list);
+  assert.equal(moveTo(list, 0, 5), list);
+
+  const products = [{ id: 'p1', brand_id: 'a', in_stock: true }, { id: 'p2', brand_id: 'a', in_stock: false }, { id: 'p3', brand_id: 'b' }];
+  const brandOf = new Map(products.map(p => [p.id, p.brand_id]));
+  const sales = brandSales([
+    { items: [{ id: 'p1', price: 500, qty: 2 }, { id: 'p3', price: 300, qty: 1 }, { id: 'gift_tier_2', price: 2800, qty: 1, is_custom_box: true }] },
+    { items: [{ id: 'p2', price: 450, qty: 1 }, { id: 'gone', price: 99, qty: 1 }] },
+  ], brandOf);
+  assert.deepEqual(sales.get('a'), { revenue: 1450, units: 3 });
+  assert.deepEqual(sales.get('b'), { revenue: 300, units: 1 });
+
+  const board = brandBoard(list, products, sales);
+  assert.deepEqual(board.map(r => [r.brand.id, r.count, r.available, r.revenue]), [['a', 2, 1, 1450], ['b', 1, 1, 300], ['c', 0, 0, 0]]);
+
+  assert.deepEqual(brandGaps({ logo_url: '', description: ' ' }), ['من غير لوجو', 'الوصف ناقص']);
+  assert.deepEqual(brandGaps({ logo_url: 'https://x', description: 'Saudi' }), []);
+
+  assert.deepEqual(JSON.parse(withBrand('{"sizes":[1],"brand":""}', 'afnan')), { sizes: [1], brand: 'afnan' });
+  assert.deepEqual(JSON.parse(withBrand('not json', 'afnan')), { brand: 'afnan' });
+});
