@@ -271,7 +271,7 @@
       const peak = Math.max(1, ...r.days.map(d => d.revenue));
       const deltaText = delta === null ? 'مفيش مبيعات في الفترة اللي قبلها للمقارنة' : `${delta > 0 ? '+' : ''}${delta}% عن الـ${cur.length} يوم اللي قبلها (${money(prevSum.summary.revenue)})`;
       page.append(
-        h('div', { class: 'page-head' }, h('h1', {}, 'التقارير'), csvOrders, csvProducts),
+        h('div', { class: 'page-head' }, h('h1', {}, 'التقارير'), h('a', { class: 'btn ghost small', href: '#traffic' }, 'حركة الزوار والعملاء'), csvOrders, csvProducts),
         h('section', { class: 'panel glass stack' }, range, presets),
         h('section', { class: 'tiles', 'aria-label': 'ملخص الفترة' },
           tile(money(s.revenue), `المبيعات · ${s.orders} طلب`),

@@ -8,6 +8,11 @@
     try { const v = JSON.parse(raw || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; }
   }
 
+  function hasPiecesCount(notes) {
+    const raw = parseNotes(notes).stock_quantity;
+    return raw !== undefined && raw !== null && raw !== '' && Number.isFinite(Number(raw));
+  }
+
   // One row per product that has decant bottles or tracked full pieces; lowest decant stock first.
   function perfumeStock(products, bottles) {
     const byProduct = new Map();
@@ -31,11 +36,20 @@
         capacity: stock ? stock.bottles.reduce((sum, b) => sum + Number(b.original_ml), 0) : 0,
         value: stock ? Math.round(stock.bottles.reduce((sum, b) => sum + Number(b.remaining_ml) * Number(b.purchase_price) / Number(b.original_ml), 0) * 100) / 100 : 0,
         ml_cost: next ? Number(next.purchase_price) / Number(next.original_ml) : null,
-        pieces: Number.isFinite(Number(pieces)) && pieces !== '' && pieces !== null ? Number(pieces) : null,
+        pieces: hasPiecesCount(p.notes) ? Number(pieces) : null,
         low: stock ? stock.ml < threshold : false,
       };
     }).filter(r => r.ml !== null || r.pieces !== null)
       .sort((a, b) => (a.ml ?? Infinity) - (b.ml ?? Infinity) || a.name.localeCompare(b.name, 'ar'));
+  }
+
+  // Products hidden from the inventory shelf because neither decant bottles nor full-bottle pieces are tracked yet.
+  function untrackedPerfumes(products, bottles) {
+    const withBottles = new Set((bottles || []).filter(b => b.status === 'active').map(b => b.product_id));
+    return (products || [])
+      .filter(p => !String(p.name || '').startsWith('__') && !withBottles.has(p.id) && !hasPiecesCount(p.notes))
+      .map(p => ({ id: p.id, name: p.name, latin: p.latin || '', in_stock: p.in_stock !== false }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   }
 
   // What the stock cost to buy. Full bottles: pieces x the saved cost of the biggest full size, read like
@@ -173,7 +187,7 @@
     return points.reverse();
   }
 
-  const helpers = { perfumeStock, stockCost, shelfState, packagingTypes, moveStats, groupMoves, daysLeft, mlHistory };
+  const helpers = { perfumeStock, untrackedPerfumes, stockCost, shelfState, packagingTypes, moveStats, groupMoves, daysLeft, mlHistory };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
   root.RoohAdmin.inventory = helpers; // the dashboard's stock alerts use the same rules as the shelf
@@ -194,7 +208,7 @@
     id: 'inventory', title: 'المخزون', icon: '▤', hidden: true, navAs: 'products',
     async render(page) {
       const [products, bottles, items, rules, variants, moves, fullSizes] = await Promise.all([
-        api('products?select=id,name,notes,low_stock_ml&order=name'),
+        api('products?select=id,name,latin,in_stock,notes,low_stock_ml&name=not.like.__system_*&order=name'),
         api('source_bottles?select=product_id,original_ml,remaining_ml,purchase_price,purchased_at,created_at,status&status=eq.active'),
         api('packaging_items?select=*&order=is_active.desc,name'),
         api('packaging_rules?select=id,variant_kind,size_ml,qty,packaging_item_id&order=variant_kind,size_ml.nullsfirst'),
@@ -203,7 +217,7 @@
         api(`stock_movements?select=created_at,kind,product_id,packaging_item_id,order_id,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&created_at=gte.${since().toISOString()}&order=created_at.desc&limit=2000`),
         api('product_variants?select=product_id,label,size_ml,kind,status&kind=eq.full'),
       ]);
-      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles), moves, stockCost(products, fullSizes, bottles))],
+      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles), moves, stockCost(products, fullSizes, bottles), untrackedPerfumes(products, bottles))],
         ['packaging', 'التغليف', () => packagingPanel(packagingTypes(variants, rules, items))],
         ['moves', 'الحركة', () => movesPanel(moves)]];
       let current = sessionStorage.getItem(TAB_KEY);
@@ -264,7 +278,7 @@
       h('div', { class: 'curve-axis muted small' }, h('span', {}, `من ${MOVE_DAYS} يوم`), h('span', {}, `النهارده · ${Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')} مل`)));
   }
 
-  function perfumePanel(rows, moves, cost) {
+  function perfumePanel(rows, moves, cost, untracked = []) {
     const shelf = rows.map(r => ({ ...r, ...shelfState(r), days: daysLeft(r.ml, moves, r.id) }));
     // Out first, then whatever runs out soonest at the current pace.
     const low = shelf.filter(r => r.state !== 'ok')
@@ -412,23 +426,66 @@
       return h('section', { class: 'panel glass health' }, bar, legend);
     }
 
+    function untrackedPanel() {
+      if (!untracked.length) return null;
+      return h('section', { class: 'panel glass stack', id: 'untrackedShelf' },
+        h('div', { class: 'page-head' },
+          h('h2', {}, `عطور مش متتبعة في المخزون (${untracked.length.toLocaleString('ar-EG-u-nu-latn')})`),
+          h('span', { class: 'muted small' }, 'العطور دي لسه مفيهاش عدد إزايز كاملة ولا إزازة تقسيم، فما بتظهرش على الرف فوق.')),
+        h('div', { class: 'untracked-list' }, untracked.map(item => {
+          const qtyInput = h('input', { type: 'number', min: '0', step: '1', placeholder: 'عدد الإزايز الكاملة', 'aria-label': `عدد الإزايز الكاملة لـ ${item.name}` });
+          const saveBtn = h('button', { class: 'btn small primary', type: 'button' }, 'تفعيل التتبع');
+          saveBtn.addEventListener('click', () => {
+            const n = qtyInput.value === '' ? null : Number(qtyInput.value);
+            if (n === null || !(Number.isInteger(n) && n >= 0)) {
+              toast('اكتب عدد الإزايز الصحيح (0 أو أكتر).', 'error');
+              qtyInput.focus();
+              return;
+            }
+            run(saveBtn, async () => {
+              const [p] = await api(`products?select=notes&id=eq.${encodeURIComponent(item.id)}`);
+              const raw = String(p?.notes || '').trim();
+              const notes = raw && !raw.startsWith('{') ? { desc: raw } : parseNotes(raw);
+              notes.stock_quantity = n;
+              await api(`products?id=eq.${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { notes: JSON.stringify(notes), in_stock: n > 0 } });
+            }, `تم تفعيل تتبع "${item.name}" في المخزون.`);
+          });
+          return h('div', { class: 'untracked-row' },
+            h('div', { class: 'grow' },
+              h('strong', {}, item.name),
+              item.latin ? h('span', { class: 'muted small', dir: 'ltr' }, ` · ${item.latin}`) : null,
+              h('div', { class: 'chips' }, h('span', { class: `pill ${item.in_stock ? 'delivered' : 'off'}` }, item.in_stock ? 'متاح في المتجر' : 'مخفي'))),
+            h('div', { class: 'size-actions' },
+              qtyInput,
+              saveBtn,
+              h('a', { class: 'btn small ghost', href: `#products/${encodeURIComponent(item.id)}` }, 'فتح / تقسيم')));
+        })));
+    }
+
     const tile = (label, value, extra = '') => h('div', { class: `kpi glass ${extra}` }, h('span', { class: 'label' }, label), h('span', { class: 'value' }, value));
-    if (!shelf.length) return root.RoohAdmin.emptyState('مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.', '#products', 'افتح المنتجات');
+    if (!shelf.length && !untracked.length) return root.RoohAdmin.emptyState('مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.', '#products', 'افتح المنتجات');
+    const untrackedBanner = untracked.length
+      ? h('button', { type: 'button', class: 'reorder-chip out', onclick: () => document.getElementById('untrackedShelf')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+        h('strong', {}, `${untracked.length.toLocaleString('ar-EG-u-nu-latn')} عطر مش ظاهر على الرف`),
+        h('span', {}, 'مش متتبع في المخزون ↓'))
+      : null;
     return h('div', { class: 'stack' },
-      h('section', { class: 'kpis move-kpis', 'aria-label': 'ملخص المخزون' },
+      shelf.length ? h('section', { class: 'kpis move-kpis', 'aria-label': 'ملخص المخزون' },
         tile('تكلفة المخزون كله', money(cost.total), 'accent'),
         tile(`الإزايز الكاملة · ${cost.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة`, money(cost.full)),
         tile('التقسيمات · المل المتاح', money(cost.decants)),
         tile('قربوا يخلصوا', `${shelf.filter(r => r.state === 'low').length.toLocaleString('ar-EG-u-nu-latn')} عطر`),
-        tile('خلصوا', `${shelf.filter(r => r.state === 'out').length.toLocaleString('ar-EG-u-nu-latn')} عطر`)),
+        tile('خلصوا', `${shelf.filter(r => r.state === 'out').length.toLocaleString('ar-EG-u-nu-latn')} عطر`)) : null,
       cost.noCost.length ? h('p', { class: 'muted small' }, `${cost.noCost.length.toLocaleString('ar-EG-u-nu-latn')} عطر عندهم إزايز كاملة من غير سعر شراء، فمش محسوبين: ${cost.noCost.slice(0, 5).join('، ')}${cost.noCost.length > 5 ? ` وكمان ${(cost.noCost.length - 5).toLocaleString('ar-EG-u-nu-latn')}` : ''}. فلتر «من غير تكلفة» في المنتجات بيجيبهم.`) : null,
-      healthBar(),
+      untrackedBanner,
+      shelf.length ? healthBar() : null,
       low.length ? h('section', { class: 'panel glass reorder' }, h('h2', {}, 'محتاج يتطلب'),
         reorderChips(low, r => { open = r.id; draw(); detail.scrollIntoView({ block: 'nearest' }); })) : null,
-      h('section', { class: 'panel glass' },
+      shelf.length ? h('section', { class: 'panel glass' },
         h('div', { class: 'page-head' }, h('h2', {}, 'الرف'), search),
         h('p', { class: 'muted small' }, 'التقسيمات: السايل على قد المل المتاح. الإزايز الكاملة: كل غطا في الكرتونة إزازة. اضغط على أي عطر تعدّل مخزونه.'),
-        detail, empty, decantBox, fullBox));
+        detail, empty, decantBox, fullBox) : null,
+      untrackedPanel());
   }
 
   function packagingPanel(types) {

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { buildTraffic } = require('../admin/traffic.js');
+const { buildTraffic, buildVisitorSessions, buildCustomerMovements } = require('../admin/traffic.js');
 
 test('buildTraffic counts visitors, the path to an order, perfumes and who is on now', () => {
   const now = new Date('2026-12-09T12:00:00');
@@ -22,4 +22,42 @@ test('buildTraffic counts visitors, the path to an order, perfumes and who is on
   assert.deepEqual(t.products, [{ id: 'p1', name: 'كلمات', views: 3, visitors: 2 }]);
   assert.deepEqual(t.pages.map(p => p.name).sort(), ['الرئيسية', 'صفحة عطر'].sort());
   assert.equal(t.days.length, 1);
+});
+
+test('buildVisitorSessions creates live and abandoned session timelines sorted newest first', () => {
+  const now = new Date('2026-12-09T12:00:00Z');
+  const at = min => new Date(now.getTime() - min * 60000).toISOString();
+  const sessions = buildVisitorSessions([
+    { event_type: 'page_view', session_id: 's1', timestamp: at(40), path: '/index.html' },
+    { event_type: 'product_view', session_id: 's1', timestamp: at(39), product_id: 'p1', product_name: 'كلمات' },
+    { event_type: 'add_to_cart', session_id: 's1', timestamp: at(38), product_id: 'p1', product_name: 'كلمات', price: 2000, quantity: 1 },
+    { event_type: 'checkout_visit', session_id: 's1', timestamp: at(37), cart_value: 2000, item_count: 1 },
+    { event_type: 'page_view', session_id: 's2', timestamp: at(2), path: '/account.html' },
+  ], now);
+  assert.equal(sessions.length, 2);
+  assert.equal(sessions[0].sessionId, 's2');
+  assert.equal(sessions[0].isLive, true);
+  assert.deepEqual(sessions[0].pages, ['حسابي']);
+  assert.equal(sessions[1].sessionId, 's1');
+  assert.equal(sessions[1].isLive, false);
+  assert.equal(sessions[1].abandonedCart, true);
+  assert.equal(sessions[1].cartValue, 2000);
+  assert.equal(sessions[1].steps.length, 4);
+  assert.deepEqual(sessions[1].steps.map(s => s.type), ['page_view', 'product_view', 'add_to_cart', 'checkout_visit']);
+});
+
+test('buildCustomerMovements merges signups and orders inside range newest first', () => {
+  const accounts = [
+    { id: 'u1', full_name: 'سارة', email: 'sara@example.test', created_at: '2026-12-09T09:00:00Z' },
+    { id: 'old', full_name: 'قديم', email: 'old@example.test', created_at: '2026-11-01T09:00:00Z' },
+  ];
+  const orders = [
+    { id: 'o1', order_number: 'RO-10', customer_name: 'سارة', phone: '01001234567', user_id: 'u1', status: 'pending', total: 1500, created_at: '2026-12-09T10:00:00Z', items: [{ name: 'كلمات', qty: 1 }] },
+  ];
+  const moves = buildCustomerMovements(orders, accounts, '2026-12-09T00:00:00Z', '2026-12-10T00:00:00Z');
+  assert.equal(moves.length, 2);
+  assert.equal(moves[0].kind, 'order');
+  assert.equal(moves[0].customerKey, 'u:u1');
+  assert.equal(moves[1].kind, 'signup');
+  assert.equal(moves[1].customerKey, 'u:u1');
 });

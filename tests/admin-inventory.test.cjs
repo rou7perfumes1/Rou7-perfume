@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { perfumeStock, shelfState, packagingTypes, moveStats, groupMoves } = require('../admin/inventory.js');
+const { perfumeStock, untrackedPerfumes, shelfState, packagingTypes, moveStats, groupMoves } = require('../admin/inventory.js');
 
 test('perfume stock sums active bottles, prices ml from the oldest non-empty bottle, lowest stock first', () => {
   const products = [
@@ -128,4 +128,19 @@ test('inventory: stock cost of full bottles and decants', () => {
   ];
   assert.deepEqual(stockCost(products, variants, bottles),
     { full: 2 * 1500 + 3 * 400 + 700, pieces: 7, decants: 800, total: 4900 + 800, noCost: ['C'] });
+});
+
+test('untrackedPerfumes returns products with no source bottles and no piece count, skipping system rows', () => {
+  const products = [
+    { id: '1', name: 'رير رييف', latin: 'Rare Reef', in_stock: true, notes: '{}' },
+    { id: '2', name: 'اروجيت بينك', latin: 'Arrogate Pink', in_stock: false, notes: '{"cost_price":1700}' },
+    { id: '3', name: 'كلمات', notes: '{"stock_quantity":0}' },
+    { id: '4', name: 'عود', notes: '{}' },
+    { id: '5', name: '__system_announcements__', notes: '{}' },
+  ];
+  const bottles = [{ product_id: '4', status: 'active' }, { product_id: '1', status: 'archived' }];
+  assert.deepEqual(untrackedPerfumes(products, bottles), [
+    { id: '2', name: 'اروجيت بينك', latin: 'Arrogate Pink', in_stock: false },
+    { id: '1', name: 'رير رييف', latin: 'Rare Reef', in_stock: true },
+  ]);
 });

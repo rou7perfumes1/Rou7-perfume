@@ -77,7 +77,36 @@
     return points.map(p => ({ pos: (p.at - start) / (RHYTHM_DAYS * DAY), share: p.total / max }));
   }
 
-  const helpers = { buildCustomers, matchesCustomer, phoneKey, topSpend, segment, rhythm };
+  function customerTimeline(customer, messages) {
+    const events = [];
+    if (customer?.createdAt) {
+      events.push({ kind: 'signup', at: customer.createdAt, title: 'إنشاء حساب في المتجر', detail: customer.email || '', href: '' });
+    }
+    for (const o of customer?.orders || []) {
+      const count = Array.isArray(o.items) ? o.items.reduce((s, it) => s + (Number(it.qty) || 1), 0) : 0;
+      events.push({
+        kind: 'order',
+        at: o.created_at,
+        title: `طلب ${o.order_number || ''}`.trim(),
+        detail: `${count ? `${count} صنف · ` : ''}${ORDER_STATUS_AR[o.status] || o.status}`,
+        total: Number(o.total || 0),
+        href: o.id ? `#orders/${encodeURIComponent(o.id)}` : '',
+      });
+    }
+    for (const m of messages || []) {
+      events.push({
+        kind: 'message',
+        at: m.created_at,
+        title: `رسالة: ${m.title || ''}`,
+        detail: [m.order_number, m.is_read ? 'اتقرت' : 'لسه ما اتقرتش'].filter(Boolean).join(' · '),
+        href: '',
+      });
+    }
+    return events.sort((a, b) => new Date(b.at) - new Date(a.at));
+  }
+  const ORDER_STATUS_AR = { pending: 'قيد المراجعة', confirmed: 'مؤكد', packing: 'بيتجهز', shipped: 'اتشحن', delivered: 'اتسلم', cancelled: 'ملغي', returned: 'مرتجع' };
+
+  const helpers = { buildCustomers, matchesCustomer, phoneKey, topSpend, segment, rhythm, customerTimeline };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -188,7 +217,8 @@
       draw();
       const accounts = customers.filter(c => c.userId).length;
       page.append(
-        h('div', { class: 'page-head' }, h('h1', {}, 'العملاء')),
+        h('div', { class: 'page-head' }, h('h1', {}, 'العملاء'),
+          h('a', { class: 'btn ghost small', href: '#traffic' }, 'حركة الزوار والنشاط')),
         h('section', { class: 'tiles' },
           h('div', { class: 'tile glass' }, h('span', { class: 'value' }, customers.length), h('span', { class: 'label' }, 'عميل')),
           h('div', { class: 'tile glass' }, h('span', { class: 'value' }, accounts), h('span', { class: 'label' }, 'عندهم حساب')),
@@ -255,6 +285,16 @@
           h('span', { class: `pill ${m.is_read ? '' : 'warn'}` }, m.is_read ? 'اتقرت' : 'لسه'))))
           : h('p', { class: 'empty' }, 'مفيش رسائل لسه.'))
         : h('p', { class: 'muted panel glass' }, 'الرسائل بتتبعت لأصحاب الحسابات بس. العميل ده بيطلب من غير حساب، فكلمه واتساب.'),
+      (() => {
+        const timeline = customerTimeline(c, messages);
+        if (!timeline.length) return null;
+        return h('section', { class: 'panel glass stack' },
+          h('h2', {}, 'سجل حركة العميل'),
+          h('ol', { class: 'session-timeline customer-timeline' }, timeline.map(ev => h('li', {},
+            h('span', { class: 'muted small num' }, dateTime(ev.at)),
+            ev.href ? h('a', { href: ev.href }, h('strong', {}, ev.title)) : h('strong', {}, ev.title),
+            h('span', { class: 'muted' }, [ev.detail, ev.total ? money(ev.total) : ''].filter(Boolean).join(' · '))))));
+      })(),
     );
   }
 })(typeof window === 'undefined' ? null : window);

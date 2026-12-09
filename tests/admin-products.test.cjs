@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL } = require('../admin/products.js');
+const { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, hasTrackedStock, FULL } = require('../admin/products.js');
 const { SCENT_FAMILIES } = require('../constants.js');
 
 test('admin sizes validation catches empty, duplicate, bad sale and bad weight', () => {
@@ -125,4 +125,12 @@ test('buildProductPayload keeps pre-order days only between 1 and 90', () => {
   assert.equal(days('0'), undefined);
   assert.equal(days('120'), undefined);
   assert.equal(days(undefined), 5);
+});
+
+test('hasTrackedStock checks active source bottles and finite stock_quantity', () => {
+  assert.equal(hasTrackedStock({ id: 'a', notes: '{"stock_quantity":0}' }, new Set()), true);
+  assert.equal(hasTrackedStock({ id: 'b', notes: '{}' }, new Set(['b'])), true);
+  assert.equal(hasTrackedStock({ id: 'c', notes: '{"stock_quantity":null}' }, new Set()), false);
+  assert.equal(hasTrackedStock({ id: 'd', notes: '{"stock_quantity":""}' }, new Set()), false);
+  assert.equal(hasTrackedStock({ id: 'e', notes: 'نص قديم' }, new Set()), false);
 });

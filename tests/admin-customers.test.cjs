@@ -54,3 +54,17 @@ test('customers: top spend, segment and order rhythm', () => {
   assert.equal(r[0].share, 1);
   assert.equal(r[1].share, 0.5);
 });
+
+test('customerTimeline merges account signup, orders, and messages newest first', () => {
+  const { customerTimeline } = require('../admin/customers.js');
+  const tl = customerTimeline(
+    {
+      email: 'a@b.c',
+      createdAt: '2026-12-01T10:00:00Z',
+      orders: [{ id: 'o1', order_number: 'RO-1', status: 'shipped', total: 1200, created_at: '2026-12-03T10:00:00Z', items: [{ qty: 2 }] }],
+    },
+    [{ title: 'تم شحن طلبك', order_number: 'RO-1', is_read: false, created_at: '2026-12-04T10:00:00Z' }]
+  );
+  assert.deepEqual(tl.map(x => x.kind), ['message', 'order', 'signup']);
+  assert.equal(tl[1].href, '#orders/o1');
+});

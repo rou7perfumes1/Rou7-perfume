@@ -138,7 +138,13 @@
     return { cost: cost / base, pack: pack / base, profit: Math.max(0, profit) / base, loss: profit < 0 };
   }
 
-  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, CHECKS };
+  function hasTrackedStock(product, withBottles) {
+    if (withBottles?.has(product.id)) return true;
+    const qty = parseNotes(product.notes).stock_quantity;
+    return qty !== undefined && qty !== null && qty !== '' && Number.isFinite(Number(qty));
+  }
+
+  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, hasTrackedStock, CHECKS };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -166,6 +172,7 @@
     for (const p of rows) p.check = completeness(p, withBottles);
     const search = h('input', { type: 'search', placeholder: 'دوّر بالاسم العربي أو الإنجليزي', 'aria-label': 'بحث في المنتجات' });
     const FILTERS = [['all', 'الكل', () => true],
+      ['untracked', 'مش متتبع في المخزون', p => !hasTrackedStock(p, withBottles)],
       ['image', 'من غير صورة', p => p.check.missing.includes('image')],
       ['cost', 'من غير تكلفة', p => p.check.missing.includes('cost')],
       ['family', 'من غير عائلة', p => p.check.missing.includes('family')],

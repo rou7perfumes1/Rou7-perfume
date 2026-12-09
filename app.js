@@ -3669,6 +3669,8 @@
     const product = products.find(p => String(p.id) === String(productId));
     if (!product || !detailModal || !detailBody) return;
 
+    window.RoohAnalytics?.trackProductView?.(String(product.id), product.name, Number(product.price) || 0);
+
     const d = unpackProduct(product);
     const localized = window.PerfumeI18n?.getLocalizedProduct(product, currentLang);
     const prodName = currentLang === 'en' ? (product.latin || product.name) : product.name;
