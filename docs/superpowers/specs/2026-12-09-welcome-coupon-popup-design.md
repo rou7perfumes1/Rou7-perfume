@@ -30,7 +30,7 @@ Collect visitors' phone numbers (with consent) so the store can send offers late
   - Anon insert policy allows a row with a valid email or a valid phone; anon insert grant on `email, phone, offers_consent, source`. Anon still cannot read, update or delete.
   - Coupon row `WELCOME5`: percent 5, `max_uses_per_phone = 1`, active, note "popup".
 - Storefront:
-  - Shows after 8 seconds or half the page scrolled, whichever first; not on checkout or account pages; not for a visitor who already signed up or already ordered on this browser; after closing, hidden for 7 days.
+  - Shows after 3 seconds or half the page scrolled, whichever first; not on checkout or account pages; not for a visitor who already signed up or already ordered on this browser; after closing, hidden for 7 days.
   - A repeat number (already in the table) still gets the code.
   - Arabic and English text, following the store's language switch.
 - Admin: a "Subscribers" view listing phone, email, consent, page and date, with CSV download (phones with consent only, or all).

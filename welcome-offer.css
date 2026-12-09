@@ -20,21 +20,6 @@
   box-shadow: 0 18px 48px rgba(75, 90, 60, .18);
   animation: welcome-offer-in .35s cubic-bezier(.2, .7, .2, 1);
 }
-/* Ticket notches on both sides. */
-.welcome-offer-card::before,
-.welcome-offer-card::after {
-  content: "";
-  position: absolute;
-  top: 88px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--color-primary, #E3D8C5);
-  border: 1px solid rgba(75, 90, 60, .16);
-}
-.welcome-offer-card::before { left: -9px; clip-path: inset(0 0 0 50%); }
-.welcome-offer-card::after { right: -9px; clip-path: inset(0 50% 0 0); }
-
 .welcome-offer-head { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px dashed rgba(75, 90, 60, .28); }
 .welcome-offer-kicker { margin: 0 0 4px; font-size: 12px; color: var(--color-accent-dark, #E67E33); }
 .welcome-offer-head h2 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.4; }

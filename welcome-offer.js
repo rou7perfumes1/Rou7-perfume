@@ -6,7 +6,7 @@
   const CODE_KEY = 'rou7-welcome-code';    // read by app.js at checkout
   const ORDERED_KEY = 'rou7-ordered';      // set by app.js after an order
   const HIDE_DAYS = 7;
-  const DELAY_MS = 8000;
+  const DELAY_MS = 3000;
 
   const TEXT = {
     ar: {
