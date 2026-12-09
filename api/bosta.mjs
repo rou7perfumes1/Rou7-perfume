@@ -322,6 +322,11 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       });
       return { ok: saved === true, data: saved ? [{ ...order, ...result }] : [] };
     };
+    // Pre-ordered bottles are not in stock yet: no shipment now; the admin books it from the order page when they arrive.
+    if (Array.isArray(order.items) && order.items.some(item => item?.preorder === true)) {
+      await record({ bosta_state: null }).catch(() => null);
+      return { ...receipt, preorder: true };
+    }
     try {
       const shipping = await book(order, { packageType: 'MEDIUM', payment: 'cod', shipping: String(fee) }, location, pickup, key, record);
       return { ...receipt, trackingNumber: shipping.trackingNumber };

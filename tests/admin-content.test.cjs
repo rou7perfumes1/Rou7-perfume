@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { contrast, pageMap, contentChecks } = require('../admin/content.js');
+const { contrast, pageMap, contentChecks, heroChanges } = require('../admin/content.js');
 
 const pages = { home: { label: ['الرئيسية', 'Home'] }, shop: { label: ['المتجر', 'Shop'] } };
 const defs = {
@@ -29,4 +29,10 @@ test('content: contrast, page map, checks before publishing', () => {
   assert.deepEqual(checks.oneLanguage, [{ page: 'الرئيسية', section: 'الحكاية', missing: 'en' }, { page: 'المتجر', section: 'العطور', missing: 'ar' }]);
   assert.deepEqual(checks.hidden, [{ page: 'الرئيسية', section: 'الحكاية' }]);
   assert.deepEqual(checks.colors.map(c => c.label), ['لون التمييز على الخلفية']);
+});
+
+test('heroChanges switches only the products whose hero state differs from the pick', () => {
+  const products = [{ id: 1, is_featured: true }, { id: 2, is_featured: false }, { id: 3, is_featured: false }];
+  assert.deepEqual(heroChanges(products, [2, 3]), [{ id: 1, is_featured: false }, { id: 2, is_featured: true }, { id: 3, is_featured: true }]);
+  assert.deepEqual(heroChanges(products, ['1']), []);
 });

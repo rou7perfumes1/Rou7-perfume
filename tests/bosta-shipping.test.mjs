@@ -454,3 +454,15 @@ test('city reference quotes price every governorate from the pickup city without
   });
   assert.equal((await fixture({ admin: false }).run({ action: 'city-quotes' })).status, 403);
 });
+
+test('a pre-ordered item is confirmed without a Bosta shipment, left for the admin to book later', async () => {
+  const { run, order, deliveries, calls } = fixture();
+  order.items = [{ latin: 'Oud Night', selectedSize: '100 مل', qty: 1, preorder: true }];
+  const result = await run({ ...checkoutInput }, '');
+  assert.equal(result.status, 200);
+  assert.equal(result.body.preorder, true);
+  assert.equal(result.body.order_number, 'RO-00001');
+  assert.equal(deliveries().length, 0);
+  assert.equal(order.bosta_state, null);
+  assert.ok(calls.some(call => call.url.pathname.endsWith('/rooh_finish_bosta_checkout') && call.body.p_result.bosta_state === null));
+});

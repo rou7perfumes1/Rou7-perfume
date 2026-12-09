@@ -95,6 +95,12 @@ const server = createServer(async (req, res) => {
     const { createCustomerAccountsHandler } = await import('../api/customer-accounts.mjs');
     return createCustomerAccountsHandler({ env: { CUSTOMER_ACCOUNTS_ENABLED: 'true', CUSTOMER_EMAIL_AUTH_ENABLED: 'true', CUSTOMER_GOOGLE_AUTH_ENABLED: 'false' } })(req, res);
   }
+  // Link import runs for real: the admin check goes to the local Supabase, the page itself is fetched from the web.
+  if (url.pathname === '/api/link-import') {
+    const { createLinkImportHandler } = await import('../api/link-import.mjs');
+    const fetchImpl = (target, options = {}) => (new URL(target).hostname === PROD_HOST ? localFetch(target, options) : fetch(target, options));
+    return createLinkImportHandler({ fetchImpl })(req, res);
+  }
   if (url.pathname.startsWith('/api/')) return mockApi(req, res);
   let path = decodeURIComponent(url.pathname);
   if (path === '/admin') path = '/admin/';

@@ -363,6 +363,20 @@
       description: h('textarea', { rows: 2 }, b.description || ''),
     };
     const logo = imageField('اللوجو', b.logo_url, 'brand');
+    const fillFromLink = data => {
+      const filled = [];
+      const name = String(data.brand || data.name || '').trim();
+      const target = /[؀-ۿ]/.test(name) ? [f.name_ar, 'الاسم بالعربي'] : [f.name_en, 'الاسم بالإنجليزي'];
+      if (name && !target[0].value.trim()) { target[0].value = name; filled.push(target[1]); }
+      if (data.description && !f.description.value.trim()) { f.description.value = data.description.slice(0, 300); filled.push('الوصف'); }
+      return filled;
+    };
+    const setLogo = url => { logo.input.value = url; logo.input.dispatchEvent(new Event('input')); };
+    const linkBox = root.RoohAdmin.linkImport
+      ? h('div', { class: 'stack' }, h('h3', {}, 'املا من لينك'),
+        h('p', { class: 'muted small' }, 'لينك موقع البراند أو صفحته. بنملا الخانات الفاضية بس، واللوجو تختاره من الصور.'),
+        root.RoohAdmin.linkImport.box({ onResult: fillFromLink, onPick: setLogo, hint: 'brand' }))
+      : null;
     const error = h('p', { class: 'form-error', role: 'alert' });
     const save = h('button', { class: 'btn primary', type: 'submit' }, brand ? 'حفظ التعديلات' : 'إضافة البراند');
     const remove = brand ? h('button', { class: 'btn ghost danger', type: 'button' }, 'امسح البراند') : null;
@@ -374,6 +388,7 @@
     });
     const form = h('form', { class: 'stack' },
       h('section', { class: 'panel glass' },
+        linkBox,
         h('div', { class: 'form-grid' }, field('الاسم بالعربي', f.name_ar), field('الاسم بالإنجليزي', f.name_en)),
         field('وصف قصير', f.description),
         logo.el,

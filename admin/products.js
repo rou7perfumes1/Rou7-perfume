@@ -78,6 +78,18 @@
       }
       next.cost_price = { ...base, sizes: sizeCosts };
     }
+    // Photos: the first is the main one (products.image_url), the whole list goes in notes.images.
+    if (form.images !== undefined) { if (form.images.length) next.images = form.images; else delete next.images; }
+    for (const key of ['desc', 'top_notes', 'middle_notes', 'base_notes']) {
+      if (form[key] === undefined) continue;
+      const value = String(form[key]).trim();
+      if (value) next[key] = value; else delete next[key];
+    }
+    // Pre-order: days until the bottles arrive (1-90). Empty switches it off.
+    if (form.preorder_days !== undefined) {
+      const days = num(form.preorder_days);
+      if (Number.isInteger(days) && days >= 1 && days <= 90) next.preorder_days = days; else delete next.preorder_days;
+    }
     if (form.stock_quantity !== undefined) {
       if (num(form.stock_quantity) === null) delete next.stock_quantity; else next.stock_quantity = num(form.stock_quantity);
     }
@@ -88,6 +100,7 @@
       in_stock: Boolean(form.in_stock),
       price,
       notes: JSON.stringify(next),
+      ...(form.images !== undefined ? { image_url: form.images[0] || null } : {}),
     };
   }
 
@@ -321,6 +334,61 @@
     const familyPanel = familyPicker(families);
     const inStock = h('input', { type: 'checkbox', checked: product ? product.in_stock !== false : true });
 
+    // Photos, description and notes, with "fill from a link".
+    const images = Array.isArray(notes.images) && notes.images.length ? notes.images.filter(Boolean).map(String) : [];
+    if (product?.image_url && !images.includes(product.image_url)) images.unshift(product.image_url);
+    const descInput = h('textarea', { rows: 4, dir: 'auto' }, notes.desc || '');
+    const noteInputs = {
+      top_notes: h('input', { dir: 'auto', value: notes.top_notes || '', placeholder: 'برغموت، فلفل وردي' }),
+      middle_notes: h('input', { dir: 'auto', value: notes.middle_notes || '', placeholder: 'ورد، ياسمين' }),
+      base_notes: h('input', { dir: 'auto', value: notes.base_notes || '', placeholder: 'مسك، عنبر' }),
+    };
+    const gallery = h('div', { class: 'gallery-edit' });
+    function drawGallery() {
+      gallery.replaceChildren(...images.map((src, i) => h('figure', { class: 'gallery-item' },
+        h('img', { src: imageUrl(src), alt: '' }),
+        h('figcaption', { class: 'size-actions' },
+          i === 0 ? h('span', { class: 'pill' }, 'الرئيسية') : h('button', { class: 'btn small', type: 'button', onclick: () => { images.unshift(...images.splice(i, 1)); drawGallery(); drawPreview(); } }, 'خليها الرئيسية'),
+          h('button', { class: 'btn small ghost danger', type: 'button', onclick: () => { images.splice(i, 1); drawGallery(); drawPreview(); } }, 'شيل'))))
+        .concat(images.length ? [] : [h('p', { class: 'muted' }, 'مفيش صور لسه.')]));
+    }
+    const addImage = url => { if (url && !images.includes(url)) images.push(url); drawGallery(); drawPreview(); };
+    const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'visually-hidden', 'aria-label': 'رفع صورة' });
+    const uploadBtn = h('button', { class: 'btn small', type: 'button', onclick: () => fileInput.click() }, 'رفع صورة من الجهاز');
+    fileInput.addEventListener('change', async () => {
+      if (!fileInput.files[0]) return;
+      uploadBtn.disabled = true;
+      try { addImage(await window.RoohAdmin.uploadImage(fileInput.files[0], 'product')); toast('الصورة اترفعت. احفظ عشان تتسجل.'); } catch (e) { toast(e.message, 'error'); }
+      uploadBtn.disabled = false;
+      fileInput.value = '';
+    });
+    const fillFromLink = data => {
+      const filled = [];
+      const setIfEmpty = (input, value, label) => { if (value && !input.value.trim()) { input.value = value; filled.push(label); } };
+      const arabic = /[\u0600-\u06FF]/.test(data.name || '');
+      setIfEmpty(arabic ? nameInput : latinInput, data.name, arabic ? 'الاسم بالعربي' : 'الاسم بالإنجليزي');
+      if (data.brand && !brandSelect.value) {
+        const want = data.brand.trim().toLowerCase();
+        const match = brands.find(b => [b.name_en, b.name_ar].some(n => String(n || '').trim().toLowerCase() === want));
+        if (match) { brandSelect.value = match.id; filled.push('البراند'); }
+        else toast(`البراند "${data.brand}" مش موجود عندنا. ضيفه من صفحة البراندات.`);
+      }
+      setIfEmpty(descInput, data.description, 'الوصف');
+      setIfEmpty(noteInputs.top_notes, data.notes?.top?.join('، '), 'النفحات العليا');
+      setIfEmpty(noteInputs.middle_notes, data.notes?.middle?.join('، '), 'قلب العطر');
+      setIfEmpty(noteInputs.base_notes, data.notes?.base?.join('، '), 'قاعدة العطر');
+      drawPreview();
+      return filled;
+    };
+    const mediaPanel = h('section', { class: 'panel glass stack' },
+      h('h2', {}, 'الصور والوصف'),
+      h('h3', {}, 'املا من لينك'),
+      h('p', { class: 'muted small' }, 'حط لينك صفحة العطر من موقع المورد أو Fragrantica، وإحنا هنملا الخانات الفاضية بس.'),
+      window.RoohAdmin.linkImport ? window.RoohAdmin.linkImport.box({ onResult: fillFromLink, onPick: addImage, hint: 'product' }) : null,
+      h('h3', {}, 'الصور'), gallery, h('div', { class: 'size-actions' }, uploadBtn, fileInput),
+      field('الوصف', descInput),
+      h('div', { class: 'form-grid' }, field('النفحات العليا', noteInputs.top_notes), field('قلب العطر', noteInputs.middle_notes), field('قاعدة العطر', noteInputs.base_notes)));
+
     const selectedCats = new Set((product?.product_categories || []).map(c => c.category_id));
     const savedCats = copyOf ? new Set() : selectedCats;
     const catBoxes = categories.map(c => {
@@ -339,7 +407,9 @@
       const perSize = storedCost && typeof storedCost === 'object' ? storedCost.sizes?.[label] : undefined;
       costs[label] = perSize ?? (sizes.length === 1 ? (typeof storedCost === 'object' ? storedCost?.amount : storedCost) ?? '' : '');
     }
-    const stockInput = h('input', { type: 'number', min: '0', step: '1', value: notes.stock_quantity ?? '', placeholder: 'مش متتبع', 'aria-label': 'عدد الإزايز الكاملة في المخزن' });
+    // Pre-orders sold beyond the stock leave it below zero: the field then shows how many bottles are owed.
+    const stockInput = h('input', { type: 'number', ...(Number(notes.stock_quantity) < 0 ? {} : { min: '0' }), step: '1', value: notes.stock_quantity ?? '', placeholder: 'مش متتبع', 'aria-label': 'عدد الإزايز الكاملة في المخزن' });
+    const preorderInput = h('input', { type: 'number', min: '1', max: '90', step: '1', value: notes.preorder_days ?? '', placeholder: 'مقفول' });
     const fullCostBox = h('div', { class: 'form-grid' });
     function drawCosts() {
       const fullSizes = sizes.filter(s => String(s.size).trim() && sizeKind(s) === 'full');
@@ -352,6 +422,9 @@
           }));
         }),
         h('label', {}, 'عدد الإزايز الكاملة في المخزن', stockInput),
+        h('label', {}, 'طلب مسبق: الإزازة توصل خلال كام يوم', preorderInput),
+        h('p', { class: 'muted small' }, 'لو كتبت عدد أيام، العميل يقدر يطلب الحجم الكامل حتى لو المخزن خلص، والشحنة تستنى لحد ما تعملها انت من صفحة الطلب. سيبها فاضية عشان تقفل الطلب المسبق.'),
+        Number(notes.stock_quantity) < 0 ? h('p', { class: 'pill warn' }, `عليك ${-Number(notes.stock_quantity)} إزازة لطلبات مسبقة`) : null,
       );
     }
     const decantBox = h('div', { class: 'stack' });
@@ -395,8 +468,8 @@
 
     // The store card as a shopper sees it, redrawn on every keystroke. Only shown sizes count, like the store.
     const preview = h('aside', { class: 'store-preview panel glass', 'aria-label': 'معاينة الكارت في المتجر' });
-    const previewSrc = imageUrl(product?.image_url);
     function drawPreview() {
+      const previewSrc = imageUrl(images[0]);
       const shown = sizes.filter(s => !s.hidden && String(s.size).trim());
       const prices = shown.map(s => num(s.sale_price) || num(s.price)).filter(n => n > 0);
       const sale = shown.some(s => num(s.sale_price) > 0);
@@ -424,6 +497,7 @@
           field('لمين', genderSelect), field('التركيز', concSelect)),
         h('label', { class: 'check' }, inStock, 'متاح للبيع'),
       ),
+      mediaPanel,
       h('section', { class: 'panel glass' },
         h('h2', {}, 'الأحجام والأسعار'),
         h('p', { class: 'muted' }, 'الحجم المخفي مش بيظهر في المتجر ومحدش يقدر يطلبه، بس بيفضل محفوظ في الطلبات القديمة.'),
@@ -453,7 +527,9 @@
       if (problem) { error.textContent = problem; return; }
       if (Object.values(costs).some(v => num(v) !== null && num(v) < 0)) { error.textContent = 'سعر الشراء ما ينفعش يكون بالسالب.'; return; }
       const stock = num(stockInput.value);
-      if (stock !== null && !(Number.isInteger(stock) && stock >= 0)) { error.textContent = 'عدد الإزايز لازم يكون رقم صحيح.'; return; }
+      const days = num(preorderInput.value);
+      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 90)) { error.textContent = 'أيام الطلب المسبق من 1 لـ 90.'; return; }
+      if (stock !== null && !(Number.isInteger(stock) && (stock >= 0 || stockInput.value === String(notes.stock_quantity ?? '')))) { error.textContent = 'عدد الإزايز لازم يكون رقم صحيح.'; return; }
       const brand = brands.find(b => b.id === brandSelect.value);
       saveBtn.disabled = true;
       // Orders change stock and in_stock while the form is open: start from the row as it is now and
@@ -467,19 +543,26 @@
       }
       const stockChanged = stockInput.value !== String(notes.stock_quantity ?? '');
       const inStockChanged = inStock.checked !== (product ? product.in_stock !== false : true);
+      const preorderOn = days !== null, preorderWasOn = notes.preorder_days != null;
       const body = buildProductPayload({
         notes: current.notes, implicitSizes, sizes,
         form: {
           name: nameInput.value, latin: latinInput.value, category: genderSelect.value,
-          in_stock: inStockChanged ? inStock.checked : current.in_stock,
+          // Switching pre-order on makes the perfume orderable; switching it off with no bottles left hides it.
+          in_stock: preorderOn !== preorderWasOn
+            ? (preorderOn || (num(stockChanged ? stockInput.value : current.notes.stock_quantity) ?? 1) > 0)
+            : (inStockChanged ? inStock.checked : current.in_stock),
+          preorder_days: preorderInput.value,
           concentration: concSelect.value, families, costs, stock_quantity: stockChanged ? stockInput.value : undefined,
           brand: brandSelect.value === initialBrand ? undefined : (brand?.name_en || ''),
+          images: [...images], desc: descInput.value,
+          top_notes: noteInputs.top_notes.value, middle_notes: noteInputs.middle_notes.value, base_notes: noteInputs.base_notes.value,
         },
       });
       body.supplier_id = supplierSelect.value || null;
       try {
         const saved = isNew
-          ? await api('products', { method: 'POST', body: copyOf ? { ...body, image_url: product.image_url } : body, prefer: 'return=representation' })
+          ? await api('products', { method: 'POST', body, prefer: 'return=representation' })
           : await api(`products?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body, prefer: 'return=representation' });
         const pid = saved[0].id;
         // The trigger has just created/updated the variants; now apply show/hide and weight per size.
@@ -509,6 +592,7 @@
     form.addEventListener('input', drawPreview);
     form.addEventListener('change', drawPreview);
     form.addEventListener('click', event => { if (event.target.closest('button[type="button"]')) setTimeout(drawPreview); });
+    drawGallery();
     drawPreview();
     root.append(form);
     drawInventory(decantBox, marginBox, product, isNew);

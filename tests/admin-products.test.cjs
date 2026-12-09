@@ -100,3 +100,29 @@ test('products: completeness checks and margin shares', () => {
   assert.equal(l.loss, true); assert.equal(l.profit, 0); assert.equal(l.cost, 0.8);
   assert.equal(marginParts({ price: 0 }), null);
 });
+
+test('buildProductPayload saves photos, description and notes; the first photo is the main one', () => {
+  const sizes = [{ size: '100 مل', price: 900, sale_price: '' }];
+  const body = buildProductPayload({ notes: { desc: 'old', top_notes: 'x' }, implicitSizes: false, sizes,
+    form: { name: 'ع', latin: 'A', category: 'men', in_stock: true, images: ['https://s/1.jpg', 'https://s/2.jpg'], desc: ' جديد ', top_notes: '', middle_notes: 'ورد', base_notes: undefined } });
+  const notes = JSON.parse(body.notes);
+  assert.equal(body.image_url, 'https://s/1.jpg');
+  assert.deepEqual(notes.images, ['https://s/1.jpg', 'https://s/2.jpg']);
+  assert.equal(notes.desc, 'جديد');
+  assert.equal(notes.top_notes, undefined);
+  assert.equal(notes.middle_notes, 'ورد');
+  const none = buildProductPayload({ notes: { images: ['a'] }, implicitSizes: false, sizes, form: { name: 'ع', category: 'men', images: [] } });
+  assert.equal(none.image_url, null);
+  assert.equal(JSON.parse(none.notes).images, undefined);
+  assert.equal('image_url' in buildProductPayload({ notes: {}, implicitSizes: false, sizes, form: { name: 'ع', category: 'men' } }), false);
+});
+
+test('buildProductPayload keeps pre-order days only between 1 and 90', () => {
+  const sizes = [{ size: '100 مل', price: 900, sale_price: '' }];
+  const days = v => JSON.parse(buildProductPayload({ notes: { preorder_days: 5 }, implicitSizes: false, sizes, form: { name: 'ع', category: 'men', preorder_days: v } }).notes).preorder_days;
+  assert.equal(days('7'), 7);
+  assert.equal(days(''), undefined);
+  assert.equal(days('0'), undefined);
+  assert.equal(days('120'), undefined);
+  assert.equal(days(undefined), 5);
+});

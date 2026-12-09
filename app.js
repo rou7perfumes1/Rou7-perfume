@@ -2847,6 +2847,7 @@
       discount_percent: p.discount_percent || meta.discount_percent || '',
       discount_badge:   p.discount_badge || meta.discount_badge || '',
       stock_quantity:   p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
+      preorder_days: Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
       in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
       sizes:            Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) && meta.sizes.length ? meta.sizes : [])
     };
@@ -3562,9 +3563,13 @@
             ? `<img src="${escapeHtml(safeBadgeLogo)}" class="brand-badge-logo" alt="">`
             : '';
 
-          const isOutOfStock = product.in_stock === false || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
+          // Pre-order: bottles ran out but the perfume can still be ordered and ships when they arrive.
+          const isPreorder = product.in_stock !== false && d.preorder_days > 0 && d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0;
+          const isOutOfStock = !isPreorder && (product.in_stock === false || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0));
 
-          const tagHtml = isOutOfStock
+          const tagHtml = isPreorder
+            ? `<span class="product-tag">${currentLang === 'ar' ? 'طلب مسبق' : 'Pre-order'}</span>`
+            : isOutOfStock
             ? `<span class="product-tag out-of-stock" style="background:#ff4757; color:#fff;">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'}</span>`
             : (pricing.hasDiscount
                 ? `<span class="product-tag tag-discount">${escapeHtml(currentLang === 'ar' ? formatDigits(pricing.discountBadge).replace(/%/g, '٪') : pricing.discountBadge)}</span>`
@@ -4061,7 +4066,8 @@
     if (!product) return;
 
     const d = unpackProduct(product);
-    const isOutOfStock = product.in_stock === false || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
+    const isPreorder = product.in_stock !== false && d.preorder_days > 0;
+    const isOutOfStock = !isPreorder && (product.in_stock === false || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0));
     if (isOutOfStock) {
       showToast(currentLang === 'ar' ? 'عفواً، هذا العطر غير متوفر في المخزون حالياً' : 'Sorry, this fragrance is currently out of stock');
       return;
@@ -4073,7 +4079,7 @@
     const currentQtyInCart = cart
       .filter(item => String(item.id) === String(id))
       .reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-    if (d.stock_quantity !== '' && d.stock_quantity !== undefined) {
+    if (!isPreorder && d.stock_quantity !== '' && d.stock_quantity !== undefined) {
       const maxStock = parseInt(d.stock_quantity) || 0;
       if (currentQtyInCart + 1 > maxStock) {
         showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${formatDigits(maxStock)} قطعة فقط` : `Sorry, only ${maxStock} items available in stock`);
@@ -5047,6 +5053,7 @@
     $('#orderNumber').textContent = orderNumber;
     $('#orderTracking').textContent = serverOrder.trackingNumber || '';
     $('#orderTrackingLine').hidden = !serverOrder.trackingNumber;
+    $('#orderPreorderLine').hidden = !serverOrder.preorder;
     $('#checkoutFormView').hidden = true;
     $('#orderSuccess').hidden = false;
 

@@ -351,6 +351,7 @@
       discount_percent: p.discount_percent || meta.discount_percent || '',
       discount_badge:   p.discount_badge || meta.discount_badge || '',
       brand:        p.brand || meta.brand || '',
+      preorder_days: Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
       stock_quantity: p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
       images:       Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
       // same hidden-size filter as utils.js unpackProduct, so size indexes match computeProductPrice
@@ -578,7 +579,8 @@
     const brandName = bObj
       ? (currentLang === 'en' ? (bObj.name_en || bObj.name_ar) : (bObj.name_ar || bObj.name_en))
       : (d.brand || p.brand || 'رُوح');
-    const isOutOfStock = (p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity, 10) <= 0);
+    const isPreorder = p.in_stock !== false && d.preorder_days > 0 && (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity, 10) <= 0);
+    const isOutOfStock = !isPreorder && ((p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity, 10) <= 0));
     const fullTitle = `${prodName} — ${t.site_title}`;
 
     const canonicalEl = $('#canonicalLink') || document.querySelector('link[rel="canonical"]');
@@ -612,7 +614,7 @@
           '@type': 'Offer',
           priceCurrency: 'EGP',
           price: String(Number(priceVal || 0)),
-          availability: isOutOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+          availability: isPreorder ? 'https://schema.org/PreOrder' : isOutOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
           url: canonicalUrl,
         },
       });
@@ -887,10 +889,15 @@
     renderPdpSizeSelector(p, d);
     updatePdpPricing();
 
-    const isOutOfStock = (p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
+    const isPreorder = p.in_stock !== false && d.preorder_days > 0 && (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
+    const isOutOfStock = !isPreorder && ((p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0));
     const stockBadge = $('#prodStockBadge');
     if (stockBadge) {
-      if (isOutOfStock) {
+      if (isPreorder) {
+        stockBadge.textContent = currentLang === 'ar' ? `طلب مسبق · يوصل خلال ${arabicDigits(d.preorder_days)} يوم` : `Pre-order · arrives in ${d.preorder_days} days`;
+        stockBadge.style.color = '#ffa502';
+        stockBadge.style.background = 'rgba(255, 165, 2, 0.15)';
+      } else if (isOutOfStock) {
         stockBadge.textContent = t.stock_out;
         stockBadge.style.color = '#ff4757';
         stockBadge.style.background = 'rgba(255, 71, 87, 0.15)';
@@ -1399,7 +1406,8 @@
       return;
     }
     const d = unpackProduct(p);
-    const isOutOfStock = (p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
+    const isPreorder = p.in_stock !== false && d.preorder_days > 0 && (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
+    const isOutOfStock = !isPreorder && ((p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0));
     if (isOutOfStock) {
       showToast(currentLang === 'ar' ? 'عفواً، هذا العطر غير متوفر في المخزون حالياً' : 'Sorry, this fragrance is currently out of stock');
       return;
@@ -1414,7 +1422,7 @@
       showToast(I18N[currentLang].toast_qty_err);
       return;
     }
-    if (d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
+    if (!(p.in_stock !== false && d.preorder_days > 0) && d.stock_quantity !== '' && d.stock_quantity !== undefined && d.stock_quantity !== null) {
       const maxStock = parseInt(d.stock_quantity) || 0;
       if (currentQtyInCart + normalizedQty > maxStock) {
         showToast(currentLang === 'ar' ? `عفواً، أقصى كمية متاحة في المخزون هي ${arabicDigits(maxStock)} قطعة فقط` : `Sorry, only ${maxStock} items available in stock`);

@@ -215,6 +215,8 @@
     }));
   }
 
+  // Pre-ordered bottles: the shipment waits until they arrive, then it is booked from the order page.
+  const preorderPill = order => (Array.isArray(order.items) && order.items.some(item => item?.preorder) ? h('span', { class: 'pill warn' }, 'طلب مسبق') : null);
   const itemLabel = item => [item.name || 'عطر', item.selectedSize || item.selected_size || item.size].filter(Boolean).join(' · ');
   const bostaPill = order => order.bosta_state === 'created' ? h('span', { class: 'pill delivered' }, 'بوسطة')
     : order.bosta_state ? h('span', { class: 'pill warn' }, 'بوسطة: مراجعة') : null;
@@ -262,7 +264,7 @@
         return h('div', { class: 'product-row order-row glass' },
           h('div', { class: 'names' }, h('a', { class: 'row-link', href: `#orders/${o.id}` }, h('strong', {}, o.order_number)), h('span', {}, `${o.customer_name || ''} · ${dateTime(o.created_at)}`),
             h('span', {}, parseItems(o.items).map(i => `${itemLabel(i)} ×${i.qty || 1}`).join('، '))),
-          h('div', { class: 'price' }, h('strong', {}, money(o.total)), h('div', { class: 'chips' }, statusPill(o.status), bostaPill(o)), advance),
+          h('div', { class: 'price' }, h('strong', {}, money(o.total)), h('div', { class: 'chips' }, statusPill(o.status), bostaPill(o), preorderPill(o)), advance),
           track(o.status));
       };
       const draw = () => {
@@ -295,7 +297,7 @@
     page.append(
       h('div', { class: 'page-head' },
         h('h1', {}, `طلب ${order.order_number}`),
-        h('div', { class: 'chips' }, statusPill(order.status), bostaPill(order)),
+        h('div', { class: 'chips' }, statusPill(order.status), bostaPill(order), preorderPill(order)),
         h('a', { class: 'btn small ghost', href: '#orders' }, 'كل الطلبات')),
       h('div', { class: 'two-col' },
         h('section', { class: 'panel glass' },
@@ -327,6 +329,7 @@
             h('div', { class: 'receipt-pic' }, src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'seller-none' })),
             h('div', { class: 'receipt-name' }, h('strong', {}, itemLabel(item)),
               h('span', { class: 'muted' }, `${item.qty || 1} × ${money(item.price)}`),
+              item.preorder ? h('span', { class: 'pill warn' }, 'طلب مسبق: مستني الإزازة توصل') : null,
               item.box_items?.length ? h('div', { class: 'muted' }, `جوه البوكس: ${item.box_items.join('، ')}`) : null,
               item.card_message ? h('div', { class: 'muted' }, `الكارت: ${item.card_message}`) : null),
             h('strong', { class: 'receipt-sum' }, money(Number(item.price || 0) * Number(item.qty || 1))));
@@ -514,7 +517,10 @@
   register({
     id: 'packing', title: 'التجهيز', icon: '▣', roles: ['packer'], hidden: true, navAs: 'orders',
     async render(page, [id]) {
-      const orders = await api(`orders?select=${LIST},address,notes,bosta_tracking_number&status=in.(confirmed,packing)&order=created_at`);
+      const all = await api(`orders?select=${LIST},address,notes,bosta_tracking_number&status=in.(confirmed,packing)&order=created_at`);
+      // A pre-order joins the table once its bottles came and its shipment was booked.
+      const held = all.filter(o => preorderPill(o) && !o.bosta_state);
+      const orders = all.filter(o => !held.includes(o));
       if (id) return packOne(page, orders, orders.find(o => o.id === id));
       const board = packBoard(orders);
       const waitingOnly = orders.filter(o => o.status === 'confirmed');
@@ -526,6 +532,7 @@
           h('div', { class: 'row-actions no-print' },
             first ? h('a', { class: 'btn primary small', href: `#packing/${first.order.id}` }, 'جهّز طلب طلب') : null,
             h('button', { class: 'btn small', type: 'button', onclick: () => root.print() }, 'اطبع لستة الرف'))),
+        held.length ? h('p', { class: 'muted no-print' }, `${held.length} طلب مسبق مستني الإزايز توصل، مش ظاهرين هنا لحد ما تعمل شحنتهم.`) : null,
         board.oldestHours !== null && board.oldestHours >= 24
           ? h('p', { class: 'team-alert no-print' }, `أقدم طلب مستني ${waitText(board.oldestHours)}.`) : null,
         h('div', { class: 'pack-board no-print' },

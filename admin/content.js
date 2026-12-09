@@ -56,11 +56,56 @@
     return { oneLanguage, hidden, colors };
   }
 
-  const helpers = { contrast, pageMap, contentChecks };
+  // Which products to switch on and off so the hero shows exactly the picked ones.
+  function heroChanges(products, picked) {
+    const want = new Set(picked.map(String));
+    return products.filter(p => Boolean(p.is_featured) !== want.has(String(p.id)))
+      .map(p => ({ id: p.id, is_featured: want.has(String(p.id)) }));
+  }
+
+  const helpers = { contrast, pageMap, contentChecks, heroChanges };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, register, route, loadAnnouncements, saveAnnouncements, dateTime } = root.RoohAdmin;
+  const { h, api, toast, register, route, loadAnnouncements, saveAnnouncements, dateTime, imageUrl } = root.RoohAdmin;
+
+  // The perfumes that rotate in the home page hero (products.is_featured, read by utils.js resolveHeroProducts).
+  // None picked: the store shows the first perfume in the product order.
+  function heroPanel(products) {
+    const boxes = products.map(p => ({ p, box: h('input', { type: 'checkbox', checked: Boolean(p.is_featured) }) }));
+    const count = h('p', { class: 'muted small', role: 'status' });
+    const show = () => {
+      const on = boxes.filter(b => b.box.checked);
+      const hidden = on.filter(b => b.p.in_stock === false).length;
+      count.textContent = (on.length ? `${on.length} عطر في الهيرو، بالترتيب بتاع صفحة المنتجات` : 'مفيش عطر مختار: المتجر هيعرض أول عطر متاح')
+        + (hidden ? ` · ${hidden} خلصان ومش هيظهر لحد ما يرجع` : '');
+    };
+    const grid = h('div', { class: 'hero-pick' }, boxes.map(({ p, box }) => {
+      box.addEventListener('change', show);
+      const src = imageUrl(p.image_url);
+      return h('label', { class: `hero-pick-item${p.in_stock === false ? ' off' : ''}` }, box,
+        src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb-empty' }),
+        h('span', {}, p.name, p.in_stock === false ? h('span', { class: 'muted small' }, ' · خلصان') : null));
+    }));
+    show();
+    const error = h('p', { class: 'form-error', role: 'alert' });
+    const save = h('button', { class: 'btn primary small', type: 'submit' }, 'حفظ عطور الهيرو');
+    const form = h('form', { class: 'panel glass stack' }, h('h2', {}, 'عطور الهيرو'),
+      h('p', { class: 'muted' }, 'العطور اللي بتلف في أول الصفحة الرئيسية. اختار اللي يظهر.'), count, grid, h('div', { class: 'row-actions' }, error, save));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      error.textContent = '';
+      const changes = heroChanges(products, boxes.filter(b => b.box.checked).map(b => b.p.id));
+      if (!changes.length) { toast('مفيش تغيير.'); return; }
+      save.disabled = true;
+      try {
+        for (const c of changes) await api(`products?id=eq.${encodeURIComponent(c.id)}`, { method: 'PATCH', body: { is_featured: c.is_featured } });
+        toast('عطور الهيرو اتحفظت وظهرت في المتجر.');
+        route();
+      } catch (e) { error.textContent = e.message; save.disabled = false; }
+    });
+    return form;
+  }
 
   // The top bar as the store shows it, with what is left of its 160 letters.
   function barPanel(data) {
@@ -125,12 +170,13 @@
   register({
     id: 'content', title: 'محتوى المتجر', icon: '✎',
     async render(page) {
-      const [data, [firstProduct], lastPublish] = await Promise.all([
+      const [data, [firstProduct], lastPublish, heroProducts] = await Promise.all([
         loadAnnouncements(),
         api('products?select=id&name=not.like.__system_*&in_stock=is.true&limit=1'),
         api('admin_activity?select=created_at,email&target=eq.products&label=eq.__system_announcements__&order=created_at.desc&limit=1').then(r => r[0]).catch(() => null),
+        api('products?select=id,name,image_url,in_stock,is_featured&name=not.like.__system_*&order=sort_order.asc.nullslast,created_at.desc'),
       ]);
-      page.append(h('div', { class: 'page-head' }, h('h1', {}, 'محتوى المتجر')), barPanel(data));
+      page.append(h('div', { class: 'page-head' }, h('h1', {}, 'محتوى المتجر')), barPanel(data), heroPanel(heroProducts));
       if (!model() || !root.Rou7StoreEditor) return;
 
       const checks = h('section', { class: 'panel glass stack' }, h('h2', {}, 'قبل ما تنشر'));
