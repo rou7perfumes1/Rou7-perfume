@@ -796,7 +796,7 @@
 
     decantBox.replaceChildren(
       h('p', { class: 'muted' }, 'كل كمية بتضيفها: كام مل متاح للتقسيم وبكام اشتريتها. تكلفة المل = السعر ÷ المل، والكمية الأقدم بتتصرف الأول.'),
-      h('p', {}, bottles.length ? `المتاح للتقسيم دلوقتي: ${remaining.toLocaleString('ar-EG-u-nu-latn')} مل` : 'التقسيم مش متتبع لسه: أول كمية تضيفها بتفعّل حساب المل وقفل الأحجام لما تخلص.'),
+      h('p', {}, bottles.length ? `المتاح للتقسيم دلوقتي: ${remaining.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل` : 'التقسيم مش متتبع لسه: أول كمية تضيفها بتفعّل حساب المل وقفل الأحجام لما تخلص.'),
       active.length ? h('table', { class: 'sizes-table' },
         h('thead', {}, h('tr', {}, ['التاريخ', 'المل المتاح', 'الباقي', 'سعر الشراء', 'تكلفة المل', ''].map(t => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, active.map(b => h('tr', {},

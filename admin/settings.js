@@ -203,7 +203,7 @@
         h('span', { class: 'check-mark', 'aria-hidden': 'true' }, r.ok ? '✓' : '✕'),
         h('span', { class: 'grow' }, h('strong', {}, r.name), `: ${r.note}`, h('span', { class: 'visually-hidden' }, r.ok ? ' (نجح)' : ' (فشل)')),
         h('span', { class: 'muted small num' }, `${Math.round(r.ms)}ms`))));
-      when.textContent = `آخر فحص: ${new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}. ${results.filter(r => r.ok).length} من ${results.length} نجحوا.`;
+      when.textContent = `آخر فحص: ${new Date().toLocaleTimeString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'), { hour: 'numeric', minute: '2-digit' })}. ${results.filter(r => r.ok).length} من ${results.length} نجحوا.`;
       run.disabled = false;
     });
     return h('section', { class: 'panel glass stack' }, h('div', { class: 'page-head' }, h('h2', {}, 'افحص الربط دلوقتي'), run), list, when);

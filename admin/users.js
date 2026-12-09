@@ -138,8 +138,8 @@
     svg.append(use);
     return h('span', { class: 'log-icon' }, svg);
   }
-  const clock = t => new Date(t).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
-  const dayName = t => new Date(t).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+  const clock = t => new Date(t).toLocaleTimeString((globalThis.RoohAdminLocale || 'ar-EG'), { hour: 'numeric', minute: '2-digit' });
+  const dayName = t => new Date(t).toLocaleDateString((globalThis.RoohAdminLocale || 'ar-EG'), { weekday: 'long', day: 'numeric', month: 'long' });
   const sinceText = t => {
     if (!t) return 'لسه مادخلش';
     const mins = Math.round((Date.now() - new Date(t).getTime()) / 6e4);

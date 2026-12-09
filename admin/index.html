@@ -13,12 +13,15 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/store-editor.css?v=mobile-sections">
   <link rel="stylesheet" href="/admin/admin.css?v=58">
+  <script src="/admin/i18n-en.js?v=3"></script>
+  <script src="/admin/i18n.js?v=5"></script>
 </head>
 <body>
   <main class="gate" id="gate" hidden>
     <form class="gate-card glass" id="loginForm" autocomplete="on">
       <img class="gate-logo" src="/assets/branding/1.svg" alt="رُوح">
       <h1>دخول لوحة الإدارة</h1>
+      <span data-lang-switch></span>
       <label>الإيميل<input type="email" name="email" autocomplete="username" required></label>
       <label>كلمة السر<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="btn primary" type="submit">دخول</button>
@@ -40,6 +43,7 @@
       <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="nav">☰</button>
       <a class="brand" href="#dashboard"><img src="/assets/branding/1.svg" alt="رُوح"></a>
       <span class="topbar-user" id="userEmail"></span>
+      <span data-lang-switch></span>
       <button class="btn ghost small" id="signOut" type="button">خروج</button>
     </header>
     <nav class="nav glass" id="nav" aria-label="أقسام اللوحة"></nav>

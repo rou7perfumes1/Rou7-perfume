@@ -5,7 +5,7 @@
   if (!root?.RoohAdmin) return;
   const { h, api, toast, register, go, route } = root.RoohAdmin;
   const PHONE = /^[0-9+() -]{5,30}$/;
-  const count = n => n.toLocaleString('ar-EG-u-nu-latn');
+  const count = n => n.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'));
 
   function supplierForm(supplier, done) {
     const name = h('input', { value: supplier?.name || '', maxlength: '120', required: true });

@@ -249,7 +249,7 @@
       h('section', { class: 'member-card panel glass' },
         h('div', { class: 'member-head' }, avatar(c, true),
           h('div', {}, h('strong', {}, c.name || c.email || 'عميل'),
-            h('div', { class: 'muted' }, since ? `عميل من ${new Date(since).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })}` : ''),
+            h('div', { class: 'muted' }, since ? `عميل من ${new Date(since).toLocaleDateString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'), { month: 'long', year: 'numeric' })}` : ''),
             c.segment ? h('span', { class: `pill seg-${c.segment}` }, SEGMENTS[c.segment]) : null)),
         h('div', { class: 'member-stats' },
           h('div', {}, h('b', {}, c.orderCount), h('span', {}, 'طلب')),

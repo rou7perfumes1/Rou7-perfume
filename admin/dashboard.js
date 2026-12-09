@@ -109,7 +109,7 @@
     el.append(...kids);
     return el;
   };
-  const clock = d => d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+  const clock = d => d.toLocaleTimeString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'), { hour: 'numeric', minute: '2-digit' });
   const TITLE = 'الرئيسية · لوحة رُوح';
   const LIVE_MS = 30e3;
   const boardIds = b => COLUMNS.flatMap(([status]) => b[status].map(o => o.id));
@@ -351,8 +351,8 @@
         h('div', { class: 'grow' },
           h('a', { href: `#products/${encodeURIComponent(p.product_id)}` }, p.name),
           p.locked_sizes?.length ? h('div', { class: 'muted' }, `اتقفل: ${p.locked_sizes.join('، ')}`) : null),
-        h('span', { class: `pill ${p.state === 'out' ? 'off' : 'warn'}` }, [p.ml === null ? null : `${Math.round(p.ml).toLocaleString('ar-EG-u-nu-latn')} مل`,
-          p.pieces === null ? null : `${p.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة`].filter(Boolean).join(' · ')),
+        h('span', { class: `pill ${p.state === 'out' ? 'off' : 'warn'}` }, [p.ml === null ? null : `${Math.round(p.ml).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل`,
+          p.pieces === null ? null : `${p.pieces.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} إزازة`].filter(Boolean).join(' · ')),
       )),
       packaging.map(i => h('div', { class: 'row' },
         h('div', { class: 'grow' }, i.name, h('div', { class: 'muted' }, 'تغليف')),

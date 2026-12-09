@@ -88,7 +88,7 @@
         map.replaceChildren(...rows.map(r => {
           const t = h('button', { type: 'button', class: `gov-tile ${tileState(r)}`, title: r.city.name,
             'aria-label': `${r.city.name}: ${tileState(r) === 'closed' ? 'مقفول' : money(chargedFee(r.fee.value, defaultInput.value))}` },
-            h('span', {}, r.city.name), tileState(r) === 'closed' ? null : h('small', {}, Number(chargedFee(r.fee.value, defaultInput.value)).toLocaleString('ar-EG-u-nu-latn')));
+            h('span', {}, r.city.name), tileState(r) === 'closed' ? null : h('small', {}, Number(chargedFee(r.fee.value, defaultInput.value)).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))));
           const at = TILES[r.city.en];
           if (at) { t.style.gridRow = String(at[0]); t.style.gridColumn = String(at[1]); }
           t.addEventListener('click', () => { r.tr.hidden = false; r.tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); r.fee.focus({ preventScroll: true }); });
@@ -98,11 +98,11 @@
         for (const r of rows) {
           const gap = r.active.checked ? feeGap(chargedFee(r.fee.value, defaultInput.value), quotes[r.city.id]) : null;
           r.gap.className = gap === null ? 'muted' : gap < 0 ? 'gap-loss' : 'gap-gain';
-          r.gap.textContent = gap === null ? '—' : `${gap > 0 ? '+' : ''}${gap.toLocaleString('ar-EG-u-nu-latn')}`;
+          r.gap.textContent = gap === null ? '—' : `${gap > 0 ? '+' : ''}${gap.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))}`;
           if (gap !== null && gap < 0) losing += 1;
         }
         loss.hidden = !losing;
-        loss.textContent = losing ? `${losing.toLocaleString('ar-EG-u-nu-latn')} محافظة سعرك فيها أقل من بوسطة، يعني بتدفع الفرق من جيبك.` : '';
+        loss.textContent = losing ? `${losing.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} محافظة سعرك فيها أقل من بوسطة، يعني بتدفع الفرق من جيبك.` : '';
       }
 
       // C: search by name, pick several, and apply one change to all of them. Nothing is saved until "حفظ".

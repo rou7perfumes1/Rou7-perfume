@@ -252,8 +252,8 @@
   });
 
   const STATE_LABEL = { ok: 'كفاية', low: 'قرب يخلص', out: 'خلص' };
-  const stockText = r => [r.ml === null ? '' : `${r.ml.toLocaleString('ar-EG-u-nu-latn')} مل`,
-    r.pieces === null ? '' : `${r.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة كاملة`].filter(Boolean).join('، ');
+  const stockText = r => [r.ml === null ? '' : `${r.ml.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل`,
+    r.pieces === null ? '' : `${r.pieces.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} إزازة كاملة`].filter(Boolean).join('، ');
 
   // Out of stock first; only the first few show until "+N كمان" is pressed, so the shelf stays in view.
   const CHIPS = 6;
@@ -262,12 +262,12 @@
     const chip = r => h('button', { type: 'button', class: `reorder-chip ${r.state}`, onclick: () => pick(r) },
       h('strong', {}, r.name), h('span', {}, [stockText(r) || STATE_LABEL[r.state], r.days ? daysText(r.days) : ''].filter(Boolean).join(' · ')));
     const more = h('button', { type: 'button', class: 'reorder-chip more', onclick: () => box.replaceChildren(...list.map(chip)) },
-      `+${(list.length - CHIPS).toLocaleString('ar-EG-u-nu-latn')} كمان`);
+      `+${(list.length - CHIPS).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} كمان`);
     box.append(...list.slice(0, CHIPS).map(chip), list.length > CHIPS ? more : '');
     return box;
   }
 
-  const daysText = d => d === null ? 'مفيش بيع' : d === 0 ? 'خلص' : d > MOVE_DAYS ? 'أكتر من شهر' : `~${d.toLocaleString('ar-EG-u-nu-latn')} يوم`;
+  const daysText = d => d === null ? 'مفيش بيع' : d === 0 ? 'خلص' : d > MOVE_DAYS ? 'أكتر من شهر' : `~${d.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} يوم`;
   const daysClass = d => d === null || d > MOVE_DAYS ? '' : d <= 7 ? 'soon' : 'near';
 
   // The ml left over 30 days as a step line: down with each sale, up with each new bottle. Hand-drawn SVG, no library.
@@ -290,7 +290,7 @@
     line.setAttribute('points', points.map(xy).join(' '));
     svg.append(base, line);
     return h('div', { class: 'curve-box' }, svg,
-      h('div', { class: 'curve-axis muted small' }, h('span', {}, `من ${MOVE_DAYS} يوم`), h('span', {}, `النهارده · ${Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')} مل`)));
+      h('div', { class: 'curve-axis muted small' }, h('span', {}, `من ${MOVE_DAYS} يوم`), h('span', {}, `النهارده · ${Math.round(r.ml).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل`)));
   }
 
   function perfumePanel(rows, moves, cost, untracked = [], untrackedCosts = new Map()) {
@@ -311,14 +311,14 @@
     // Decants: a bottle filled to the ml left, with the ml printed on it. Full bottles: a crate of 6 seen from above.
     function card(r, full) {
       const state = full ? r.full : r.decant;
-      const text = full ? `${r.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة كاملة` : `${Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')} مل`;
+      const text = full ? `${r.pieces.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} إزازة كاملة` : `${Math.round(r.ml).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل`;
       let pic;
       if (full) {
         pic = h('span', { class: 'crate', 'aria-hidden': 'true' },
           Array.from({ length: FULL_SHELF }, (_, i) => h('span', { class: i < r.pieces ? 'cap on' : 'cap' })));
       } else {
         pic = h('span', { class: 'bottle', 'aria-hidden': 'true' }, h('span', { class: 'liquid' }),
-          h('span', { class: 'bottle-label' }, h('b', {}, Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')), 'مل'));
+          h('span', { class: 'bottle-label' }, h('b', {}, Math.round(r.ml).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))), 'مل'));
         pic.firstChild.style.blockSize = `${Math.round(r.level * 100)}%`;
       }
       return h('button', { type: 'button', class: `shelf-card glass ${state}`, 'aria-pressed': String(open === r.id),
@@ -397,10 +397,10 @@
             // Delete = archive, like "شيلها" on the product page: the bottle leaves the stock but its cost history stays.
             const drop = h('button', { class: 'btn small ghost danger', type: 'button' }, 'حذف');
             drop.addEventListener('click', () => {
-              if (!confirm(`تحذف الإزازة دي (${Number(b.remaining_ml).toLocaleString('ar-EG-u-nu-latn')} مل باقيين) من المخزون؟`)) return;
+              if (!confirm(`تحذف الإزازة دي (${Number(b.remaining_ml).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل باقيين) من المخزون؟`)) return;
               run(drop, () => api(`source_bottles?id=eq.${b.id}`, { method: 'PATCH', body: { status: 'archived' } }), 'الإزازة اتشالت من المخزون.');
             });
-            return h('div', { class: 'size-actions' }, h('label', {}, `إزازة ${Number(b.original_ml).toLocaleString('ar-EG-u-nu-latn')} مل · ${b.purchased_at}: الباقي (مل)`, left), fix, drop);
+            return h('div', { class: 'size-actions' }, h('label', {}, `إزازة ${Number(b.original_ml).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل · ${b.purchased_at}: الباقي (مل)`, left), fix, drop);
           })), e => toast(e.message, 'error'));
       }
       const addMl = h('input', { type: 'number', min: '1', step: '0.5', 'aria-label': 'كام مل' });
@@ -417,10 +417,10 @@
         r.ml === null ? null : curve(r, moves),
         h('div', { class: 'facts' },
           r.ml === null ? null : fact('هيخلص خلال', daysText(r.days)),
-          r.ml === null ? null : fact('متاح للتقسيم', `${r.ml.toLocaleString('ar-EG-u-nu-latn')} مل من ${r.bottles.toLocaleString('ar-EG-u-nu-latn')} إزازة أصلية`),
+          r.ml === null ? null : fact('متاح للتقسيم', `${r.ml.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل من ${r.bottles.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} إزازة أصلية`),
           r.ml_cost === null ? null : fact('تكلفة المل', money(r.ml_cost)),
           r.ml === null ? null : fact('قيمة المتاح', money(r.value)),
-          r.pieces === null ? null : fact('إزايز كاملة', `${r.pieces.toLocaleString('ar-EG-u-nu-latn')} قطعة`),
+          r.pieces === null ? null : fact('إزايز كاملة', `${r.pieces.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} قطعة`),
           r.unit_cost > 0 ? fact('سعر شراء الإزازة', money(r.unit_cost)) : null,
           r.pieces !== null && r.unit_cost > 0 ? fact('قيمة المخزون', money(Math.round(Math.max(0, r.pieces) * r.unit_cost * 100) / 100)) : null),
         h('h3', {}, 'الإزايز الكاملة'),
@@ -457,7 +457,7 @@
         if (!n) continue;
         const seg = h('button', { type: 'button', class: `health-seg ${state}`, 'aria-pressed': 'false', 'aria-label': `${STATE_LABEL[state]}: ${n}` });
         seg.style.flexGrow = String(n);
-        const key = h('button', { type: 'button', class: `health-key ${state}`, 'aria-pressed': 'false' }, STATE_LABEL[state], h('b', {}, n.toLocaleString('ar-EG-u-nu-latn')));
+        const key = h('button', { type: 'button', class: `health-key ${state}`, 'aria-pressed': 'false' }, STATE_LABEL[state], h('b', {}, n.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))));
         const toggle = () => {
           only = only === state ? '' : state;
           for (const b of [...bar.children, ...legend.children]) b.setAttribute('aria-pressed', String(b.classList.contains(only)));
@@ -475,7 +475,7 @@
       if (!untracked.length) return null;
       return h('section', { class: 'panel glass stack', id: 'untrackedShelf' },
         h('div', { class: 'page-head' },
-          h('h2', {}, `عطور مش متتبعة في المخزون (${untracked.length.toLocaleString('ar-EG-u-nu-latn')})`),
+          h('h2', {}, `عطور مش متتبعة في المخزون (${untracked.length.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))})`),
           h('span', { class: 'muted small' }, 'العطور دي لسه مفيهاش عدد إزايز كاملة ولا إزازة تقسيم، فما بتظهرش على الرف فوق.')),
         h('div', { class: 'untracked-list' }, untracked.map(item => {
           const qtyInput = h('input', { type: 'number', min: '0', step: '1', placeholder: 'عدد الإزايز الكاملة', 'aria-label': `عدد الإزايز الكاملة لـ ${item.name}` });
@@ -514,17 +514,17 @@
     if (!shelf.length && !untracked.length) return root.RoohAdmin.emptyState('مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.', '#products', 'افتح المنتجات');
     const untrackedBanner = untracked.length
       ? h('button', { type: 'button', class: 'reorder-chip out', onclick: () => document.getElementById('untrackedShelf')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
-        h('strong', {}, `${untracked.length.toLocaleString('ar-EG-u-nu-latn')} عطر مش ظاهر على الرف`),
+        h('strong', {}, `${untracked.length.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} عطر مش ظاهر على الرف`),
         h('span', {}, 'مش متتبع في المخزون ↓'))
       : null;
     return h('div', { class: 'stack' },
       shelf.length ? h('section', { class: 'kpis move-kpis', 'aria-label': 'ملخص المخزون' },
         tile('تكلفة المخزون كله', money(cost.total), 'accent'),
-        tile(`الإزايز الكاملة · ${cost.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة`, money(cost.full)),
+        tile(`الإزايز الكاملة · ${cost.pieces.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} إزازة`, money(cost.full)),
         tile('التقسيمات · المل المتاح', money(cost.decants)),
-        tile('قربوا يخلصوا', `${shelf.filter(r => r.state === 'low').length.toLocaleString('ar-EG-u-nu-latn')} عطر`),
-        tile('خلصوا', `${shelf.filter(r => r.state === 'out').length.toLocaleString('ar-EG-u-nu-latn')} عطر`)) : null,
-      cost.noCost.length ? h('p', { class: 'muted small' }, `${cost.noCost.length.toLocaleString('ar-EG-u-nu-latn')} عطر عندهم إزايز كاملة من غير سعر شراء، فمش محسوبين: ${cost.noCost.slice(0, 5).join('، ')}${cost.noCost.length > 5 ? ` وكمان ${(cost.noCost.length - 5).toLocaleString('ar-EG-u-nu-latn')}` : ''}. فلتر «من غير تكلفة» في المنتجات بيجيبهم.`) : null,
+        tile('قربوا يخلصوا', `${shelf.filter(r => r.state === 'low').length.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} عطر`),
+        tile('خلصوا', `${shelf.filter(r => r.state === 'out').length.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} عطر`)) : null,
+      cost.noCost.length ? h('p', { class: 'muted small' }, `${cost.noCost.length.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} عطر عندهم إزايز كاملة من غير سعر شراء، فمش محسوبين: ${cost.noCost.slice(0, 5).join('، ')}${cost.noCost.length > 5 ? ` وكمان ${(cost.noCost.length - 5).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))}` : ''}. فلتر «من غير تكلفة» في المنتجات بيجيبهم.`) : null,
       untrackedBanner,
       shelf.length ? healthBar() : null,
       low.length ? h('section', { class: 'panel glass reorder' }, h('h2', {}, 'محتاج يتطلب'),
@@ -570,7 +570,7 @@
     el.append(...kids);
     return el;
   };
-  const amount = r => [r.ml ? `${r.ml.toLocaleString('ar-EG-u-nu-latn')} مل` : '', r.units ? `${r.units.toLocaleString('ar-EG-u-nu-latn')} قطعة` : ''].filter(Boolean).join('، ');
+  const amount = r => [r.ml ? `${r.ml.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} مل` : '', r.units ? `${r.units.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} قطعة` : ''].filter(Boolean).join('، ');
 
   function costChart(days) {
     const W = 600, H = 170, base = H - 22, top = 10, slot = W / days.length;
@@ -605,12 +605,12 @@
       costChart(stats.days),
       // The list is folded by default: the totals and the chart above are the summary.
       rows.length ? h('details', { class: 'move-fold' },
-        h('summary', {}, h('span', {}, 'آخر الحركات'), h('span', { class: 'muted small' }, `${rows.length.toLocaleString('ar-EG-u-nu-latn')} حركة`)),
+        h('summary', {}, h('span', {}, 'آخر الحركات'), h('span', { class: 'muted small' }, `${rows.length.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} حركة`)),
         h('ul', { class: 'move-list' }, rows.map(r => h('li', {},
           h('span', { class: `pill ${r.kind === 'sale' ? '' : r.kind === 'restore' ? 'returned' : 'delivered'}` }, MOVE[r.kind] || r.kind),
           h('span', { class: 'move-what' },
             r.order_id ? h('a', { href: `#orders/${r.order_id}` }, r.title) : h('strong', {}, r.title),
-            h('span', { class: 'muted small' }, [r.order_id ? `${r.count.toLocaleString('ar-EG-u-nu-latn')} صنف` : '', amount(r), r.note].filter(Boolean).join('، '))),
+            h('span', { class: 'muted small' }, [r.order_id ? `${r.count.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} صنف` : '', amount(r), r.note].filter(Boolean).join('، '))),
           h('span', { class: 'num' }, money(r.cost)),
           h('span', { class: 'muted small' }, dateTime(r.at))))))
         : h('p', { class: 'empty' }, 'مفيش حركة في آخر 30 يوم.'),

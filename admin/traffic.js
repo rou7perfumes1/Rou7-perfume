@@ -348,19 +348,19 @@
   const TAB_KEY = 'rou7.traffic.tab';
   const addDays = (key, n) => { const d = new Date(`${key}T00:00:00`); d.setDate(d.getDate() + n); return dayKey(d); };
   const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '-');
-  const shortTime = iso => new Date(iso).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  const shortTime = iso => new Date(iso).toLocaleTimeString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'), { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   const durationText = ms => {
     const sec = Math.floor(ms / 1000);
-    if (sec < 60) return `${sec.toLocaleString('ar-EG-u-nu-latn')} ث`;
+    if (sec < 60) return `${sec.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} ث`;
     const min = Math.floor(sec / 60);
-    return min < 60 ? `${min.toLocaleString('ar-EG-u-nu-latn')} د` : `${Math.floor(min / 60).toLocaleString('ar-EG-u-nu-latn')} س`;
+    return min < 60 ? `${min.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} د` : `${Math.floor(min / 60).toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} س`;
   };
   const relativeAgo = (iso, now) => {
     const min = Math.floor((now.getTime() - new Date(iso).getTime()) / 60000);
     if (min < 1) return 'دلوقتي';
-    if (min < 60) return `من ${min.toLocaleString('ar-EG-u-nu-latn')} د`;
+    if (min < 60) return `من ${min.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} د`;
     const hrs = Math.floor(min / 60);
-    if (hrs < 24) return `من ${hrs.toLocaleString('ar-EG-u-nu-latn')} س`;
+    if (hrs < 24) return `من ${hrs.toLocaleString((globalThis.RoohAdminLocale || 'ar-EG-u-nu-latn'))} س`;
     return dateTime(iso);
   };
 
