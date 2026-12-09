@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { buildTraffic, buildVisitorSessions, buildCustomerMovements } = require('../admin/traffic.js');
+const { buildTraffic, buildVisitorSessions, buildCustomerMovements, buildInsights } = require('../admin/traffic.js');
 
 test('buildTraffic counts visitors, the path to an order, perfumes and who is on now', () => {
   const now = new Date('2026-12-09T12:00:00');
@@ -60,4 +60,31 @@ test('buildCustomerMovements merges signups and orders inside range newest first
   assert.equal(moves[0].customerKey, 'u:u1');
   assert.equal(moves[1].kind, 'signup');
   assert.equal(moves[1].customerKey, 'u:u1');
+});
+
+test('buildInsights splits visitors by source, device and return visits, per perfume and abandoned carts', () => {
+  const t0 = new Date('2026-12-05T21:10:00'); // Saturday, 20-22 slot
+  const at = min => new Date(t0.getTime() + min * 60000).toISOString();
+  const ad = { source: 'meta_ad', campaign: 'Dec', device: 'mobile', is_returning: false };
+  const sessions = buildVisitorSessions([
+    { event_type: 'page_view', session_id: 'a', timestamp: at(0), path: '/', ...ad },
+    { event_type: 'product_view', session_id: 'a', timestamp: at(1), product_id: 'p1', product_name: 'كلمات', ...ad },
+    { event_type: 'add_to_cart', session_id: 'a', timestamp: at(2), product_id: 'p1', product_name: 'كلمات', price: 900, quantity: 1, ...ad },
+    { event_type: 'order_placed', session_id: 'a', timestamp: at(3), order_value: 900, items: [{ id: 'p1', qty: 1 }], ...ad },
+    { event_type: 'product_view', session_id: 'b', timestamp: at(5), product_id: 'p1', product_name: 'كلمات', source: 'instagram', device: 'desktop', is_returning: true },
+    { event_type: 'add_to_cart', session_id: 'b', timestamp: at(6), product_id: 'p2', product_name: 'أسرار', price: 500, quantity: 2, source: 'instagram', device: 'desktop', is_returning: true },
+    // an old event from before the new columns existed
+    { event_type: 'page_view', session_id: 'c', timestamp: at(7), path: '/' },
+  ], new Date(t0.getTime() + 3600e3));
+  const i = buildInsights(sessions);
+  assert.deepEqual(i.sources.map(s => [s.key, s.visitors, s.carts, s.orders]).sort(),
+    [['instagram', 1, 1, 0], ['meta_ad', 1, 1, 1], ['unknown', 1, 0, 0]]);
+  assert.deepEqual(i.devices.find(d => d.key === 'mobile'), { key: 'mobile', visitors: 1, carts: 1, orders: 1 });
+  assert.deepEqual(i.returning, { returning: 1, fresh: 1, unknown: 1 });
+  assert.deepEqual(i.campaigns, [{ name: 'Dec', source: 'meta_ad', visitors: 1, orders: 1 }]);
+  assert.deepEqual(i.products.find(p => p.id === 'p1'), { id: 'p1', name: 'كلمات', viewers: 2, carts: 1, orders: 1 });
+  assert.deepEqual(i.abandoned, [{ id: 'p2', name: 'أسرار', carts: 1, value: 1000 }]);
+  assert.equal(i.lostValue, 1000);
+  assert.equal(i.hours.cells[0][10], 3);
+  assert.deepEqual(i.hours.peak, { row: 0, col: 10, n: 3 });
 });

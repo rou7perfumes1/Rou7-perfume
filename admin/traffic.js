@@ -130,10 +130,21 @@
           cartValue: 0,
           orderValue: 0,
           steps: [],
+          source: null,
+          campaign: null,
+          device: null,
+          returning: null,
+          orderedIds: new Set(),
         };
         bySession.set(e.session_id, s);
       }
       s.lastAt = e.timestamp;
+      // Visit detail (sent since the traffic_sources migration): the first value seen in the session wins.
+      s.source ||= e.source || null;
+      s.campaign ||= e.campaign || null;
+      s.device ||= e.device || null;
+      if (s.returning == null && typeof e.is_returning === 'boolean') s.returning = e.is_returning;
+      if (e.event_type === 'order_placed' && Array.isArray(e.items)) for (const it of e.items) if (it?.id) s.orderedIds.add(String(it.id));
       const rank = STAGE_RANK[e.event_type] ?? 0;
       if (rank > s.maxRank) s.maxRank = rank;
       if (e.event_type === 'page_view') {
@@ -176,6 +187,7 @@
         durationMs: Math.max(0, new Date(s.lastAt) - new Date(s.startedAt)),
         isLive,
         stage,
+        rank: s.maxRank,
         stageLabel: STAGE_LABEL[stage],
         abandonedCart: (stage === 'cart' || stage === 'checkout'),
         pageCount: s.pageCount,
@@ -185,8 +197,92 @@
         cartValue: Math.round(s.cartValue),
         orderValue: Math.round(s.orderValue),
         steps: s.steps,
+        source: s.source,
+        campaign: s.campaign,
+        device: s.device,
+        returning: s.returning,
+        orderedIds: [...s.orderedIds],
       };
     }).sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
+  }
+
+  const SOURCE_LABEL = {
+    meta_ad: 'إعلان ميتا', facebook: 'فيسبوك', instagram: 'إنستجرام', google: 'جوجل', tiktok: 'تيك توك',
+    whatsapp: 'واتساب', other: 'مواقع تانية', direct: 'دخل مباشر', unknown: 'قبل تتبع المصدر',
+  };
+  const DEVICE_LABEL = { mobile: 'موبايل', tablet: 'تابلت', desktop: 'كمبيوتر', unknown: 'قبل تتبع الجهاز' };
+  const WEEK = ['السبت', 'الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة'];
+  const CART_RANK = STAGE_RANK.add_to_cart;
+  const ORDER_RANK = STAGE_RANK.order_placed;
+
+  // Visitors split by a session field: how many came, reached the cart, and ordered.
+  function splitBy(sessions, field) {
+    const groups = new Map();
+    for (const s of sessions) {
+      const key = s[field] || 'unknown';
+      const g = groups.get(key) || { key, visitors: 0, carts: 0, orders: 0 };
+      g.visitors += 1;
+      if (s.rank >= CART_RANK) g.carts += 1;
+      if (s.rank >= ORDER_RANK) g.orders += 1;
+      groups.set(key, g);
+    }
+    return [...groups.values()].sort((a, b) => b.visitors - a.visitors);
+  }
+
+  // Everything the overview tab shows that the session list does not: sources, campaigns, devices,
+  // new vs returning, a day/hour grid of visits, each perfume from view to order, and abandoned carts.
+  function buildInsights(sessions) {
+    const grid = Array.from({ length: 7 }, () => Array(12).fill(0));
+    let peak = { row: 0, col: 0, n: 0 };
+    const products = new Map();
+    const abandoned = new Map();
+    let lostValue = 0;
+    for (const s of sessions) {
+      const d = new Date(s.startedAt), row = (d.getDay() + 1) % 7, col = Math.floor(d.getHours() / 2);
+      if (++grid[row][col] > peak.n) peak = { row, col, n: grid[row][col] };
+      const touched = new Map();
+      for (const p of s.products) touched.set(String(p.id || p.name), { id: p.id, name: p.name, viewed: true });
+      for (const c of s.cartAdded) {
+        const key = String(c.id || c.name);
+        touched.set(key, { ...(touched.get(key) || { id: c.id, name: c.name }), carted: true });
+      }
+      for (const [key, t] of touched) {
+        const p = products.get(key) || { id: t.id || null, name: t.name, viewers: 0, carts: 0, orders: 0 };
+        if (t.viewed) p.viewers += 1;
+        if (t.carted) p.carts += 1;
+        if (s.orderedIds.includes(key)) p.orders += 1;
+        products.set(key, p);
+      }
+      if (s.abandonedCart) {
+        lostValue += s.cartValue;
+        for (const c of s.cartAdded) {
+          const key = String(c.id || c.name);
+          const a = abandoned.get(key) || { id: c.id || null, name: c.name, carts: 0, value: 0 };
+          a.carts += 1;
+          a.value += (c.price || 0) * (c.qty || 1);
+          abandoned.set(key, a);
+        }
+      }
+    }
+    const campaigns = new Map();
+    for (const s of sessions) {
+      if (!s.campaign) continue;
+      const c = campaigns.get(s.campaign) || { name: s.campaign, source: s.source, visitors: 0, orders: 0 };
+      c.visitors += 1;
+      if (s.stage === 'order') c.orders += 1;
+      campaigns.set(s.campaign, c);
+    }
+    const tracked = sessions.filter(s => typeof s.returning === 'boolean');
+    return {
+      sources: splitBy(sessions, 'source'),
+      devices: splitBy(sessions, 'device'),
+      campaigns: [...campaigns.values()].sort((a, b) => b.visitors - a.visitors),
+      returning: { returning: tracked.filter(s => s.returning).length, fresh: tracked.filter(s => !s.returning).length, unknown: sessions.length - tracked.length },
+      hours: { cells: grid, peak, total: sessions.length },
+      products: [...products.values()].sort((a, b) => b.viewers - a.viewers || b.carts - a.carts),
+      abandoned: [...abandoned.values()].sort((a, b) => b.carts - a.carts || b.value - a.value),
+      lostValue: Math.round(lostValue),
+    };
   }
 
   // Merge customer orders and account registrations in the date range, linking cleanly to #customers/<key>.
@@ -244,7 +340,7 @@
     return moves.sort((a, b) => new Date(b.at) - new Date(a.at));
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { buildTraffic, buildVisitorSessions, buildCustomerMovements, dayKey };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { buildTraffic, buildVisitorSessions, buildCustomerMovements, buildInsights, dayKey };
   if (!root || !root.RoohAdmin) return;
 
   const { h, api, rpc, register, go, dateTime, money, statusPill, toast } = root.RoohAdmin;
@@ -294,23 +390,25 @@
 
       async function fetchData() {
         const [events, orders, accounts] = await Promise.all([
-          all(`traffic_events?select=event_type,session_id,timestamp,path,product_id,product_name,price,quantity,cart_value,item_count,order_value&timestamp=gte.${encodeURIComponent(start)}&timestamp=lt.${encodeURIComponent(end)}&order=timestamp.asc`),
+          all(`traffic_events?select=event_type,session_id,timestamp,path,product_id,product_name,price,quantity,cart_value,item_count,order_value,items,source,campaign,device,is_returning&timestamp=gte.${encodeURIComponent(start)}&timestamp=lt.${encodeURIComponent(end)}&order=timestamp.asc`),
           api(`orders?select=id,order_number,customer_name,phone,total,status,created_at,user_id,items&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}&order=created_at.desc&limit=500`).catch(() => []),
           rpc('rooh_admin_list_customers').catch(() => []),
         ]);
         const now = new Date();
+        const sessions = buildVisitorSessions(events, now);
         return {
           now,
           events,
           traffic: buildTraffic(events, now),
-          sessions: buildVisitorSessions(events, now),
+          sessions,
+          insights: buildInsights(sessions),
           customerMoves: buildCustomerMovements(orders, accounts || [], start, end),
         };
       }
 
       let state = await fetchData();
-      let currentTab = sessionStorage.getItem(TAB_KEY) || 'sessions';
-      if (!['sessions', 'customers', 'stats'].includes(currentTab)) currentTab = 'sessions';
+      let currentTab = sessionStorage.getItem(TAB_KEY) || 'overview';
+      if (!['overview', 'sessions', 'customers'].includes(currentTab)) currentTab = 'overview';
       let sessionFilter = 'all';
       let sessionQuery = '';
       let customerFilter = 'all';
@@ -318,10 +416,15 @@
 
       const fromInput = h('input', { type: 'date', value: from, max: today, 'aria-label': 'من' });
       const toInput = h('input', { type: 'date', value: to, max: today, 'aria-label': 'لحد' });
-      const range = h('form', { class: 'toolbar' }, 'من', fromInput, 'لحد', toInput, h('button', { class: 'btn primary small', type: 'submit' }, 'اعرض'));
+      // One short row: quick ranges, then a custom range.
+      const presets = [['النهارده', today], ['آخر 7 أيام', addDays(today, -6)], ['آخر 30 يوم', addDays(today, -29)]]
+        .map(([label, f]) => h('a', { class: 'status-chip', href: `#traffic/${f}/${today}`, 'aria-current': from === f && to === today ? 'true' : null }, label));
+      const range = h('form', { class: 'range-bar' },
+        h('div', { class: 'status-chips', role: 'group', 'aria-label': 'فترة سريعة' }, presets),
+        h('div', { class: 'range-dates' },
+          h('label', {}, 'من', fromInput), h('label', {}, 'لحد', toInput),
+          h('button', { class: 'btn small', type: 'submit' }, 'اعرض')));
       range.addEventListener('submit', e => { e.preventDefault(); go(`#traffic/${fromInput.value}/${toInput.value}`); });
-      const presets = h('div', { class: 'toolbar' }, [['النهارده', today], ['آخر 7 أيام', addDays(today, -6)], ['آخر 30 يوم', addDays(today, -29)]]
-        .map(([label, f]) => h('a', { class: `btn ghost small${from === f && to === today ? ' active' : ''}`, href: `#traffic/${f}/${today}` }, label)));
 
       const statusText = h('span', { class: 'muted small' });
       const tilesBox = h('section', { class: 'tiles', 'aria-label': 'ملخص الزيارات والنشاط' });
@@ -334,11 +437,13 @@
         const abandoned = sessions.filter(s => s.abandonedCart).length;
         const ordered = t.funnel[t.funnel.length - 1].sessions;
         const orderMoves = customerMoves.filter(m => m.kind === 'order').length;
+        const r = state.insights.returning;
+        const tracked = r.returning + r.fresh;
         tilesBox.replaceChildren(
           tile(String(t.live), 'على الموقع دلوقتي (آخر 5 دقايق)', t.live ? 'accent' : ''),
-          tile(String(t.visitors), `جلسة زائر · ${t.views} فتح صفحة`),
-          tile(String(abandoned), 'سابوا السلة أو صفحة الدفع'),
-          tile(String(orderMoves || ordered), `طلبات مسجلة · تحويل ${pct(ordered, t.visitors)}`),
+          tile(String(t.visitors), tracked ? `زائر · ${r.returning} رجعوا تاني` : `زائر · ${t.views} صفحة اتفتحت`),
+          tile(pct(ordered, t.visitors), `من الزوار طلبوا من الموقع (${ordered})${orderMoves > ordered ? ` · ${orderMoves} طلب في الفترة كلها` : ''}`),
+          tile(money(state.insights.lostValue), `في ${abandoned} سلة اتسابت من غير طلب`),
         );
       }
 
@@ -376,7 +481,9 @@
                   s.isLive ? h('span', { class: 'live-dot', 'aria-label': 'متصل الآن' }) : null,
                   h('strong', { dir: 'ltr' }, `#${s.shortId}`),
                   h('span', { class: `pill ${stageCls}` }, s.stageLabel),
-                  s.isLive ? h('span', { class: 'pill delivered' }, 'أونلاين') : null),
+                  s.isLive ? h('span', { class: 'pill delivered' }, 'أونلاين') : null,
+                  s.source ? h('span', { class: 'pill' }, SOURCE_LABEL[s.source] || s.source) : null,
+                  s.device ? h('span', { class: 'muted small' }, `${DEVICE_LABEL[s.device] || s.device}${s.returning ? ' · راجع' : ''}`) : null),
                 h('div', { class: 'grow muted small' }, summaryLine),
                 h('div', { class: 'chips' },
                   s.orderValue ? h('span', { class: 'pill delivered' }, `طلب ${money(s.orderValue)}`)
@@ -462,40 +569,102 @@
         return h('div', { class: 'stack' }, chips, h('div', { class: 'toolbar' }, search), rows);
       }
 
-      function renderStatsTab() {
+      const productLink = p => (p.id ? h('a', { href: `#products/${encodeURIComponent(p.id)}` }, p.name) : h('span', {}, p.name));
+      const panel = (title, ...kids) => h('section', { class: 'panel glass stack' }, h('h2', {}, title), ...kids);
+      const none = text => h('p', { class: 'empty' }, text);
+
+      // A table of groups (sources, devices): visitors as a bar, then cart, orders and the rate.
+      function groupTable(groups, labels, caption) {
+        const peak = Math.max(1, ...groups.map(g => g.visitors));
+        return h('table', { class: 'sizes-table traffic-table' },
+          h('caption', { class: 'visually-hidden' }, caption),
+          h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'زوار'), h('th', {}, 'سلة'), h('th', {}, 'طلب'), h('th', {}, 'تحويل'))),
+          h('tbody', {}, groups.map(g => h('tr', { class: g.key === 'unknown' ? 'muted' : '' },
+            h('th', { scope: 'row' }, labels[g.key] || g.key),
+            h('td', {}, h('div', { class: 'cell-bar' }, bar(g.visitors / peak), h('span', { class: 'num' }, String(g.visitors)))),
+            h('td', { class: 'num' }, String(g.carts)), h('td', { class: 'num' }, String(g.orders)),
+            h('td', { class: 'num' }, pct(g.orders, g.visitors))))));
+      }
+
+      function heatGrid(hours) {
+        if (!hours.total) return none('مفيش زيارات في الفترة دي.');
+        const slot = c => `${c * 2}–${c * 2 + 2}`;
+        const grid = h('div', { class: 'heat', role: 'table', 'aria-label': 'الزوار حسب اليوم والساعة' },
+          h('span', { role: 'columnheader' }), [...Array(12).keys()].map(c => h('span', { class: 'heat-hour', role: 'columnheader' }, String(c * 2))));
+        hours.cells.forEach((row, r) => {
+          grid.append(h('span', { class: 'heat-day', role: 'rowheader' }, WEEK[r]));
+          row.forEach((n, c) => {
+            const cell = h('span', { class: 'heat-cell', role: 'cell', title: `${WEEK[r]} ${slot(c)}: ${n} زائر`, 'aria-label': `${WEEK[r]} من ${slot(c)}: ${n} زائر` });
+            if (n) cell.style.backgroundColor = `rgba(127, 168, 255, ${(0.15 + 0.85 * (n / hours.peak.n)).toFixed(2)})`;
+            grid.append(cell);
+          });
+        });
+        return h('div', { class: 'stack' }, grid,
+          h('p', { class: 'muted small' }, `أكتر وقت: ${WEEK[hours.peak.row]} من ${slot(hours.peak.col)} (${hours.peak.n} زائر). أحسن وقت تنزل فيه بوست أو تشغّل إعلان.`));
+      }
+
+      function renderOverviewTab() {
         const t = state.traffic;
+        const i = state.insights;
         const top = Math.max(1, t.funnel[0].sessions);
         const peakDay = Math.max(1, ...t.days.map(d => d.visitors));
-        const peakProduct = Math.max(1, ...t.products.map(p => p.visitors));
         const peakPage = Math.max(1, ...t.pages.map(p => p.views));
+        const hasDetail = i.sources.some(s => s.key !== 'unknown');
+        const detailNote = hasDetail ? null : h('p', { class: 'muted small' }, 'المصدر والجهاز بيتسجلوا من يوم تشغيل التحديث ده، فالزيارات القديمة بتظهر "قبل التتبع".');
+        const products = i.products.filter(p => p.viewers || p.carts).slice(0, 12);
         return h('div', { class: 'stack' },
-          h('section', { class: 'panel glass stack' }, h('h2', {}, 'من الزيارة للطلب'),
-            h('div', { class: 'rows' }, t.funnel.map((s, i) => h('div', { class: 'row day-bar' },
-              h('span', {}, s.label), bar(s.sessions / top),
-              h('span', { class: 'num' }, `${s.sessions}${i ? ` · ${pct(s.sessions, t.funnel[i - 1].sessions)} من اللي قبلها` : ''}`)))),
-            h('p', { class: 'muted small' }, 'الزائر = جلسة متصفح واحدة. اللي عنده مانع إعلانات ممكن ما يتحسبش.')),
-          h('section', { class: 'panel glass stack' }, h('h2', {}, 'الزوار كل يوم'),
-            t.days.length ? h('div', { class: 'rows' }, t.days.map(d => h('div', { class: 'row day-bar' },
-              h('span', { class: 'muted', dir: 'ltr' }, d.day.slice(5)), bar(d.visitors / peakDay), h('span', { class: 'num' }, String(d.visitors)))))
-              : h('p', { class: 'empty' }, 'مفيش.')),
           h('div', { class: 'two-col' },
-            h('section', { class: 'panel glass stack' }, h('h2', {}, 'أكتر العطور اتفرج عليها'),
-              t.products.length ? h('div', { class: 'rows' }, t.products.slice(0, 15).map(p => h('div', { class: 'row day-bar' },
-                p.id ? h('a', { href: `#products/${encodeURIComponent(p.id)}` }, p.name) : h('span', {}, p.name),
-                bar(p.visitors / peakProduct), h('span', { class: 'num' }, `${p.visitors} زائر · ${p.views} مرة`))))
-                : h('p', { class: 'empty' }, 'مفيش.')),
-            h('section', { class: 'panel glass stack' }, h('h2', {}, 'الصفحات'),
+            panel('من الزيارة للطلب',
+              h('div', { class: 'rows' }, t.funnel.map((s, n) => h('div', { class: 'row day-bar' },
+                h('span', {}, s.label), bar(s.sessions / top),
+                h('span', { class: 'num' }, `${s.sessions}${n ? ` · ${pct(s.sessions, t.funnel[n - 1].sessions)}` : ''}`)))),
+              h('p', { class: 'muted small' }, 'النسبة = من الخطوة اللي قبلها. الزائر = جلسة متصفح واحدة.')),
+            panel('الزوار جايين منين', groupTable(i.sources, SOURCE_LABEL, 'الزوار حسب المصدر'), detailNote,
+              i.campaigns.length ? h('details', {}, h('summary', {}, `الحملات (${i.campaigns.length})`),
+                h('div', { class: 'rows' }, i.campaigns.map(c => h('div', { class: 'row' },
+                  h('span', { dir: 'auto' }, c.name), h('span', { class: 'muted small' }, SOURCE_LABEL[c.source] || ''),
+                  h('span', { class: 'num' }, `${c.visitors} زائر · ${c.orders} طلب`))))) : null)),
+          h('div', { class: 'two-col' },
+            panel('الجهاز', groupTable(i.devices, DEVICE_LABEL, 'الزوار حسب الجهاز')),
+            panel('جديد ولا راجع',
+              (i.returning.returning + i.returning.fresh)
+                ? h('div', { class: 'rows' }, [['زوار جداد', i.returning.fresh], ['رجعوا تاني', i.returning.returning]].map(([label, n]) => h('div', { class: 'row day-bar' },
+                  h('span', {}, label), bar(n / Math.max(1, i.returning.fresh + i.returning.returning)), h('span', { class: 'num' }, `${n} · ${pct(n, i.returning.fresh + i.returning.returning)}`))))
+                : none('لسه مفيش زيارات متسجل فيها ده.'),
+              i.returning.unknown ? h('p', { class: 'muted small' }, `${i.returning.unknown} زيارة قبل التتبع مش محسوبة هنا.`) : null)),
+          panel('كل عطر من الفرجة للطلب',
+            products.length ? h('table', { class: 'sizes-table traffic-table' },
+              h('thead', {}, h('tr', {}, h('th', {}, 'العطر'), h('th', {}, 'اتفرجوا'), h('th', {}, 'حطوه في السلة'), h('th', {}, 'طلبوه'), h('th', {}, 'من الفرجة للسلة'))),
+              h('tbody', {}, products.map(p => h('tr', { class: p.viewers >= 3 && !p.carts ? 'flag' : '' },
+                h('th', { scope: 'row' }, productLink(p)),
+                h('td', { class: 'num' }, String(p.viewers)), h('td', { class: 'num' }, String(p.carts)), h('td', { class: 'num' }, String(p.orders)),
+                h('td', { class: 'num' }, p.viewers ? pct(p.carts, p.viewers) : '-')))))
+              : none('محدش فتح صفحة عطر في الفترة دي.'),
+            h('p', { class: 'muted small' }, 'العطر المعلّم اتفرج عليه 3 أو أكتر ومحدش حطه في السلة: راجع السعر أو الصور أو الوصف.')),
+          h('div', { class: 'two-col' },
+            panel('سلال اتسابت',
+              i.abandoned.length ? h('div', { class: 'rows' }, i.abandoned.slice(0, 10).map(a => h('div', { class: 'row' },
+                productLink(a), h('span', { class: 'num' }, `${a.carts} سلة${a.value ? ` · ${money(a.value)}` : ''}`))))
+                : none('مفيش سلال اتسابت.'),
+              h('p', { class: 'muted small' }, 'تفاصيل كل زائر ساب سلته في "حركة الزوار" ← "سابوا السلة أو الدفع".')),
+            panel('الناس بتزور إمتى', heatGrid(i.hours))),
+          h('div', { class: 'two-col' },
+            panel('الزوار كل يوم',
+              t.days.length ? h('div', { class: 'rows' }, t.days.map(d => h('div', { class: 'row day-bar' },
+                h('span', { class: 'muted', dir: 'ltr' }, d.day.slice(5)), bar(d.visitors / peakDay), h('span', { class: 'num' }, String(d.visitors)))))
+                : none('مفيش.')),
+            panel('الصفحات',
               t.pages.length ? h('div', { class: 'rows' }, t.pages.slice(0, 10).map(p => h('div', { class: 'row day-bar' },
                 h('span', { dir: 'auto' }, p.name), bar(p.views / peakPage), h('span', { class: 'num' }, String(p.views)))))
-                : h('p', { class: 'empty' }, 'مفيش.'))),
+                : none('مفيش.'))),
         );
       }
 
       function drawTabs() {
         const TABS = [
+          ['overview', 'نظرة عامة', renderOverviewTab],
           ['sessions', `حركة الزوار (${state.sessions.length})`, renderSessionsTab],
           ['customers', `حركة العملاء (${state.customerMoves.length})`, renderCustomersTab],
-          ['stats', 'القمع والإحصائيات', renderStatsTab],
         ];
         seg.replaceChildren(...TABS.map(([id, label]) => h('button', {
           type: 'button', 'aria-pressed': String(currentTab === id),
@@ -532,7 +701,7 @@
       page.append(
         h('div', { class: 'page-head' }, h('h1', {}, 'الزيارات والنشاط'),
           h('div', { class: 'dash-tools' }, statusText, h('button', { class: 'btn ghost small', type: 'button', onclick: () => refresh(true) }, 'حدّث'))),
-        h('section', { class: 'panel glass stack' }, range, presets),
+        range,
         rootWrap,
       );
     },

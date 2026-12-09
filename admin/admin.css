@@ -850,3 +850,18 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
 .session-timeline a { color: var(--accent); text-decoration: none; font-weight: 500; }
 .session-timeline a:hover { text-decoration: underline; }
 .customer-timeline { border-block-start: 0; margin-block-start: 4px; padding-block-start: 0; }
+
+/* Visits page: one short range row, tables with a bar in the visitors column */
+.range-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.range-bar .status-chip { text-decoration: none; }
+.range-bar .status-chip[aria-current="true"] { border-color: var(--accent); background: rgba(127, 168, 255, .14); color: var(--ink-strong); }
+.range-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.range-dates label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
+.range-dates input { inline-size: auto; min-block-size: 36px; }
+.traffic-table { inline-size: 100%; }
+.traffic-table th[scope="row"] { font-weight: 500; text-align: start; }
+.traffic-table td.num, .traffic-table th:not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
+.traffic-table tr.muted th, .traffic-table tr.muted td { color: var(--muted); }
+.traffic-table tr.flag th { box-shadow: inset 3px 0 0 #F2B35E; }
+.cell-bar { display: flex; align-items: center; gap: 8px; min-inline-size: 120px; }
+.cell-bar .bar { flex: 1; }

@@ -1693,7 +1693,7 @@ test('index.html & product.html match vercel.json Meta CSP symmetrically, wire s
     assert.equal(metaCsp.match(/script-src ([^;]+);/)?.[1], vercelScriptSrc, `${fileName} script-src must match vercel.json`);
     assert.equal(metaCsp.match(/connect-src ([^;]+);/)?.[1], vercelConnectSrc, `${fileName} connect-src must match vercel.json`);
     assert.equal(metaCsp.includes('frame-ancestors'), false, `${fileName} meta CSP must omit frame-ancestors`);
-    assert.match(html, new RegExp(`<script src="analytics\\.js" defer><\\/script>\\s*<script src="store-events\\.js" defer><\\/script>[\\s\\S]*<script src="${nextScript}`));
+    assert.match(html, new RegExp(`<script src="analytics\\.js(?:\\?v=[\\w-]+)?" defer><\\/script>\\s*<script src="store-events\\.js" defer><\\/script>[\\s\\S]*<script src="${nextScript}`));
   }
 
   const layoutSrc = fs.readFileSync(path.join(ROOT_DIR, 'store-layout.js'), 'utf8');

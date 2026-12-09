@@ -189,7 +189,13 @@ test('analytics send only storefront activity to the store database', async () =
   for (const field of ['ip', 'country', 'city', 'region', 'isp', 'url', 'referrer', 'userAgent', 'language', 'screenWidth', 'screenHeight', 'order_id']) {
     assert.equal(Object.hasOwn(sent, field), false, field);
   }
-  assert.equal(browserCache.size, 0);
+  // Visit detail: the referring site (no path or query), a device class, and a random browser id.
+  assert.deepEqual({ source: sent.source, campaign: sent.campaign, device: sent.device, is_returning: sent.is_returning },
+    { source: 'other', campaign: 'ref.example', device: 'tablet', is_returning: false });
+  // The old event cache is gone; the only thing kept in the browser is that random id.
+  assert.deepEqual([...browserCache.keys()], ['rooh-visitor']);
+  assert.match(browserCache.get('rooh-visitor'), /^v_test-session$/);
+  assert.equal(sent.visitor_id, browserCache.get('rooh-visitor'));
 });
 
 test('WhatsApp confirmation contains the order reference for each language', () => {
