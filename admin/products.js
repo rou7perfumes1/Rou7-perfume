@@ -132,14 +132,14 @@
   const { h, api, rpc, toast, money, imageUrl, register, go } = root.RoohAdmin;
   const CONCENTRATIONS = [['', 'غير محدد'], ['edc', 'EDC'], ['edt', 'EDT'], ['edp', 'EDP'], ['parfum', 'Parfum'], ['extrait', 'Extrait'], ['oil', 'زيت']];
   const GENDERS = [['men', 'رجالي'], ['women', 'حريمي'], ['unisex', 'للجنسين']];
-  const SELECT = 'id,name,latin,price,category,image_url,in_stock,notes,brand_id,concentration,family,sort_order,created_at,'
+  const SELECT = 'id,name,latin,price,category,image_url,in_stock,notes,brand_id,supplier_id,concentration,family,sort_order,created_at,'
     + 'product_variants(id,label,size_ml,kind,price,sale_price,sku,status,weight_g,meta_content_id,sort_order),product_categories(category_id)';
 
   const options = (pairs, selected) => pairs.map(([value, label]) => h('option', { value, selected: value === selected }, label));
   const liveVariants = p => (p.product_variants || []).filter(v => v.status !== 'archived').sort((a, b) => a.sort_order - b.sort_order);
 
   register({
-    id: 'products', title: 'المنتجات والأحجام', icon: '◈',
+    id: 'products', title: 'المنتجات والأحجام', tabTitle: 'المنتجات', icon: '◈',
     // #products/new/<id> opens the editor filled from that product (the "تكرار" button).
     render(root, [id, from]) { return id ? renderEditor(root, id, from) : renderList(root); },
   });
@@ -275,10 +275,11 @@
   async function renderEditor(root, id, from) {
     const isNew = id === 'new';
     const copyOf = isNew && from ? from : null;
-    const [brands, categories, rows] = await Promise.all([
+    const [brands, categories, rows, suppliers] = await Promise.all([
       api('brands?select=id,name_ar,name_en&order=sort_order,name_en'),
       api('categories?select=id,parent_id,name_ar&order=sort_order,name_ar'),
       isNew && !copyOf ? Promise.resolve([]) : api(`products?select=${SELECT}&id=eq.${encodeURIComponent(copyOf || id)}`),
+      api('suppliers?select=id,name&order=name'),
     ]);
     const source = rows[0] || null;
     // A copy starts as an unsaved new product: same sizes, prices and families, no stock count.
@@ -306,6 +307,9 @@
       h('option', { value: '' }, 'بدون براند'),
       brands.map(b => h('option', { value: b.id, selected: b.id === product?.brand_id }, `${b.name_ar} · ${b.name_en}`)));
     const initialBrand = brandSelect.value;
+    const supplierSelect = h('select', { name: 'supplier' },
+      h('option', { value: '' }, 'من غير مورد'),
+      suppliers.map(s => h('option', { value: s.id, selected: s.id === product?.supplier_id }, s.name)));
     const gender = product?.category || 'unisex';
     const genderPairs = GENDERS.some(([v]) => v === gender) ? GENDERS : [...GENDERS, [gender, gender]];
     const field = (label, control) => h('label', {}, label, control);
@@ -416,7 +420,7 @@
       h('section', { class: 'panel glass' },
         h('h2', {}, 'البيانات الأساسية'),
         h('div', { class: 'form-grid' },
-          field('الاسم بالعربي', nameInput), field('الاسم بالإنجليزي', latinInput), field('البراند', brandSelect),
+          field('الاسم بالعربي', nameInput), field('الاسم بالإنجليزي', latinInput), field('البراند', brandSelect), field('المورد', supplierSelect),
           field('لمين', genderSelect), field('التركيز', concSelect)),
         h('label', { class: 'check' }, inStock, 'متاح للبيع'),
       ),
@@ -472,6 +476,7 @@
           brand: brandSelect.value === initialBrand ? undefined : (brand?.name_en || ''),
         },
       });
+      body.supplier_id = supplierSelect.value || null;
       try {
         const saved = isNew
           ? await api('products', { method: 'POST', body: copyOf ? { ...body, image_url: product.image_url } : body, prefer: 'return=representation' })

@@ -38,6 +38,33 @@
       .sort((a, b) => (a.ml ?? Infinity) - (b.ml ?? Infinity) || a.name.localeCompare(b.name, 'ar'));
   }
 
+  // What the stock cost to buy. Full bottles: pieces x the saved cost of the biggest full size, read like
+  // rou7_unit_cost (sizes[label], then amount, then a plain number). Decants: the ml left of each active bottle.
+  function stockCost(products, variants, bottles) {
+    const biggest = new Map();
+    for (const v of variants) {
+      if (v.kind !== 'full' || v.status === 'archived') continue;
+      const cur = biggest.get(v.product_id);
+      if (!cur || Number(v.size_ml || 0) > Number(cur.size_ml || 0)) biggest.set(v.product_id, v);
+    }
+    let full = 0, pieces = 0;
+    const noCost = [];
+    for (const p of products) {
+      const n = parseNotes(p.notes);
+      const count = Number(n.stock_quantity);
+      if (!(count > 0)) continue;
+      const c = n.cost_price;
+      const label = biggest.get(p.id)?.label;
+      const unit = Number((c && typeof c === 'object') ? ((label && c.sizes?.[label]) ?? c.amount) : c);
+      pieces += count;
+      if (unit > 0) full += count * unit; else noCost.push(p.name);
+    }
+    const decants = bottles.filter(b => b.status === 'active' && Number(b.original_ml) > 0)
+      .reduce((sum, b) => sum + Number(b.remaining_ml) * Number(b.purchase_price) / Number(b.original_ml), 0);
+    const r = x => Math.round(x * 100) / 100;
+    return { full: r(full), pieces, decants: r(decants), total: r(full + decants), noCost };
+  }
+
   // How full the shelf bottle looks, and its colour state. Decants fill by ml left out of the active
   // bottles' size; full bottles only by count (6 = a full crate). Out of full bottles but decants left = low.
   // decant / full: each shelf section's own state (null when the product isn't in that section).
@@ -146,7 +173,7 @@
     return points.reverse();
   }
 
-  const helpers = { perfumeStock, shelfState, packagingTypes, moveStats, groupMoves, daysLeft, mlHistory };
+  const helpers = { perfumeStock, stockCost, shelfState, packagingTypes, moveStats, groupMoves, daysLeft, mlHistory };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
   root.RoohAdmin.inventory = helpers; // the dashboard's stock alerts use the same rules as the shelf
@@ -164,9 +191,9 @@
   const TAB_KEY = 'rou7.inventory.tab';
 
   register({
-    id: 'inventory', title: 'المخزون', icon: '▤',
+    id: 'inventory', title: 'المخزون', icon: '▤', hidden: true, navAs: 'products',
     async render(page) {
-      const [products, bottles, items, rules, variants, moves] = await Promise.all([
+      const [products, bottles, items, rules, variants, moves, fullSizes] = await Promise.all([
         api('products?select=id,name,notes,low_stock_ml&order=name'),
         api('source_bottles?select=product_id,original_ml,remaining_ml,purchase_price,purchased_at,created_at,status&status=eq.active'),
         api('packaging_items?select=*&order=is_active.desc,name'),
@@ -174,8 +201,9 @@
         api('product_variants?select=kind,size_ml&kind=eq.decant'),
         // shortcut: 2000 rows covers 30 days for a small shop; page it if the chart ever looks cut off.
         api(`stock_movements?select=created_at,kind,product_id,packaging_item_id,order_id,order_number,qty_ml,qty_units,cost,note,products(name),packaging_items(name)&created_at=gte.${since().toISOString()}&order=created_at.desc&limit=2000`),
+        api('product_variants?select=product_id,label,size_ml,kind,status&kind=eq.full'),
       ]);
-      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles), moves)],
+      const tabs = [['perfumes', 'العطور', () => perfumePanel(perfumeStock(products, bottles), moves, stockCost(products, fullSizes, bottles))],
         ['packaging', 'التغليف', () => packagingPanel(packagingTypes(variants, rules, items))],
         ['moves', 'الحركة', () => movesPanel(moves)]];
       let current = sessionStorage.getItem(TAB_KEY);
@@ -236,13 +264,12 @@
       h('div', { class: 'curve-axis muted small' }, h('span', {}, `من ${MOVE_DAYS} يوم`), h('span', {}, `النهارده · ${Math.round(r.ml).toLocaleString('ar-EG-u-nu-latn')} مل`)));
   }
 
-  function perfumePanel(rows, moves) {
+  function perfumePanel(rows, moves, cost) {
     const shelf = rows.map(r => ({ ...r, ...shelfState(r), days: daysLeft(r.ml, moves, r.id) }));
     // Out first, then whatever runs out soonest at the current pace.
     const low = shelf.filter(r => r.state !== 'ok')
       .sort((a, b) => (a.state === 'out' ? 0 : 1) - (b.state === 'out' ? 0 : 1) || (a.days ?? Infinity) - (b.days ?? Infinity));
     let only = '';
-    const value = shelf.reduce((sum, r) => sum + r.value, 0);
     const search = h('input', { type: 'search', placeholder: 'دوّر على عطر', 'aria-label': 'دوّر في العطور' });
     const decants = h('div', { class: 'shelf' });
     const fulls = h('div', { class: 'shelf' });
@@ -389,9 +416,12 @@
     if (!shelf.length) return root.RoohAdmin.emptyState('مفيش عطر متتبع مخزونه لسه. افتح المنتج وضيف إزازة أصلية للتقسيم أو عدد إزايز كاملة.', '#products', 'افتح المنتجات');
     return h('div', { class: 'stack' },
       h('section', { class: 'kpis move-kpis', 'aria-label': 'ملخص المخزون' },
-        tile('قيمة المل المتاح', money(value), 'accent'),
+        tile('تكلفة المخزون كله', money(cost.total), 'accent'),
+        tile(`الإزايز الكاملة · ${cost.pieces.toLocaleString('ar-EG-u-nu-latn')} إزازة`, money(cost.full)),
+        tile('التقسيمات · المل المتاح', money(cost.decants)),
         tile('قربوا يخلصوا', `${shelf.filter(r => r.state === 'low').length.toLocaleString('ar-EG-u-nu-latn')} عطر`),
         tile('خلصوا', `${shelf.filter(r => r.state === 'out').length.toLocaleString('ar-EG-u-nu-latn')} عطر`)),
+      cost.noCost.length ? h('p', { class: 'muted small' }, `${cost.noCost.length.toLocaleString('ar-EG-u-nu-latn')} عطر عندهم إزايز كاملة من غير سعر شراء، فمش محسوبين: ${cost.noCost.slice(0, 5).join('، ')}${cost.noCost.length > 5 ? ` وكمان ${(cost.noCost.length - 5).toLocaleString('ar-EG-u-nu-latn')}` : ''}. فلتر «من غير تكلفة» في المنتجات بيجيبهم.`) : null,
       healthBar(),
       low.length ? h('section', { class: 'panel glass reorder' }, h('h2', {}, 'محتاج يتطلب'),
         reorderChips(low, r => { open = r.id; draw(); detail.scrollIntoView({ block: 'nearest' }); })) : null,

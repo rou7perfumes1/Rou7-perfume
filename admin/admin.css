@@ -793,3 +793,6 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
   .content-workbench { grid-template-columns: minmax(0, 1.1fr) minmax(360px, .9fr); }
   .store-preview { position: sticky; inset-block-start: 16px; }
 }
+
+/* Suppliers (#suppliers) */
+.supplier-perfumes { display: flex; flex-wrap: wrap; gap: 8px; }

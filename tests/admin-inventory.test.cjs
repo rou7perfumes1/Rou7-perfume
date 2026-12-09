@@ -107,3 +107,25 @@ test('inventory: days left at the 30-day pace, and the ml walked back through si
   assert.ok(line.every((p, i) => i === 0 || p.at >= line[i - 1].at));
   assert.ok(line.some(p => p.ml === 80)); // just after the purchase: 0 + 100 - 40 + ... walked forward
 });
+
+test('inventory: stock cost of full bottles and decants', () => {
+  const { stockCost } = require('../admin/inventory.js');
+  const products = [
+    { id: 'a', name: 'A', notes: JSON.stringify({ stock_quantity: 2, cost_price: { sizes: { '100 مل': 1500, '50 مل': 900 } } }) },
+    { id: 'b', name: 'B', notes: JSON.stringify({ stock_quantity: 3, cost_price: 400 }) },
+    { id: 'c', name: 'C', notes: JSON.stringify({ stock_quantity: 1 }) },
+    { id: 'd', name: 'D', notes: JSON.stringify({ stock_quantity: 0, cost_price: 999 }) },
+    { id: 'e', name: 'E', notes: JSON.stringify({ stock_quantity: 1, cost_price: { amount: 700, sizes: {} } }) },
+  ];
+  const variants = [
+    { product_id: 'a', kind: 'full', label: '50 مل', size_ml: 50, status: 'active' },
+    { product_id: 'a', kind: 'full', label: '100 مل', size_ml: 100, status: 'active' },
+    { product_id: 'a', kind: 'decant', label: '10 مل', size_ml: 10, status: 'active' },
+  ];
+  const bottles = [
+    { status: 'active', original_ml: 100, remaining_ml: 40, purchase_price: 2000 },
+    { status: 'archived', original_ml: 100, remaining_ml: 100, purchase_price: 2000 },
+  ];
+  assert.deepEqual(stockCost(products, variants, bottles),
+    { full: 2 * 1500 + 3 * 400 + 700, pieces: 7, decants: 800, total: 4900 + 800, noCost: ['C'] });
+});
