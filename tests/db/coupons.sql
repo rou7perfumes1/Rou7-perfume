@@ -16,28 +16,29 @@ begin
   select * into o from public.orders where order_number = r->>'order_number';
   assert o.coupon_code = 'TEN' and o.discount = (r->>'discount')::numeric and o.total = (r->>'total')::numeric, 'order row';
 
-  begin perform public.create_public_order('Again', '+20 100 000 0002', '1 شارع التجربة', items, 'TEN'); code := 'none';
-  exception when others then code := sqlerrm; end;
+  code := coalesce(public.create_public_order('Again', '+20 100 000 0002', '1 شارع التجربة', items, 'TEN')->>'error', 'none');
   assert code = 'COUPON_ALREADY_USED', 'one use per phone in any format: ' || code;
 
   perform public.create_public_order('Other', '01000000003', '1 شارع التجربة', items, 'TEN');
-  begin perform public.create_public_order('Late', '01000000004', '1 شارع التجربة', items, 'TEN'); code := 'none';
-  exception when others then code := sqlerrm; end;
+  code := coalesce(public.create_public_order('Late', '01000000004', '1 شارع التجربة', items, 'TEN')->>'error', 'none');
   assert code = 'COUPON_USED_UP', 'max uses: ' || code;
 
   update public.orders set status = 'cancelled' where order_number = r->>'order_number';
   perform public.create_public_order('Late', '01000000004', '1 شارع التجربة', items, 'TEN');
 
-  begin perform public.create_public_order('Xy Test', '01000000005', '1 شارع التجربة', items, 'BIG'); code := 'none';
-  exception when others then code := sqlerrm; end;
+  code := coalesce(public.create_public_order('Xy Test', '01000000005', '1 شارع التجربة', items, 'BIG')->>'error', 'none');
   assert code = 'COUPON_MIN_SUBTOTAL', code;
-  begin perform public.create_public_order('Xy Test', '01000000005', '1 شارع التجربة', items, 'OLD'); code := 'none';
-  exception when others then code := sqlerrm; end;
+  code := coalesce(public.create_public_order('Xy Test', '01000000005', '1 شارع التجربة', items, 'OLD')->>'error', 'none');
   assert code = 'COUPON_EXPIRED', code;
-  begin perform public.create_public_order('Xy Test', '01000000005', '1 شارع التجربة', items, 'NOPE'); code := 'none';
-  exception when others then code := sqlerrm; end;
+  code := coalesce(public.create_public_order('Xy Test', '01000000005', '1 شارع التجربة', items, 'NOPE')->>'error', 'none');
   assert code = 'COUPON_INVALID', code;
   assert (public.check_coupon('prev', 1000)->>'discount')::numeric = 100, 'preview';
+  assert public.check_coupon('nope', 1000)->>'error' = 'COUPON_INVALID', 'wrong code is an error result';
+  assert (select count(*) from public.coupon_attempts) >= 5, 'wrong tries are counted';
+  -- after 10 wrong tries from one visitor, even a right code waits
+  for i in 1..10 loop perform public.check_coupon('nope' || i, 1000); end loop;
+  assert public.check_coupon('prev', 1000)->>'error' = 'RATE_LIMITED', 'limited';
+  assert (select count(*) from public.orders where customer_name = 'Xy Test') = 0, 'no order for a wrong code';
 end $$;
 
 -- The store (anon) can preview a code but cannot read the coupon list.

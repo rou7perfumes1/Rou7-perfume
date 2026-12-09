@@ -526,6 +526,7 @@ test('POST /api/commerce-events sanitizes inputs, forwards allowlisted funnel ev
 
 function catalogFixture({
   products = [],
+  feedVariants = null,
   announcements = null,
   brands = null,
   fetchImpl,
@@ -541,6 +542,9 @@ function catalogFixture({
 
     if (parsed.pathname === '/rest/v1/rpc/get_public_catalog') {
       return Response.json(products);
+    }
+    if (parsed.pathname === '/rest/v1/rpc/get_meta_feed_variants' && feedVariants) {
+      return Response.json(feedVariants);
     }
     if (parsed.pathname === '/rest/v1/rpc/get_public_config') {
       if (body?.p_name === '__system_announcements__') {
@@ -2051,4 +2055,25 @@ test('GET /api/meta-catalog emits one item per size, grouped by product, with th
     assert.match(item, new RegExp(`<g:size>${size}</g:size>`));
   }
   assert.ok(!xml.includes('_5ml'));
+});
+
+test('GET /api/meta-catalog keeps hidden and low-ml sizes in the feed as out of stock', async () => {
+  const pid = '66666666-6666-4666-8666-666666666666';
+  const service = catalogFixture({
+    products: [{
+      id: pid, name: 'عود', latin: 'Oud', price: 3000, in_stock: true,
+      notes: JSON.stringify({ sizes: [{ size: '100 مل', price: 3000 }, { size: '10 مل', price: 450 }] }),
+      // the base size is hidden, so the public catalog sends only 10 مل
+      variants: [{ label: '10 مل', size_ml: 10, kind: 'decant', price: 450, meta_content_id: `${pid}_10ml` }],
+    }],
+    feedVariants: [
+      { product_id: pid, label: '100 مل', size_ml: 100, meta_content_id: pid, sellable: false },
+      { product_id: pid, label: '10 مل', size_ml: 10, meta_content_id: `${pid}_10ml`, sellable: true },
+    ],
+  });
+  const items = (await service.run()).rawBody.split('<item>').slice(1);
+  assert.equal(items.length, 2, 'the hidden base size keeps its item');
+  assert.match(items[0], new RegExp(`<g:id>${pid}</g:id>`));
+  assert.match(items[0], /<g:availability>out of stock<\/g:availability>/);
+  assert.match(items[1], /<g:availability>in stock<\/g:availability>/);
 });

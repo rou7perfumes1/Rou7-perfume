@@ -451,15 +451,27 @@
       const stock = num(stockInput.value);
       if (stock !== null && !(Number.isInteger(stock) && stock >= 0)) { error.textContent = 'عدد الإزايز لازم يكون رقم صحيح.'; return; }
       const brand = brands.find(b => b.id === brandSelect.value);
+      saveBtn.disabled = true;
+      // Orders change stock and in_stock while the form is open: start from the row as it is now and
+      // send the stock fields only when the admin changed them, so a save never puts sold stock back.
+      let current = { notes, in_stock: product ? product.in_stock !== false : true };
+      if (!isNew) {
+        try {
+          const rows = await api(`products?select=notes,in_stock&id=eq.${encodeURIComponent(id)}`);
+          if (rows[0]) current = { notes: parseNotes(rows[0].notes), in_stock: rows[0].in_stock !== false };
+        } catch (e) { error.textContent = e.message; saveBtn.disabled = false; return; }
+      }
+      const stockChanged = stockInput.value !== String(notes.stock_quantity ?? '');
+      const inStockChanged = inStock.checked !== (product ? product.in_stock !== false : true);
       const body = buildProductPayload({
-        notes, implicitSizes, sizes,
+        notes: current.notes, implicitSizes, sizes,
         form: {
-          name: nameInput.value, latin: latinInput.value, category: genderSelect.value, in_stock: inStock.checked,
-          concentration: concSelect.value, families, costs, stock_quantity: stockInput.value,
+          name: nameInput.value, latin: latinInput.value, category: genderSelect.value,
+          in_stock: inStockChanged ? inStock.checked : current.in_stock,
+          concentration: concSelect.value, families, costs, stock_quantity: stockChanged ? stockInput.value : undefined,
           brand: brandSelect.value === initialBrand ? undefined : (brand?.name_en || ''),
         },
       });
-      saveBtn.disabled = true;
       try {
         const saved = isNew
           ? await api('products', { method: 'POST', body: copyOf ? { ...body, image_url: product.image_url } : body, prefer: 'return=representation' })

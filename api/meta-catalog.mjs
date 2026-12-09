@@ -228,22 +228,27 @@ function isProductAvailable(product, unpacked) {
 
 // One catalog item per size, with the same content id the store sends to Meta for that size.
 // The base size keeps the product id, so existing catalog items and ad history stay linked.
+// Hidden and low-ml sizes stay in the feed as "out of stock" (feedVariants), so Meta keeps their items.
+// shortcut: a perfume with every size hidden is not in get_public_catalog, so it still drops out of the feed.
 function buildXmlItems(args) {
   const id = String(args.product.id).trim();
-  const variants = Array.isArray(args.product.variants) ? args.product.variants : [];
+  const feed = args.feedVariants?.get(id);
+  const variants = feed || (Array.isArray(args.product.variants) ? args.product.variants : []).map(v => ({ ...v, sellable: true }));
+  // unpackProduct keeps only the sizes in product.variants: give it every feed size, so indexes and prices line up.
+  if (feed) args = { ...args, product: { ...args.product, variants: feed } };
   const sizes = variants.length ? unpackProduct(args.product).sizes || [] : [];
   const items = sizes.map((size, sizeIndex) => {
     const variant = variants.find(v => String(v?.label ?? '').trim() === String(size?.size ?? '').trim());
     const itemId = String(variant?.meta_content_id ?? '');
     if (!CATALOG_ID_PATTERN.test(itemId)) return null;
     const sizeName = Number(variant.size_ml) > 0 ? `${Number(variant.size_ml)} ml` : cleanPlainText(variant.label);
-    return { sizeIndex, itemId, sizeName };
+    return { sizeIndex, itemId, sizeName, sellable: variant.sellable !== false };
   }).filter(Boolean);
   if (!items.length) return buildXmlItem({ ...args, itemId: id, sizeIndex: 0 });
   return items.map(item => buildXmlItem({ ...args, ...item, groupId: items.length > 1 ? id : '' })).join('\n');
 }
 
-function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTargetId, brandsList, rootDir, itemId, sizeIndex, sizeName = '', groupId = '' }) {
+function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTargetId, brandsList, rootDir, itemId, sizeIndex, sizeName = '', groupId = '', sellable = true }) {
   const id = String(product.id).trim();
   const unpacked = unpackProduct(product);
   const baseTitle = resolveTitle(product);
@@ -258,7 +263,7 @@ function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTarget
     .slice(1, MAX_GALLERY_SLOTS)
     .map((_, idx) => `${STORE_URL}/catalog-image/${encodeURIComponent(id)}.jpg?idx=${idx + 1}`);
 
-  const availability = isProductAvailable(product, unpacked) ? 'in stock' : 'out of stock';
+  const availability = sellable && isProductAvailable(product, unpacked) ? 'in stock' : 'out of stock';
   const pricing = computeProductPrice(product, campaignData, sizeIndex, 'en', { spotlightTargetId });
   const originalPrice = Number.isFinite(Number(pricing.originalPrice)) && Number(pricing.originalPrice) >= 0
     ? Number(pricing.originalPrice)
@@ -291,7 +296,7 @@ function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTarget
   return lines.join('\n');
 }
 
-function buildCatalogXml({ rawCatalog, announcements, brands, rootDir }) {
+function buildCatalogXml({ rawCatalog, announcements, brands, rootDir, feedVariants = null }) {
   const scrubbedEntries = [];
   for (const row of rawCatalog) {
     if (!isCatalogProduct(row)) continue;
@@ -306,6 +311,7 @@ function buildCatalogXml({ rawCatalog, announcements, brands, rootDir }) {
 
   const itemXmlBlocks = scrubbedEntries.map(entry => buildXmlItems({
     ...entry,
+    feedVariants,
     campaignData,
     spotlightTargetId,
     brandsList,
@@ -415,6 +421,23 @@ export function createMetaCatalogHandler({
     return data;
   }
 
+  // Every non-archived size by product id, or null (then only the sellable sizes are listed).
+  async function fetchFeedVariants() {
+    try {
+      const rows = await callRpc('get_meta_feed_variants', {});
+      if (!Array.isArray(rows)) return null;
+      const byProduct = new Map();
+      for (const row of rows) {
+        const key = String(row?.product_id ?? '').trim();
+        if (!byProduct.has(key)) byProduct.set(key, []);
+        byProduct.get(key).push(row);
+      }
+      return byProduct;
+    } catch {
+      return null;
+    }
+  }
+
   async function fetchPublicConfig(configName) {
     const payload = await callRpc('get_public_config', { p_name: configName });
     if (payload && typeof payload === 'object' && Object.hasOwn(payload, 'found')) {
@@ -486,12 +509,13 @@ export function createMetaCatalogHandler({
 
   async function handleCatalogFeed(res, headOnly) {
     try {
-      const [rawCatalog, announcements, brands] = await Promise.all([
+      const [rawCatalog, announcements, brands, feedVariants] = await Promise.all([
         fetchPublicCatalog(),
         fetchPublicConfig('__system_announcements__'),
         fetchPublicConfig('__system_brands__'),
+        fetchFeedVariants(),
       ]);
-      const xml = buildCatalogXml({ rawCatalog, announcements, brands, rootDir });
+      const xml = buildCatalogXml({ rawCatalog, announcements, brands, rootDir, feedVariants });
       return sendResponse(res, {
         status: 200,
         contentType: 'application/xml; charset=utf-8',

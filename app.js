@@ -112,6 +112,7 @@
     COUPON_MIN_SUBTOTAL: 'الكود ده محتاج إجمالي أكبر.',
     COUPON_USED_UP: 'الكود ده اتستخدم بالكامل.',
     COUPON_ALREADY_USED: 'الكود ده اتستخدم قبل كده بنفس الرقم.',
+    COUPON_RATE_LIMITED: 'محاولات كتير. جرّب الكود تاني بعد شوية.',
     checkout_bosta_pending: 'جارٍ التحقق من محاولة الطلب السابقة. تواصل معنا لو ما ظهرش رقم الطلب.',
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
@@ -302,6 +303,7 @@
     COUPON_MIN_SUBTOTAL: 'This code needs a larger order total.',
     COUPON_USED_UP: 'This code has been fully used.',
     COUPON_ALREADY_USED: 'This code was already used with this phone number.',
+    COUPON_RATE_LIMITED: 'Too many tries. Try the code again in a few minutes.',
     checkout_bosta_pending: 'The previous order attempt needs to be checked. Contact us if you did not receive an order number.',
     checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
@@ -431,6 +433,10 @@
   let checkoutSubtotal = 0;
   // { code, discount, subtotal }: the subtotal the discount was checked against.
   let appliedCoupon = null;
+  // The subtotal a coupon check is running for, so a re-render does not start the same check again.
+  let couponCheckFor = null;
+  // check_coupon and create_public_order answer a wrong code with { error } (so the try is counted).
+  const couponError = code => Object.assign(new Error(code), { code: code === 'RATE_LIMITED' ? 'COUPON_RATE_LIMITED' : code });
   let currentLang = 'ar';
   try { currentLang = storeLayoutPreview?.lang || localStorage.getItem('rooh-lang') || 'ar'; } catch (_) {}
 
@@ -3883,7 +3889,7 @@
     $('#checkoutActions').hidden = !showReview;
     checkoutSubtotal = total;
     // A cart change re-checks the coupon against the new subtotal.
-    if (appliedCoupon && appliedCoupon.subtotal !== total && total > 0) void applyCoupon(appliedCoupon.code, { quiet: true });
+    if (appliedCoupon && appliedCoupon.subtotal !== total && total > 0 && couponCheckFor !== total) void applyCoupon(appliedCoupon.code, { quiet: true });
     const discount = appliedCoupon && appliedCoupon.subtotal === total ? appliedCoupon.discount : 0;
     $('#checkoutDiscountRow').hidden = !discount;
     $('#checkoutDiscountCode').textContent = discount ? appliedCoupon.code : '';
@@ -3917,14 +3923,19 @@
       updateCart();
       return;
     }
+    couponCheckFor = subtotal;
     try {
       const result = await window.RoohOrderSecurity.callSupaRpc(SUPABASE_URL, SUPABASE_ANON, 'check_coupon', { p_code: code, p_subtotal: subtotal });
+      if (result?.error) throw couponError(result.error);
       if (subtotal !== checkoutSubtotal) return;
       appliedCoupon = { code: result.code, discount: Number(result.discount) || 0, subtotal };
       if (!quiet) status.textContent = I18N[currentLang].checkout_coupon_applied;
     } catch (error) {
+      if (subtotal !== checkoutSubtotal) return;
       appliedCoupon = null;
       status.textContent = I18N[currentLang][error?.code] || I18N[currentLang].COUPON_INVALID;
+    } finally {
+      if (couponCheckFor === subtotal) couponCheckFor = null;
     }
     updateCart();
   }
@@ -4979,6 +4990,7 @@
           }
         }
       }
+      if (serverOrder?.error) throw couponError(serverOrder.error);
       if (!serverOrder?.order_number) throw new Error('Missing server order confirmation');
       try { sessionStorage.removeItem('rou7-checkout-request'); } catch (_) {}
     } catch (err) {
