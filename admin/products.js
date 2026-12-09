@@ -195,7 +195,41 @@
     };
   }
 
-  const helpers = { parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, hasTrackedStock, resolveCosts, productCostSummary, CHECKS };
+  // Last 30 days per perfume, for the list cards: units sold from orders, and visitor sessions that
+  // viewed it, added it to the cart, and ordered it (storefront activity).
+  function productActivity(orders, events) {
+    const out = new Map();
+    const get = id => { let r = out.get(id); if (!r) out.set(id, r = { units: 0, lastOrder: null, views: new Set(), carts: new Set(), ordered: new Set() }); return r; };
+    for (const o of orders || []) {
+      if (o.status === 'cancelled' || o.status === 'returned') continue;
+      let items = o.items;
+      try { if (typeof items === 'string') items = JSON.parse(items); } catch (_) { items = []; }
+      for (const i of Array.isArray(items) ? items : []) {
+        const id = String(i.product_id || i.id || '');
+        if (!id) continue;
+        const r = get(id);
+        r.units += Number(i.qty) || 1;
+        if (!r.lastOrder || o.created_at > r.lastOrder) r.lastOrder = o.created_at;
+      }
+    }
+    for (const e of events || []) {
+      if (e.event_type === 'order_placed') {
+        for (const it of Array.isArray(e.items) ? e.items : []) if (it?.id) get(String(it.id)).ordered.add(e.session_id);
+      } else if (e.product_id) {
+        const r = get(String(e.product_id));
+        (e.event_type === 'add_to_cart' ? r.carts : r.views).add(e.session_id);
+      }
+    }
+    return new Map([...out].map(([id, r]) => [id, { units: r.units, lastOrder: r.lastOrder, views: r.views.size, carts: r.carts.size, ordered: r.ordered.size }]));
+  }
+
+  // Full pieces left at the last 30 days' pace; null when the pace or the count is unknown.
+  function daysLeft(pieces, unitsIn30) {
+    if (!(pieces > 0) || !(unitsIn30 > 0)) return null;
+    return Math.max(1, Math.round(pieces / (unitsIn30 / 30)));
+  }
+
+  const helpers = { productActivity, daysLeft, parseNotes, validateSizes, buildProductPayload, noteFamilies, sizeKind, FULL, completeness, marginParts, hasTrackedStock, resolveCosts, productCostSummary, CHECKS };
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
@@ -215,11 +249,17 @@
   });
 
   async function renderList(root) {
-    const [rows, bottles] = await Promise.all([
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const [rows, bottles, orders, events] = await Promise.all([
       api(`products?select=${SELECT}&name=not.like.__system_*&order=sort_order.asc.nullslast,created_at.desc`),
-      api('source_bottles?select=product_id&status=eq.active').catch(() => []),
+      api('source_bottles?select=product_id,remaining_ml&status=eq.active').catch(() => []),
+      all(`orders?select=status,created_at,items&created_at=gte.${encodeURIComponent(since)}`).catch(() => []),
+      all(`traffic_events?select=event_type,session_id,product_id,items&event_type=in.(product_view,add_to_cart,order_placed)&timestamp=gte.${encodeURIComponent(since)}`).catch(() => []),
     ]);
     const withBottles = new Set(bottles.map(b => b.product_id));
+    const activity = productActivity(orders, events);
+    const mlLeft = new Map();
+    for (const b of bottles) mlLeft.set(b.product_id, (mlLeft.get(b.product_id) || 0) + Number(b.remaining_ml || 0));
     for (const p of rows) p.check = completeness(p, withBottles);
     const search = h('input', { type: 'search', placeholder: 'دوّر بالاسم العربي أو الإنجليزي', 'aria-label': 'بحث في المنتجات' });
     const FILTERS = [['all', 'الكل', () => true],
@@ -246,7 +286,7 @@
         if (q && !`${p.name} ${p.latin || ''}`.toLowerCase().includes(q)) return false;
         return FILTERS.find(([key]) => key === picked)[2](p);
       });
-      list.replaceChildren(...(shown.length ? shown.map(productRow) : [h('p', { class: 'empty' }, 'مفيش منتجات بالبحث ده.')]));
+      list.replaceChildren(...(shown.length ? shown.map(p => productRow(p, activity.get(String(p.id)), mlLeft.get(p.id))) : [h('p', { class: 'empty' }, 'مفيش منتجات بالبحث ده.')]));
     }
     search.addEventListener('input', draw);
     draw();
@@ -268,7 +308,43 @@
     return bar;
   }
 
-  function productRow(p) {
+  async function all(path) {
+    const out = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await api(`${path}&limit=1000&offset=${offset}`);
+      out.push(...page);
+      if (page.length < 1000) return out;
+    }
+  }
+
+  const ago = iso => {
+    const d = Math.floor((Date.now() - new Date(iso)) / 864e5);
+    return d < 1 ? 'النهارده' : d === 1 ? 'امبارح' : `من ${d} يوم`;
+  };
+
+  // Sales, stock and visitors for one card, last 30 days.
+  function statsBox(p, a, ml) {
+    a = a || { units: 0, lastOrder: null, views: 0, carts: 0, ordered: 0 };
+    const pieces = hasTrackedStock(p) ? Number(parseNotes(p.notes).stock_quantity) : null;
+    const days = daysLeft(pieces, a.units);
+    const stockText = pieces !== null ? `${pieces} قطعة` : ml !== undefined ? `${Math.round(ml)} مل` : 'مش متتبع';
+    const low = pieces !== null ? pieces <= 2 : false;
+    const line = (label, value, cls = '') => h('div', { class: 'stat-line' }, h('span', {}, label), h('span', { class: `num ${cls}` }, value));
+    const peak = Math.max(1, a.views);
+    const step = (label, n) => {
+      const fill = h('i');
+      fill.style.inlineSize = `${n ? Math.max(4, Math.round((100 * n) / peak)) : 0}%`;
+      return h('div', { class: 'stat-step' }, line(label, String(n)), h('span', { class: 'stat-bar', 'aria-hidden': 'true' }, fill));
+    };
+    return h('div', { class: 'product-stats', 'aria-label': 'آخر 30 يوم' },
+      line('اتباع', `${a.units} قطعة`),
+      line('المخزون', stockText, low ? 'warn' : ''),
+      days !== null ? line('هيخلص في', `حوالي ${days} يوم`, days <= 7 ? 'warn' : '') : null,
+      step('اتفرجوا', a.views), step('حطوه في السلة', a.carts), step('طلبوه', a.ordered),
+      h('small', {}, a.lastOrder ? `آخر 30 يوم · آخر طلب ${ago(a.lastOrder)}` : 'آخر 30 يوم · مفيش طلبات'));
+  }
+
+  function productRow(p, activity, ml) {
     const variants = liveVariants(p);
     const active = variants.filter(v => v.status === 'active');
     const prices = active.map(v => Number(v.sale_price || v.price)).filter(n => n > 0);
@@ -290,6 +366,7 @@
       }
     });
     return h('article', { class: 'product-card glass' },
+      h('div', { class: 'product-card-top' },
       h('a', { class: 'product-card-main', href: edit },
         src ? h('img', { src, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb-empty', 'aria-hidden': 'true' }),
         h('span', { class: 'names' },
@@ -302,6 +379,7 @@
               costInfo.profit >= 0 ? `ربح ${money(costInfo.profit)}` : `خسارة ${money(-costInfo.profit)}`) : null,
             p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null),
           p.check ? completeBar(p.check) : null)),
+      statsBox(p, activity, ml)),
       h('div', { class: 'product-card-actions' },
         h('a', { class: 'btn small', href: edit }, 'تعديل'),
         h('a', { class: 'btn small ghost', href: `#products/new/${encodeURIComponent(p.id)}` }, 'تكرار'),

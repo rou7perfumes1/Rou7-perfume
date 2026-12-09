@@ -154,3 +154,22 @@ test('productCostSummary computes unit purchase cost and profit from primary ful
   assert.deepEqual(productCostSummary(p), { cost: 1850, sell: 2200, profit: 350, label: '200 مل' });
   assert.deepEqual(productCostSummary({ price: 1000, notes: '{}' }), { cost: null, sell: null, profit: null, label: '' });
 });
+
+test('productActivity counts units sold and visitor sessions per perfume; daysLeft uses the 30-day pace', () => {
+  const { productActivity, daysLeft } = require('../admin/products.js');
+  const a = productActivity([
+    { status: 'delivered', created_at: '2026-12-01T10:00:00Z', items: [{ id: 'p1', qty: 2 }] },
+    { status: 'pending', created_at: '2026-12-05T10:00:00Z', items: '[{"product_id":"p1","qty":1}]' },
+    { status: 'cancelled', created_at: '2026-12-06T10:00:00Z', items: [{ id: 'p1', qty: 9 }] },
+  ], [
+    { event_type: 'product_view', session_id: 's1', product_id: 'p1' },
+    { event_type: 'product_view', session_id: 's1', product_id: 'p1' },
+    { event_type: 'product_view', session_id: 's2', product_id: 'p1' },
+    { event_type: 'add_to_cart', session_id: 's1', product_id: 'p1' },
+    { event_type: 'order_placed', session_id: 's1', items: [{ id: 'p1', qty: 1 }] },
+  ]);
+  assert.deepEqual(a.get('p1'), { units: 3, lastOrder: '2026-12-05T10:00:00Z', views: 2, carts: 1, ordered: 1 });
+  assert.equal(daysLeft(3, 12), 8);
+  assert.equal(daysLeft(0, 12), null);
+  assert.equal(daysLeft(5, 0), null);
+});
