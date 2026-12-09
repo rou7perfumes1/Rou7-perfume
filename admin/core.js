@@ -153,7 +153,7 @@
     const section = allowed.find(s => s.id === id) || allowed[0];
     if (!section) { $('#content').replaceChildren(h('p', { class: 'form-error' }, 'الحساب ده مالوش أقسام.')); return; }
     for (const link of document.querySelectorAll('#nav a[data-id]')) {
-      if (link.dataset.id === section.id) link.setAttribute('aria-current', 'page');
+      if (link.dataset.id === (section.navAs || section.id)) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
     $('#nav').classList.remove('open');
@@ -164,6 +164,13 @@
     const page = document.createDocumentFragment();
     try {
       await section.render(page, rest.map(decodeURIComponent));
+      // Sections filed under one menu entry (navAs) share a row of tabs on top of each of their pages.
+      const group = section.navAs || section.id;
+      const tabs = allowed.filter(s => s.id === group || s.navAs === group);
+      if (tabs.length > 1) {
+        page.prepend(h('nav', { class: 'status-chips section-tabs', 'aria-label': 'أقسام' }, tabs.map(s =>
+          h('a', { class: 'status-chip', href: `#${s.id}`, ...(s.id === section.id ? { 'aria-current': 'page' } : {}) }, s.tabTitle || s.title))));
+      }
       if (token === renderToken) root.replaceChildren(page);
     } catch (error) {
       if (token === renderToken) root.replaceChildren(h('div', { class: 'panel glass' }, h('p', { class: 'form-error' }, error.message)));

@@ -45,7 +45,7 @@
   const { h, api, toast, money, register, route, bosta } = root.RoohAdmin;
 
   register({
-    id: 'shipping', title: 'الشحن', icon: '⇄',
+    id: 'shipping', title: 'الشحن', tabTitle: 'أسعار الشحن', icon: '⇄', hidden: true, navAs: 'orders',
     async render(page) {
       const [saved, directory] = await Promise.all([
         api('shipping_rates?select=*'),

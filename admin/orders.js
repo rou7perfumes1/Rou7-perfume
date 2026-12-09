@@ -230,7 +230,7 @@
   let listFilter = { status: '', query: '' };
 
   register({
-    id: 'orders', title: 'الطلبات', icon: '▦', roles: ['packer', 'support'],
+    id: 'orders', title: 'الطلبات', tabTitle: 'كل الطلبات', icon: '▦', roles: ['packer', 'support'],
     async render(page, [id]) {
       if (id) return renderOrder(page, id);
       const search = h('input', { type: 'search', value: listFilter.query, placeholder: 'رقم الطلب أو الاسم أو الموبايل', 'aria-label': 'بحث في الطلبات' });
@@ -512,7 +512,7 @@
   }
 
   register({
-    id: 'packing', title: 'التجهيز', icon: '▣', roles: ['packer'],
+    id: 'packing', title: 'التجهيز', icon: '▣', roles: ['packer'], hidden: true, navAs: 'orders',
     async render(page, [id]) {
       const orders = await api(`orders?select=${LIST},address,notes,bosta_tracking_number&status=in.(confirmed,packing)&order=created_at`);
       if (id) return packOne(page, orders, orders.find(o => o.id === id));

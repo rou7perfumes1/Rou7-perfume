@@ -765,3 +765,9 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
 @media (max-width: 640px) { .pack-board { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .pack-progress span { transition: none; } }
 @media print { .shelf-panel { box-shadow: none; } }
+
+/* Tabs shared by sections under one menu entry (orders, packing, shipping) */
+.section-tabs { margin-block-end: 16px; }
+.section-tabs .status-chip { text-decoration: none; }
+.section-tabs .status-chip[aria-current="page"] { border-color: var(--accent); background: rgba(127, 168, 255, .14); color: var(--ink-strong); }
+@media print { .section-tabs { display: none; } }
