@@ -1,6 +1,45 @@
 // Rou7 admin core: auth, Supabase REST helper, DOM helper, router. Sections register through RoohAdmin.register.
 (function () {
   'use strict';
+
+  const NAV_GROUPS = [
+    { id: 'overview', label: '', items: ['dashboard'] },
+    { id: 'sales', label: 'المبيعات والعملاء', items: ['orders', 'customers', 'reviews'] },
+    { id: 'catalog', label: 'الكتالوج والمخزون', items: ['products', 'brands'] },
+    { id: 'marketing', label: 'التسويق والمتجر', items: ['offers', 'coupons', 'content'] },
+    { id: 'analytics', label: 'التحليلات', items: ['reports', 'traffic'] },
+    { id: 'admin', label: 'الإدارة والإعدادات', items: ['users', 'settings'] },
+  ];
+
+  // Organizes registered sections into ordered category buckets regardless of <script> load order.
+  function groupNavSections(visibleSections) {
+    const byId = new Map();
+    for (const section of visibleSections || []) {
+      if (section && section.id && !byId.has(section.id)) byId.set(section.id, section);
+    }
+    const assigned = new Set();
+    const groups = [];
+    for (const def of NAV_GROUPS) {
+      const items = [];
+      for (const id of def.items) {
+        const match = byId.get(id);
+        if (match) {
+          items.push(match);
+          assigned.add(id);
+        }
+      }
+      if (items.length) groups.push({ id: def.id, label: def.label, sections: items });
+    }
+    const rest = [...byId.values()].filter(s => !assigned.has(s.id));
+    if (rest.length) groups.push({ id: 'other', label: 'أخرى', sections: rest });
+    return groups;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { NAV_GROUPS, groupNavSections };
+  }
+  if (typeof window === 'undefined' || !window.RoohAdminAuth) return;
+
   const BASE = String(window.RoohConstants?.SUPABASE_URL || '').replace(/\/+$/, '');
   const sections = [];
   const $ = sel => document.querySelector(sel);
@@ -141,8 +180,22 @@
   function renderNav() {
     const nav = $('#nav');
     const link = (href, id, title, extra = {}) => h('a', { href, 'data-label': title, ...extra }, navIcon(id), h('span', { class: 'nav-label' }, title));
+    const visible = sections.filter(s => can(s) && !s.hidden);
+    const groups = groupNavSections(visible);
     nav.replaceChildren(
-      ...sections.filter(s => can(s) && !s.hidden).map(s => link(`#${s.id}`, s.id, s.title, { 'data-id': s.id })),
+      ...groups.map(group => {
+        const headingId = group.label ? `nav-group-${group.id}` : null;
+        return h(
+          'div',
+          {
+            class: 'nav-group',
+            'data-group': group.id,
+            ...(headingId ? { role: 'group', 'aria-labelledby': headingId } : {}),
+          },
+          group.label ? h('span', { class: 'nav-group-label', id: headingId }, group.label) : null,
+          group.sections.map(s => link(`#${s.id}`, s.id, s.title, { 'data-id': s.id })),
+        );
+      }),
     );
   }
 
@@ -184,5 +237,5 @@
   // An empty list says what goes here and offers the one action that fills it.
   const emptyState = (text, href, label) => h('div', { class: 'empty-state panel glass' }, h('p', {}, text), h('a', { class: 'btn primary small', href }, label));
 
-  window.RoohAdmin = { h, emptyState, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, auth, ORDER_STATUS };
+  window.RoohAdmin = { h, emptyState, api, rpc, roles, isAdmin, loadAnnouncements, saveAnnouncements, uploadImage, toast, money, dateTime, statusPill, imageUrl, register, go, route, renderNav, groupNavSections, auth, ORDER_STATUS };
 })();

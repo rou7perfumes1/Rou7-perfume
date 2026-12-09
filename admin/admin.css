@@ -94,14 +94,20 @@ input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; accent-col
 .brand img { height: 40px; display: block; filter: brightness(0) invert(1); }
 .topbar-user { margin-inline-start: auto; color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-toggle { display: none; }
-/* Icon rail: round buttons, the name shows beside the icon on hover and focus. */
-.nav { border-radius: 999px; padding: 10px 0; align-self: start; position: sticky; top: 18px; display: grid; gap: 6px; justify-items: center; z-index: 30; }
+/* Icon rail: round buttons organized into grouped categories; tooltips show on hover/focus. */
+.nav { border-radius: 999px; padding: 10px 0; align-self: start; position: sticky; top: 18px; display: grid; gap: 8px; justify-items: center; z-index: 30; }
+.nav-group { display: grid; gap: 6px; justify-items: center; inline-size: 100%; position: relative; }
+.nav-group + .nav-group { padding-block-start: 8px; }
+.nav-group + .nav-group::before {
+  content: ''; position: absolute; inset-block-start: 0; left: 50%; transform: translateX(-50%);
+  inline-size: 24px; block-size: 1px; background: var(--line);
+}
 .nav a {
   position: relative; display: grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 50%;
   text-decoration: none; color: var(--ink); font-weight: 500;
 }
 .nav a svg { inline-size: 22px; block-size: 22px; }
-.nav .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nav .nav-label, .nav .nav-group-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .nav a::after {
   content: attr(data-label); position: absolute; inset-inline-start: calc(100% + 10px); top: 50%; translate: 0 -50%;
   white-space: nowrap; background: rgba(20, 15, 11, .9); color: #fff; font-size: .82rem; padding: .25rem .7rem; border-radius: 10px;
@@ -217,8 +223,8 @@ html.cool-liquid :is(.topbar, .nav) {
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 10px; }
   .nav-toggle { display: inline-block; }
-  .nav { position: fixed; inset: 74px 10px auto 10px; z-index: 40; background: var(--glass-strong); display: none; border-radius: var(--radius); padding: 10px; justify-items: stretch; max-height: calc(100vh - 90px); overflow-y: auto; }
-  .nav a { display: flex; gap: 12px; inline-size: auto; block-size: auto; padding: .6rem .8rem; border-radius: var(--radius-sm); }
+  .nav { position: fixed; inset: 74px 10px auto 10px; z-index: 40; background: var(--glass-strong); display: none; border-radius: var(--radius); padding: 12px 10px; gap: 8px; justify-items: stretch; max-height: calc(100vh - 90px); overflow-y: auto; }
+  .nav a { display: flex; align-items: center; gap: 12px; inline-size: auto; block-size: auto; padding: .58rem .8rem; border-radius: var(--radius-sm); }
   .nav .nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .nav a::after { display: none; }
   .nav.open { display: grid; }
@@ -406,11 +412,19 @@ input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; }
   .list-head .names { display: grid; }
   .list-head > span { text-align: end; }
 }
-/* Wide screens: the rail opens into a labelled side menu, so 15 sections read by name, not by icon. */
+/* Wide screens & mobile drawer: open categorized groups with clear Arabic section headings. */
+@media (max-width: 860px), (min-width: 1200px) {
+  .nav-group { gap: 2px; justify-items: stretch; }
+  .nav-group + .nav-group::before { left: 10px; right: 10px; inline-size: auto; transform: none; }
+  .nav-group-label {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto;
+    padding: 2px 12px 4px; font-size: .74rem; font-weight: 700; color: var(--muted); user-select: none;
+  }
+}
 @media (min-width: 1200px) {
-  :root { --nav-w: 208px; }
-  .nav { border-radius: var(--radius); padding: 10px; justify-items: stretch; gap: 2px; max-block-size: calc(100vh - 36px); overflow-y: auto; }
-  .nav a { display: flex; gap: 12px; inline-size: auto; block-size: 44px; padding-inline: 14px; border-radius: var(--radius-sm); }
+  :root { --nav-w: 224px; }
+  .nav { border-radius: var(--radius); padding: 12px 10px; justify-items: stretch; gap: 8px; max-block-size: calc(100vh - 36px); overflow-y: auto; scrollbar-width: thin; }
+  .nav a { display: flex; align-items: center; gap: 11px; inline-size: auto; block-size: 38px; padding-inline: 12px; border-radius: var(--radius-sm); font-size: .94rem; }
   .nav .nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .nav a::after { display: none; }
 }
