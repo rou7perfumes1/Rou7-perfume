@@ -199,8 +199,10 @@
 
   // ── Bootstrap ────────────────────────────────────────────────────────────
   function initAll() {
-    injectAmbientMesh();
     initHeaderScrollState();
+    // Cool Theme replaces ambient orbs, card glare tilt, and scroll reveal opacity in pure CSS
+    if (document.querySelector('link[href*="store-cool-theme.css"]')) return;
+    injectAmbientMesh();
     init3DTiltCards();
     initMagneticButtons();
     initScrollReveals();

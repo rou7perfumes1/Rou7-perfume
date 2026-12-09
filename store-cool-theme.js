@@ -198,16 +198,14 @@
     }
   }
 
-  // ── Stagger Product Cards with Subtle Blur-Dissolve ───────────────────────
+  // ── Stagger Product Cards with Lightweight Transform/Opacity Reveal ───────
   function animateProductGrid(gridEl, observer) {
     if (!gridEl || prefersReducedMotion) return;
-    const cards = Array.from(gridEl.querySelectorAll('.product-card'));
+    const cards = gridEl.querySelectorAll('.product-card:not(.cool-stagger-in)');
     if (!cards.length) return;
 
     cards.forEach((card, idx) => {
-      card.classList.remove('cool-stagger-in');
-      void card.offsetWidth;
-      card.style.setProperty('--cool-stagger', `${Math.min(idx, 6) * 32}ms`);
+      card.style.setProperty('--cool-stagger', `${Math.min(idx, 6) * 24}ms`);
       card.classList.add('cool-stagger-in');
     });
 
@@ -448,8 +446,7 @@
         spawnRipple(btn, event);
         if (!prefersReducedMotion && productGrid) {
           productGrid.classList.remove('cool-view-enter');
-          void productGrid.offsetWidth;
-          productGrid.classList.add('cool-view-enter');
+          window.requestAnimationFrame(() => productGrid.classList.add('cool-view-enter'));
         }
       });
     });
@@ -464,17 +461,11 @@
     });
   }
 
-  // Liquid glass lens on floating chrome (liquid-glass.js); content surfaces stay frosted
+  // Liquid glass lens only on compact floating chrome; large hero/card grids stay fast frosted CSS
   const LIQUID_SELECTOR = [
     '.site-header',
     '#coolSideRail',
-    '.hero-editorial-stage',
-    '.cart-drawer',
-    'dialog.store-menu',
     '.sticky-mobile-buy-bar',
-    '.product-card .quick-add',
-    '.product-page-container .prod-visual-stage',
-    '.product-page-container .p-float-badge',
   ].join(',');
 
   function mountLiquidGlass() {

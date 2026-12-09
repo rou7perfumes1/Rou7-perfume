@@ -15,7 +15,9 @@
     const brands = navigator.userAgentData?.brands || [];
     const isChromium = brands.some(b => /Chromium/i.test(b.brand));
     const lowTransparency = window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches;
-    return isChromium && !lowTransparency && CSS.supports('backdrop-filter', 'url(#a)');
+    const lowMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const lowCpu = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2;
+    return isChromium && !lowTransparency && !lowMotion && !lowCpu && CSS.supports('backdrop-filter', 'url(#a)');
   }
 
   // Normals of a rounded rect, strongest at the rim and fading to zero `bezel` px inside.
@@ -135,15 +137,17 @@
     document.documentElement.classList.add('cool-liquid');
     const scan = () => document.querySelectorAll(selector).forEach(mountLens);
     scan();
-    // Some surfaces (hero, drawers, dialogs) render later from other scripts
-    let queued = false;
-    new MutationObserver(() => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
+    // Only re-scan when added elements actually match or contain target chrome (ignores product grid updates)
+    let timer = 0;
+    new MutationObserver(mutations => {
+      const relevant = mutations.some(m => Array.from(m.addedNodes).some(
+        n => n.nodeType === 1 && (n.matches?.(selector) || n.querySelector?.(selector)),
+      ));
+      if (!relevant || timer) return;
+      timer = setTimeout(() => {
+        timer = 0;
         scan();
-      });
+      }, 120);
     }).observe(document.body, { childList: true, subtree: true });
   }
 

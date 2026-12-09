@@ -2165,6 +2165,9 @@
 
   function extractBottleThemeFromUrl(url, onResolved) {
     if (!url) return;
+    // Skip cross-origin external image hosts that lack CORS headers; matchHeroThemeKey handles their stage tone immediately
+    const isSameOrSupa = !/^https?:\/\//i.test(url) || String(url).startsWith(SUPABASE_URL) || String(url).startsWith(location.origin);
+    if (!isSameOrSupa) return;
     if (heroBottleThemeCache.has(url)) {
       const cached = heroBottleThemeCache.get(url);
       if (cached && typeof onResolved === 'function') onResolved(cached);
@@ -2173,37 +2176,36 @@
     if (heroBottleThemePending.has(url)) return;
     heroBottleThemePending.add(url);
 
-    const probeImg = new Image();
-    applyCorsAttrIfStorage(probeImg, url);
-    if (!probeImg.crossOrigin) {
-      probeImg.crossOrigin = 'anonymous';
-    }
-    probeImg.onload = () => {
-      heroBottleThemePending.delete(url);
-      try {
-        const size = 48;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
+    setTimeout(() => {
+      const probeImg = new Image();
+      applyCorsAttrIfStorage(probeImg, url);
+      probeImg.onload = () => {
+        heroBottleThemePending.delete(url);
+        try {
+          const size = 48;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            heroBottleThemeCache.set(url, null);
+            return;
+          }
+          ctx.drawImage(probeImg, 0, 0, size, size);
+          const imgData = ctx.getImageData(0, 0, size, size);
+          const theme = analyzeBottlePixels(imgData.data, size, size);
+          heroBottleThemeCache.set(url, theme);
+          if (theme && typeof onResolved === 'function') onResolved(theme);
+        } catch (_) {
           heroBottleThemeCache.set(url, null);
-          return;
         }
-        ctx.drawImage(probeImg, 0, 0, size, size);
-        const imgData = ctx.getImageData(0, 0, size, size);
-        const theme = analyzeBottlePixels(imgData.data, size, size);
-        heroBottleThemeCache.set(url, theme);
-        if (theme && typeof onResolved === 'function') onResolved(theme);
-      } catch (_) {
+      };
+      probeImg.onerror = () => {
+        heroBottleThemePending.delete(url);
         heroBottleThemeCache.set(url, null);
-      }
-    };
-    probeImg.onerror = () => {
-      heroBottleThemePending.delete(url);
-      heroBottleThemeCache.set(url, null);
-    };
-    probeImg.src = url;
+      };
+      probeImg.src = url;
+    }, 60);
   }
 
   function applyHeroStageTheme(stage, theme, animateCrossfade) {
@@ -2534,7 +2536,7 @@
               <div class="hstage-bottle-wrap" id="hstageBottleWrap">
                 <div class="hstage-bottle-shadow" aria-hidden="true"></div>
                 <a href="#" class="hstage-bottle-link" id="hstageBottleLink">
-                  <img class="hstage-bottle-img" id="hstageBottleImg" src="" alt="" loading="eager">
+                  <img class="hstage-bottle-img" id="hstageBottleImg" src="" alt="" loading="eager" fetchpriority="high" decoding="async">
                 </a>
               </div>
             </div>
@@ -3560,7 +3562,7 @@
           const prodBrandDisplay = brand[`name_${currentLang}`];
           const safeBadgeLogo = brand.logo;
           const brandLogoBadge = safeBadgeLogo
-            ? `<img src="${escapeHtml(safeBadgeLogo)}" class="brand-badge-logo" alt="">`
+            ? `<img src="${escapeHtml(safeBadgeLogo)}" class="brand-badge-logo" alt="" loading="lazy" decoding="async">`
             : '';
 
           // Pre-order: bottles ran out but the perfume can still be ordered and ships when they arrive.
@@ -5198,8 +5200,7 @@
     const ldr = document.getElementById('loader') || $('#loader');
     if (ldr && !ldr.classList.contains('done')) {
       ldr.classList.add('done');
-      // Ensure it's fully removed from layout after transition
-      setTimeout(() => { if (ldr) ldr.style.display = 'none'; }, 700);
+      setTimeout(() => { if (ldr) ldr.style.display = 'none'; }, 180);
     }
   }
   // Fire immediately if DOM already ready
