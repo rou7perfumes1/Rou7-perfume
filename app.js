@@ -2455,6 +2455,9 @@
       }
     }
 
+    const couponChip = hero.querySelector('#hstageCouponChip');
+    if (couponChip) couponChip.dataset.couponPrice = Number(pricing.price) || 0;
+
     if (addBtn) {
       addBtn.dataset.add = String(featured.id);
       addBtn.dataset.price = String(pricing.price);
@@ -2510,6 +2513,7 @@
                     <del class="hstage-price-old" id="hstagePriceOld"></del>
                     <span class="hstage-discount-badge" id="hstageDiscountBadge"></span>
                   </div>
+                  <button type="button" class="coupon-chip coupon-chip-hero" id="hstageCouponChip" hidden></button>
                 </div>
 
                 <div class="hstage-size-block">
