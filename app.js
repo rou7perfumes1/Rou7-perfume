@@ -3642,8 +3642,31 @@
       : `<div class="catalog-empty"><h3>${currentLang === 'ar' ? 'قريباً، عطور رُوح هنا' : 'Rou7 Fragrances Coming Soon'}</h3></div>`;
 
     $('#resultCount').textContent = fragranceCount(visible.length);
+    drawGridMore(visible.length);
     $('#collectionSort')?.setAttribute('aria-label', currentLang === 'ar' ? 'ترتيب العطور' : 'Sort fragrances');
     $('.collection-tools .filters')?.setAttribute('aria-label', currentLang === 'ar' ? 'تصنيف العطور' : 'Fragrance category');
+  }
+
+  // Homepage only: the grid shows two rows (three on phones) and a button opens the rest, so the page
+  // stays short. The shop page always shows everything. Once opened it stays open on filter and sort.
+  let gridExpanded = storePage !== 'home';
+  function drawGridMore(total) {
+    const grid = $('#productGrid');
+    if (!grid) return;
+    let more = $('#collectionMore');
+    if (!more) {
+      more = document.createElement('button');
+      more.type = 'button';
+      more.id = 'collectionMore';
+      more.className = 'collection-more';
+      more.addEventListener('click', () => { gridExpanded = true; drawGridMore(grid.querySelectorAll(':scope > .product-card').length); });
+      grid.after(more);
+    }
+    const limit = window.matchMedia('(max-width: 900px)').matches ? 6 : 8;
+    const collapsed = !gridExpanded && total > limit;
+    grid.classList.toggle('is-collapsed', collapsed);
+    more.hidden = !collapsed;
+    more.textContent = currentLang === 'ar' ? `اعرض كل العطور (${total})` : `Show all fragrances (${total})`;
   }
 
   // Collection sort listener

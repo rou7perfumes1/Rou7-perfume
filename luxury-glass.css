@@ -2162,3 +2162,26 @@ html:lang(ar) #checkoutForm :is(input, textarea) {
     transition: none !important;
   }
 }
+
+/* Homepage collection: two rows of perfumes (three on phones), the rest behind "Show all". */
+.product-grid.is-collapsed > .product-card:nth-child(n + 9) { display: none; }
+@media (max-width: 900px) {
+  .product-grid.is-collapsed > .product-card:nth-child(n + 7) { display: none; }
+}
+.collection-more {
+  display: block;
+  margin: 28px auto 0;
+  min-height: 48px;
+  padding: 0 28px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.collection-more:hover { background: var(--accent); color: var(--color-secondary); }
+.collection-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.collection-more[hidden] { display: none; }
