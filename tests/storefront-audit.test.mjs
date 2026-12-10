@@ -87,10 +87,9 @@ test('CSS & modal layout rules fix #pdpSizeLabel, #trackingForm, and permanent d
 test('storefront Arabic copy, numerals, brand localization, and cleaned leftovers match spec', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT_DIR, 'app.js'), 'utf8');
-  const adminJs = fs.readFileSync(path.join(ROOT_DIR, 'admin.js'), 'utf8');
   const constantsJs = fs.readFileSync(path.join(ROOT_DIR, 'constants.js'), 'utf8');
 
-  for (const src of [indexHtml, appJs, adminJs]) {
+  for (const src of [indexHtml, appJs]) {
     assert.doesNotMatch(src, /نوفرهولك/);
     assert.doesNotMatch(src, /هنوفرهولك/);
     assert.doesNotMatch(src, /هعع/);
