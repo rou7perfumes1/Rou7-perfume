@@ -1217,4 +1217,5 @@ window.RoohAdminEN = {
  "سعر شراء الإزازة الكاملة ({0})": "Full bottle purchase price ({0})",
  "بعد الحفظ": "After saving",
  "ضيف الكمية": "Add the amount",
+ "+ تغليف {0}": "+ packaging {0}",
 };

@@ -549,15 +549,7 @@
     const preorderInput = h('input', { type: 'number', min: '1', max: '90', step: '1', value: notes.preorder_days ?? '', placeholder: 'مقفول' });
     const fullCostBox = h('div', { class: 'form-grid' });
     function drawCosts() {
-      const fullSizes = sizes.filter(s => String(s.size).trim() && sizeKind(s) === 'full');
       fullCostBox.replaceChildren(
-        ...fullSizes.map(s => {
-          const label = String(s.size).trim();
-          return h('label', {}, fullSizes.length > 1 ? `سعر شراء الإزازة الكاملة (${label})` : 'سعر شراء الإزازة الكاملة', h('input', {
-            type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: '—', 'data-cost-for': label,
-            oninput: event => { costs[label] = event.target.value; },
-          }));
-        }),
         h('label', {}, 'عدد الإزايز الكاملة في المخزن', stockInput),
         h('label', {}, 'طلب مسبق: الإزازة توصل خلال كام يوم', preorderInput),
         h('p', { class: 'muted small' }, 'لو كتبت عدد أيام، العميل يقدر يطلب الحجم الكامل حتى لو المخزن خلص، والشحنة تستنى لحد ما تعملها انت من صفحة الطلب. سيبها فاضية عشان تقفل الطلب المسبق.'),
@@ -574,13 +566,20 @@
     const error = h('p', { class: 'form-error', role: 'alert' });
     const saveBtn = h('button', { class: 'btn primary', type: 'submit' }, isNew ? 'إضافة المنتج' : 'حفظ التعديلات');
 
-    // Decant cost per size (perfume ml + packaging), from the database after the last save; set by drawInventory.
+    // Cost per size (perfume + packaging), from the database after the last save; set by drawInventory.
     let marginOf = new Map();
     let jumpToDecant = null;
     const costCell = s => {
       const label = String(s.size).trim();
-      if (sizeKind(s) !== 'decant') return h('span', { class: 'muted' }, '—');
+      const full = sizeKind(s) !== 'decant';
       const m = marginOf.get(label);
+      if (full) {
+        return h('div', { class: 'cost-cell' }, h('input', {
+          type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: 'سعر الشراء',
+          'aria-label': `سعر شراء ${label}`, 'data-cost-for': label,
+          oninput: event => { costs[String(s.size).trim()] = event.target.value; },
+        }), m && Number(m.packaging_cost) > 0 ? h('div', { class: 'muted small' }, `+ تغليف ${money(m.packaging_cost)}`) : '');
+      }
       if (!variantByLabel.has(label) || !m) return h('span', { class: 'muted small' }, 'بعد الحفظ');
       if (!(Number(m.ml_cost) > 0)) {
         return h('button', { type: 'button', class: 'pill warn cost-jump', onclick: () => jumpToDecant?.() }, 'ضيف الكمية');
