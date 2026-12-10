@@ -3666,7 +3666,7 @@
     const collapsed = !gridExpanded && total > limit;
     grid.classList.toggle('is-collapsed', collapsed);
     more.hidden = !collapsed;
-    more.textContent = currentLang === 'ar' ? `اعرض كل العطور (${total})` : `Show all fragrances (${total})`;
+    more.textContent = currentLang === 'ar' ? 'اعرض كل العطور' : 'Show all fragrances';
   }
 
   // Collection sort listener
