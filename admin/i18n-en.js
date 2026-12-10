@@ -1211,4 +1211,6 @@ window.RoohAdminEN = {
  "مفيش أحجام": "No sizes",
  "حجم واحد": "1 size",
  "صورة واحدة": "1 photo",
+ "ناقص سعر الشراء · اكتبه": "Purchase price missing · add it",
+ "ناقص تكلفة التقسيم · ضيفها": "Decant cost missing · add it",
 };

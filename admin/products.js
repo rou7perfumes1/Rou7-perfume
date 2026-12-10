@@ -554,14 +554,14 @@
         ...fullSizes.map(s => {
           const label = String(s.size).trim();
           return h('label', {}, `سعر شراء ${label}`, h('input', {
-            type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: '—',
+            type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: '—', 'data-cost-for': label,
             oninput: event => { costs[label] = event.target.value; },
           }));
         }),
         h('label', {}, 'عدد الإزايز الكاملة في المخزن', stockInput),
         h('label', {}, 'طلب مسبق: الإزازة توصل خلال كام يوم', preorderInput),
         h('p', { class: 'muted small' }, 'لو كتبت عدد أيام، العميل يقدر يطلب الحجم الكامل حتى لو المخزن خلص، والشحنة تستنى لحد ما تعملها انت من صفحة الطلب. سيبها فاضية عشان تقفل الطلب المسبق.'),
-        Number(notes.stock_quantity) < 0 ? h('p', { class: 'pill warn' }, `عليك ${-Number(notes.stock_quantity)} إزازة لطلبات مسبقة`) : null,
+        Number(notes.stock_quantity) < 0 ? h('p', { class: 'pill warn' }, `عليك ${-Number(notes.stock_quantity)} إزازة لطلبات مسبقة`) : '',
       );
     }
     const decantBox = h('div', { class: 'stack' });
@@ -823,7 +823,7 @@
           h('td', { 'data-label': 'سعر الشراء' }, money(b.purchase_price)),
           h('td', { 'data-label': 'تكلفة المل' }, money(perMl(b))),
           h('td', {}, h('button', { class: 'btn small ghost danger', type: 'button', onclick: archive(b) }, 'شيلها')),
-        )))) : null,
+        )))) : '',
       h('div', { class: 'form-grid' },
         h('label', {}, 'كام مل متاح للتقسيم', mlInput),
         h('label', {}, 'سعر شراء الكمية دي', priceInput),
@@ -832,6 +832,19 @@
       h('div', { class: 'size-actions' }, addBtn, addError),
     );
 
+    // A size with no cost: the badge takes you to the box to fill in (bottle price, or a decant amount).
+    const missingCost = m => {
+      const full = m.kind !== 'decant';
+      const b = h('button', { type: 'button', class: 'pill warn cost-jump' }, full ? 'ناقص سعر الشراء · اكتبه' : 'ناقص تكلفة التقسيم · ضيفها');
+      b.addEventListener('click', () => {
+        const target = full ? marginBox.closest('form')?.querySelector(`[data-cost-for="${CSS.escape(String(m.label).trim())}"]`) : mlInput;
+        if (!full && decantFold) decantFold.open = true;
+        if (!target) return;
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.focus({ preventScroll: true });
+      });
+      return b;
+    };
     // One bar per size: perfume cost, packaging and profit as parts of the selling price, numbers spelled out under it.
     const marginRow = m => {
       const costKnown = Number(m.ml_cost) > 0;
@@ -848,7 +861,7 @@
       return h('div', { class: 'margin-row' },
         h('div', { class: 'margin-head' }, h('strong', {}, `${m.label} · ${money(m.price)}`),
           costKnown ? h('span', { class: parts?.loss ? 'loss' : 'gain' }, parts?.loss ? `خسارة ${money(-Number(m.margin))}` : `ربح ${money(m.margin)}${m.margin_percent !== null ? ` · ${Number(m.margin_percent)}%` : ''}`)
-            : h('span', { class: 'pill warn' }, 'ناقص سعر الشراء')),
+            : missingCost(m)),
         parts ? bar : null,
         costKnown ? h('div', { class: 'muted small' }, `العطر ${money(m.ml_cost)} · التغليف ${money(m.packaging_cost)}`) : null);
     };
