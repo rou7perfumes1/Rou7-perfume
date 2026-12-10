@@ -38,3 +38,10 @@ test('shouldShow hides the offer on checkout, after an order and after signing u
   storage.set(offer.ORDERED_KEY, '1');
   assert.equal(offer.shouldShow(now), false);
 });
+
+test('couponPrice takes the welcome 5% off and rounds the discount like the database', () => {
+  assert.equal(offer.couponPrice(1800), 1710);
+  assert.equal(offer.couponPrice(650), 617);   // 32.5 rounds up to 33
+  assert.equal(offer.couponPrice(2650), 2517); // 132.5 rounds up to 133
+  assert.equal(offer.couponPrice(10), 9);
+});

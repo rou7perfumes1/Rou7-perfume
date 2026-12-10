@@ -2,6 +2,7 @@
 // The number goes into public.newsletter; the code is saved so checkout puts it in the coupon field by itself.
 (() => {
   const CODE = 'WELCOME5';
+  const PERCENT = 5;                       // must match the WELCOME5 row in public.coupons
   const STATE_KEY = 'rou7-welcome';        // { state: 'joined' | 'closed', at: ms }
   const CODE_KEY = 'rou7-welcome-code';    // read by app.js at checkout
   const ORDERED_KEY = 'rou7-ordered';      // set by app.js after an order
@@ -26,6 +27,9 @@
       note: 'بيتطبق لوحده في السلة. لمرة واحدة على رقمك.',
       shop: 'كمّل تسوق',
       close: 'إغلاق',
+      chipOffer: 'بكود الترحيب',
+      chipJoined: 'سعرك بالكود',
+      currency: 'ج.م',
     },
     en: {
       bar: '5% off your first order',
@@ -44,6 +48,9 @@
       note: 'Applied in your cart by itself. Once per phone number.',
       shop: 'Keep shopping',
       close: 'Close',
+      chipOffer: 'With code',
+      chipJoined: 'Your price',
+      currency: 'EGP',
     },
   };
 
@@ -98,6 +105,59 @@
 
   const GIFT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12M12 8v12.5M12 8S10.5 3.5 8 4.2C6 4.8 6.8 8 12 8Zm0 0s1.5-4.5 4-3.8c2 .6 1.2 3.8-4 3.8Z"/></g></svg>';
 
+  // Same rounding as create_public_order: the discount is rounded to whole pounds.
+  function couponPrice(price) {
+    return price - Math.round(price * PERCENT / 100);
+  }
+
+  let active = null;   // { root, open } of the mounted offer
+
+  function openOffer() {
+    if (active?.root.isConnected) active.open();
+    else mount('open');
+  }
+
+  // Price chips: any .coupon-chip[data-coupon-price] on the page. Hidden after a first order.
+  function chipState() {
+    if (store.get(ORDERED_KEY)) return 'off';
+    return store.get(CODE_KEY) ? 'joined' : 'offer';
+  }
+
+  function paintChips() {
+    const state = chipState();
+    const l = lang();
+    for (const chip of document.querySelectorAll('.coupon-chip')) {
+      const price = Number(chip.dataset.couponPrice);
+      const key = state + '|' + price + '|' + l;
+      if (chip.dataset.painted === key) continue;
+      chip.dataset.painted = key;
+      chip.dataset.state = state;
+      chip.hidden = state === 'off' || !(price > 0);
+      if (chip.hidden) continue;
+      chip.disabled = state === 'joined';
+      // Same digits as the store's prices: 1,710 or ١,٧١٠.
+      const latin = couponPrice(price).toLocaleString('en-US');
+      const amount = l === 'ar' ? latin.replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : latin;
+      chip.innerHTML = GIFT_ICON;
+      chip.append(el('span', { text: t(state === 'joined' ? 'chipJoined' : 'chipOffer') + ' ' }),
+        el('strong', { text: amount + ' ' + t('currency') }));
+    }
+  }
+
+  function watchChips() {
+    paintChips();
+    new MutationObserver(paintChips).observe(document.documentElement, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['data-coupon-price', 'lang'],
+    });
+    document.addEventListener('click', event => {
+      const chip = event.target.closest?.('.coupon-chip[data-state="offer"]');
+      if (!chip) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openOffer();
+    }, true);
+  }
+
   function mount(state) {
     const root = el('aside', { class: 'welcome-offer', 'data-state': state, 'aria-label': t('title') });
     const bar = el('button', { type: 'button', class: 'welcome-offer-bar' });
@@ -123,6 +183,7 @@
       icon.focus();
     };
     const open = () => { root.dataset.state = 'open'; card.querySelector('input, button')?.focus(); };
+    active = { root, open };
 
     async function submit(event) {
       event.preventDefault();
@@ -147,6 +208,7 @@
       store.set(CODE_KEY, CODE);
       store.set(STATE_KEY, JSON.stringify({ state: 'joined', at: Date.now() }));
       render();
+      paintChips();
       card.querySelector('.welcome-offer-code button')?.focus();
     }
 
@@ -224,9 +286,9 @@
     addEventListener('scroll', onScroll, { passive: true });
   }
 
-  const api = { normalizePhone, shouldShow, startState, CODE, CODE_KEY, ORDERED_KEY, STATE_KEY };
+  const api = { normalizePhone, shouldShow, startState, couponPrice, CODE, CODE_KEY, ORDERED_KEY, STATE_KEY };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   window.RoohWelcomeOffer = api;
-  if (document.body) start();
+  if (document.body) { start(); watchChips(); }
   else document.addEventListener('DOMContentLoaded', start);
 })();

@@ -632,6 +632,8 @@
     const smPrice = $('#smPrice');
 
     if (prodPriceTag) prodPriceTag.textContent = money(pricing.price);
+    const couponChip = $('#prodCouponChip');
+    if (couponChip) couponChip.dataset.couponPrice = Number(pricing.price) || 0;
 
     if (pricing.hasDiscount) {
       if (prodOldPrice) {

@@ -191,3 +191,50 @@ html.store-menu-open .welcome-offer { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .welcome-offer-card, .welcome-offer-icon { animation: none; }
 }
+
+/* Price after the welcome code, under each price. A light sweep every few seconds draws the eye. */
+.coupon-chip {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 4px 11px 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 143, 58, .16);
+  color: #8a4a12;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background .2s;
+}
+.coupon-chip[hidden] { display: none; }
+.coupon-chip:hover { background: rgba(255, 143, 58, .26); }
+.coupon-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.coupon-chip:disabled { cursor: default; }
+.coupon-chip svg { width: 15px; height: 15px; flex: none; }
+.coupon-chip span, .coupon-chip strong { white-space: nowrap; }
+.coupon-chip strong { font-weight: 600; }
+.coupon-chip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  transform: translateX(-160%);
+  animation: coupon-chip-sweep 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+html[dir="rtl"] .coupon-chip::after { animation-direction: reverse; }
+@keyframes coupon-chip-sweep {
+  0%, 60% { transform: translateX(-160%); }
+  100% { transform: translateX(260%); }
+}
+.coupon-chip-pdp { margin: 4px 0 14px; font-size: 13px; padding: 6px 14px 6px 12px; }
+@media (prefers-reduced-motion: reduce) { .coupon-chip::after { animation: none; display: none; } }

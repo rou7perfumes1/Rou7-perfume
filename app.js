@@ -3617,6 +3617,7 @@
                 <h3><a href="product.html?id=${encodedCardId}" class="prod-title-link">${escapeHtml(prodName)}</a> ${prodSub ? `<small style="font-size:12.5px;opacity:.7;display:block;">${escapeHtml(prodSub)}</small>` : ''}</h3>
                 ${priceHtml}
               </div>
+              ${isOutOfStock ? '' : `<button type="button" class="coupon-chip" data-coupon-price="${Number(pricing.price) || 0}" hidden></button>`}
               ${decantKind(d.sizes) === 'only' ? `<span class="card-decant-pill">${t.decants_only}</span>` : ''}
               ${d.inspired_by ? `<div class="card-inspired-tag"><span class="ci-label">${currentLang === 'ar' ? 'مستوحى من' : 'Inspired by'}</span> <strong>${escapeHtml(d.inspired_by)}</strong></div>` : ''}
               ${moodMatchPillHtml}
