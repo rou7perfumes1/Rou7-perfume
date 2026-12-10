@@ -48,6 +48,11 @@
     reviewShown: ['تقييمك ظاهر في صفحة العطر', 'Your review is on the perfume page'],
     reviewHiddenState: ['قيّمت العطر ده', 'You rated this perfume'],
     reviewFailed: ['التقييم ما اتبعتش. حاول تاني.', 'The review was not sent. Try again.'],
+    reviewMedia: ['صور أو فيديو (اختياري)', 'Photos or video (optional)'],
+    reviewMediaHint: ['لحد ٤ صور وفيديو واحد، الملف لحد ٥٠ ميجا', 'Up to 4 photos and 1 video, 50 MB per file'],
+    reviewMediaLimit: ['اختار لحد ٤ صور وفيديو واحد، والملف لحد ٥٠ ميجا.', 'Choose up to 4 photos and 1 video, 50 MB per file.'],
+    reviewMediaClear: ['شيل الملفات', 'Remove files'],
+    reviewUploading: ['جارٍ رفع الصور…', 'Uploading…'],
     ordersEmpty: ['لا توجد طلبات مرتبطة بحسابك بعد.', 'No orders are linked to your account yet.'],
     claimToggle: ['ربط طلب سابق', 'Link a past guest order'],
     claimHint: ['عندك طلب سابق من غير تسجيل دخول؟ اكتب رقم الطلب ورقم الموبايل لإضافته لحسابك.', 'Placed a guest order earlier? Enter your order number and phone to link it to your account.'],
@@ -186,7 +191,15 @@
   // Reviews of delivered perfumes: "orderId:productId" -> { rating, status }, and the one open form.
   let myReviews = new Map();
   let reviewOpenKey = '';
-  let reviewDraft = { rating: 5, body: '' };
+  let reviewDraft = { rating: 5, body: '', files: [] };
+  // Same limits as the review-media bucket and submit_product_review.
+  const REVIEW_MEDIA_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+  const REVIEW_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
+  function reviewFilesOk(files) {
+    const videos = files.filter(f => f.type.startsWith('video/')).length;
+    return files.every(f => REVIEW_MEDIA_TYPES[f.type] && f.size <= REVIEW_MEDIA_MAX_BYTES)
+      && videos <= 1 && files.length - videos <= 4;
+  }
   let reviewBusy = false;
   let reviewFeedback = '';
   const REVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -523,7 +536,7 @@
       open.type = 'button';
       open.addEventListener('click', () => {
         reviewOpenKey = key;
-        reviewDraft = { rating: 5, body: '' };
+        reviewDraft = { rating: 5, body: '', files: [] };
         reviewFeedback = '';
         renderOrders();
       });
@@ -550,7 +563,28 @@
     body.value = reviewDraft.body;
     body.addEventListener('input', () => { reviewDraft.body = body.value; });
     bodyLabel.append(makeEl('span', '', copy('reviewBody')), body);
-    const send = makeEl('button', 'account-primary-btn', copy(reviewBusy ? 'reviewBusy' : 'reviewSubmit'));
+    const mediaLabel = makeEl('label', 'order-review-media');
+    const picker = makeEl('input', '');
+    picker.type = 'file';
+    picker.multiple = true;
+    picker.accept = Object.keys(REVIEW_MEDIA_TYPES).join(',');
+    picker.disabled = reviewBusy;
+    picker.addEventListener('change', () => {
+      const next = [...reviewDraft.files, ...picker.files];
+      if (reviewFilesOk(next)) { reviewDraft.files = next; reviewFeedback = ''; } else reviewFeedback = 'reviewMediaLimit';
+      renderOrders();
+    });
+    mediaLabel.append(makeEl('span', '', copy('reviewMedia')), makeEl('small', '', copy('reviewMediaHint')), picker);
+    const chosen = makeEl('div', 'order-review-files');
+    if (reviewDraft.files.length) {
+      chosen.append(makeEl('span', '', reviewDraft.files.map(f => f.name).join('، ')));
+      const clear = makeEl('button', 'account-secondary-btn', copy('reviewMediaClear'));
+      clear.type = 'button';
+      clear.disabled = reviewBusy;
+      clear.addEventListener('click', () => { reviewDraft.files = []; renderOrders(); });
+      chosen.append(clear);
+    }
+    const send = makeEl('button', 'account-primary-btn', copy(reviewBusy ? (reviewDraft.files.length ? 'reviewUploading' : 'reviewBusy') : 'reviewSubmit'));
     send.type = 'submit';
     send.disabled = reviewBusy;
     const cancel = makeEl('button', 'account-secondary-btn', copy('reviewCancel'));
@@ -558,7 +592,7 @@
     cancel.addEventListener('click', () => { reviewOpenKey = ''; renderOrders(); });
     const actions = makeEl('div', 'order-review-actions');
     actions.append(send, cancel);
-    form.append(stars, bodyLabel, actions);
+    form.append(stars, bodyLabel, mediaLabel, chosen, actions);
     if (reviewFeedback) {
       const feedback = makeEl('p', 'customer-section-feedback', copy(reviewFeedback));
       feedback.setAttribute('role', 'status');
@@ -571,8 +605,21 @@
       reviewFeedback = '';
       renderOrders();
       try {
+        // Files go into the customer's own folder first; the review then names them.
+        const media = [];
+        if (reviewDraft.files.length) {
+          const { data: who } = await supabaseClient.auth.getUser();
+          const uid = who?.user?.id;
+          if (!uid) throw new Error('NO_USER');
+          for (const file of reviewDraft.files) {
+            const path = `${uid}/${crypto.randomUUID().replace(/-/g, '')}.${REVIEW_MEDIA_TYPES[file.type]}`;
+            const { error: upErr } = await supabaseClient.storage.from('review-media').upload(path, file, { contentType: file.type });
+            if (upErr) throw upErr;
+            media.push({ path });
+          }
+        }
         const { data, error } = await supabaseClient.rpc('submit_product_review', {
-          p_order_id: order.id, p_product_id: item.id, p_rating: reviewDraft.rating, p_body: reviewDraft.body,
+          p_order_id: order.id, p_product_id: item.id, p_rating: reviewDraft.rating, p_body: reviewDraft.body, p_media: media,
         });
         if (error && !/REVIEW_EXISTS/.test(error.message || '')) throw error;
         if (error) await loadMyReviews();

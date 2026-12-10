@@ -156,7 +156,7 @@
   }
 
   // Same checks and bucket as the old admin (upload-security.js): type read from the file bytes, safe random name.
-  async function uploadImage(file, prefix) {
+  async function uploadImage(file, prefix, bucket = 'products') {
     const sec = window.RoohUploadSecurity;
     const check = await sec.validateImageFile(file, { prefix });
     if (!check.ok) throw new Error(check.message);
@@ -169,10 +169,10 @@
       window.RoohAdmin.onAuthLost?.();
       throw new Error('الجلسة انتهت. ادخل تاني.');
     }
-    const res = await fetch(`${BASE}/storage/v1/object/products/${req.filePath}`, { method: 'POST', headers, body: file });
+    const res = await fetch(`${BASE}/storage/v1/object/${bucket}/${req.filePath}`, { method: 'POST', headers, body: file });
     if (auth.handleAuthHttpStatus(res.status, headers.Authorization)) throw new Error('الجلسة انتهت. ادخل تاني.');
     if (!res.ok) throw new Error('الصورة ما اترفعتش. جرّب تاني.');
-    return `${BASE}/storage/v1/object/public/products/${req.filePath}`;
+    return `${BASE}/storage/v1/object/public/${bucket}/${req.filePath}`;
   }
 
   let toastTimer = 0;

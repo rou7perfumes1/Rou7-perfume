@@ -779,6 +779,8 @@
         body.textContent = String(r.body);
         li.append(body);
       }
+      const media = window.RoohReviewMedia?.thumbs(r.media, String(r.body || ''));
+      if (media) li.append(media);
       return li;
     }));
     section.removeAttribute('data-empty');

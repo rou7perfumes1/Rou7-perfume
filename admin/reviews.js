@@ -5,7 +5,8 @@
   const STATUS = { pending: ['warn', 'مستني موافقتك'], approved: ['delivered', 'ظاهر'], hidden: ['off', 'مخفي'] };
 
   // Admin form values -> row, or an Arabic message saying what is wrong.
-  function reviewFromForm(f) {
+  // product_id 'store' = a review of the store, shown on the homepage; it needs at least one photo there.
+  function reviewFromForm(f, media = []) {
     const author = String(f.author_name || '').trim();
     const rating = Number(f.rating);
     const body = String(f.body || '').trim();
@@ -13,11 +14,13 @@
     if (author.length < 2 || author.length > 60) return { error: 'الاسم من 2 لـ 60 حرف.' };
     if (!(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return { error: 'التقييم من 1 لـ 5 نجوم.' };
     if (body.length > 1000) return { error: 'الرأي لحد 1000 حرف.' };
-    return { row: { product_id: f.product_id, author_name: author, rating, body, status: 'approved', source: 'admin' } };
+    if (media.length > 5) return { error: 'لحد 5 صور.' };
+    if (f.product_id === 'store' && !media.length) return { error: 'رأي المتجر محتاج صورة (سكرين شوت الرسالة مثلًا).' };
+    return { row: { product_id: f.product_id === 'store' ? null : f.product_id, author_name: author, rating, body, status: 'approved', source: 'admin', media } };
   }
 
-  // Hidden reviews are left out of the numbers: they are the ones the owner decided not to count.
-  const counted = reviews => reviews.filter(r => r.status !== 'hidden' && r.rating >= 1 && r.rating <= 5);
+  // Hidden reviews and reviews of the store (no perfume) are left out of the numbers.
+  const counted = reviews => reviews.filter(r => r.product_id && r.status !== 'hidden' && r.rating >= 1 && r.rating <= 5);
   const avg = list => list.length ? Math.round((list.reduce((sum, r) => sum + r.rating, 0) / list.length) * 10) / 10 : null;
 
   function ratingStats(reviews) {
@@ -48,6 +51,12 @@
   const { h, api, toast, dateTime, register, go, route, imageUrl } = root.RoohAdmin;
   const field = (label, el) => h('label', {}, label, el);
   const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+  // Files shipped with the site start with "/"; uploads (admin and customer) are paths in the review-media bucket.
+  const mediaUrl = path => (String(path).startsWith('/') ? path
+    : `${SUPABASE_URL}/storage/v1/object/public/review-media/${String(path).split('/').map(encodeURIComponent).join('/')}`);
+  const mediaRow = r => (Array.isArray(r.media) && r.media.length ? h('div', { class: 'review-media' }, r.media.filter(m => m?.path).map(m =>
+    h('a', { href: mediaUrl(m.path), target: '_blank', rel: 'noopener', class: 'review-media-item' },
+      m.type === 'video' ? h('video', { src: mediaUrl(m.path), preload: 'metadata', muted: true }) : h('img', { src: mediaUrl(m.path), alt: 'صورة من العميل', loading: 'lazy' })))) : null);
 
   register({
     id: 'reviews', title: 'التقييمات', icon: '★',
@@ -84,9 +93,9 @@
         return h('article', { class: 'panel glass review-item' }, reviewHead(r, tone, label), reviewBody(r), reviewMeta(r), actions);
       };
       const reviewHead = (r, tone, label) => h('div', { class: 'row' },
-        h('div', { class: 'grow' }, h('strong', {}, r.products?.name || 'عطر اتمسح'), h('div', { class: `review-stars${r.rating <= 2 ? ' bad' : ''}`, 'aria-label': `${r.rating} من 5` }, stars(r.rating))),
+        h('div', { class: 'grow' }, h('strong', {}, r.product_id ? (r.products?.name || 'عطر اتمسح') : 'رأي عن المتجر'), h('div', { class: `review-stars${r.rating <= 2 ? ' bad' : ''}`, 'aria-label': `${r.rating} من 5` }, stars(r.rating))),
         h('span', { class: `pill ${tone}` }, label));
-      const reviewBody = r => r.body ? h('p', { class: 'review-text' }, r.body) : h('p', { class: 'muted small' }, 'من غير كلام، نجوم بس.');
+      const reviewBody = r => [r.body ? h('p', { class: 'review-text' }, r.body) : h('p', { class: 'muted small' }, 'من غير كلام، نجوم بس.'), mediaRow(r)];
       const reviewMeta = r => {
         const order = r.order_id && orderNumber.get(r.order_id);
         return h('p', { class: 'muted small' }, r.author_name, ' · ', r.source === 'customer' ? 'عميل اشترى العطر' : 'اتضاف من اللوحة', ' · ', dateTime(r.created_at),
@@ -183,26 +192,39 @@
   async function newReview(page) {
     const products = await api('products?select=id,name&name=not.like.__system_*&order=name');
     const f = {
-      product_id: h('select', { required: true }, h('option', { value: '' }, 'اختار العطر'), products.map(p => h('option', { value: p.id }, p.name))),
+      product_id: h('select', { required: true }, h('option', { value: '' }, 'اختار العطر'), h('option', { value: 'store' }, 'رأي عن المتجر (يظهر في الصفحة الرئيسية)'), products.map(p => h('option', { value: p.id }, p.name))),
       author_name: h('input', { maxlength: '60', required: true, placeholder: 'مثلًا: سارة' }),
       rating: h('select', {}, [5, 4, 3, 2, 1].map(n => h('option', { value: String(n) }, `${stars(n)} (${n})`))),
       body: h('textarea', { rows: 4, maxlength: '1000', placeholder: 'رأي العميل زي ما وصلك' }),
     };
+    const files = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true });
     const error = h('p', { class: 'form-error', role: 'alert' });
     const save = h('button', { class: 'btn primary', type: 'submit' }, 'إضافة وإظهار');
     const form = h('form', { class: 'stack' },
       h('section', { class: 'panel glass' },
         h('div', { class: 'form-grid' }, field('العطر', f.product_id), field('اسم العميل', f.author_name), field('التقييم', f.rating)),
         field('الرأي', f.body),
-        h('p', { class: 'muted small' }, 'التقييم اللي بتضيفه بيظهر على طول، ومن غير علامة "اشترى العطر".')),
+        field('صور (سكرين شوت الرسالة أو صورة العطر عند العميل، لحد 5)', files),
+        h('p', { class: 'muted small' }, 'التقييم اللي بتضيفه بيظهر على طول، ومن غير علامة "اشترى العطر". أي تقييم بصور بيظهر كمان في "آراء عملائنا" في الصفحة الرئيسية. خبّي أسماء العملاء وصورهم وأرقامهم قبل ما ترفع.')),
       h('div', { class: 'sticky-save glass' }, error, h('a', { class: 'btn ghost', href: '#reviews' }, 'رجوع'), save));
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const { row, error: problem } = reviewFromForm(Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])));
-      error.textContent = problem || '';
-      if (problem) return;
+      const values = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
+      const picked = [...files.files];
+      const check = reviewFromForm(values, picked.map(() => ({})));
+      error.textContent = check.error || '';
+      if (check.error) return;
       save.disabled = true;
-      try { await api('product_reviews', { method: 'POST', body: row }); toast('التقييم اتضاف وظهر في صفحة العطر.'); go('#reviews/approved'); }
+      try {
+        const media = [];
+        for (const file of picked) {
+          const bmp = await createImageBitmap(file);
+          const link = await root.RoohAdmin.uploadImage(file, 'review', 'review-media');
+          media.push({ path: link.slice(link.lastIndexOf('/') + 1), type: 'image', w: bmp.width, h: bmp.height });
+          bmp.close();
+        }
+        const { row } = reviewFromForm(values, media);
+        await api('product_reviews', { method: 'POST', body: row }); toast(row.product_id ? 'التقييم اتضاف وظهر في صفحة العطر.' : 'الرأي اتضاف وظهر في الصفحة الرئيسية.'); go('#reviews/approved'); }
       catch (e) { error.textContent = e.message; save.disabled = false; }
     });
     page.append(h('div', { class: 'page-head' }, h('h1', {}, 'إضافة تقييم')), form);

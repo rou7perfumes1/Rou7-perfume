@@ -246,6 +246,9 @@ html.cool-liquid :is(.topbar, .nav) {
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .review-item .review-stars { color: #F2C46B; letter-spacing: 2px; }
 .review-text { white-space: pre-line; overflow-wrap: anywhere; }
+.review-media { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.review-media-item { display: block; inline-size: 96px; block-size: 128px; border-radius: 10px; overflow: hidden; background: #15171a; border: 1px solid var(--line, rgba(255,255,255,.12)); }
+.review-media-item img, .review-media-item video { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: top; display: block; }
 .day-bar .bar { display: block; block-size: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .day-bar .bar > span { display: block; block-size: 100%; background: var(--primary); border-radius: inherit; }
 

@@ -25,7 +25,9 @@ export function toLocal(text) {
     .replaceAll(`wss://${PROD_HOST}`, 'ws://127.0.0.1:54321')
     .replaceAll(`https://${PROD_HOST}`, 'http://127.0.0.1:54321')
     .replaceAll(PROD_ANON, LOCAL_ANON)
-    .replace(/connect-src 'self'/g, "connect-src 'self' http://127.0.0.1:54321 ws://127.0.0.1:54321");
+    .replace(/connect-src 'self'/g, "connect-src 'self' http://127.0.0.1:54321 ws://127.0.0.1:54321")
+    .replace(/img-src 'self'/g, "img-src 'self' http://127.0.0.1:54321")
+    .replace(/media-src 'self'/g, "media-src 'self' http://127.0.0.1:54321");
 }
 
 // /api/bosta runs the real handler: database calls go to the local Supabase, Bosta itself is faked here.

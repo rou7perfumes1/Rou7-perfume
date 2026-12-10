@@ -1,0 +1,66 @@
+/* Customer reviews with photos and video: homepage rail, product page thumbnails, full-screen viewer. */
+.customer-reviews[data-empty] { display: none !important; }
+.customer-reviews .section-heading p { margin: 8px 0 0; color: var(--ink); font-size: 14px; }
+.store-reviews-rail {
+  display: grid; align-items: start; grid-auto-flow: column; grid-auto-columns: clamp(210px, 22vw, 270px); gap: 16px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 4px 2px 14px;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.store-review-card { scroll-snap-align: start; display: grid; gap: 10px; align-content: start; }
+.store-review-frame {
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; aspect-ratio: 3 / 4; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 18px; background: #15171a;
+}
+.store-review-shot {
+  position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 0; overflow: hidden;
+  background: none; cursor: zoom-in; flex: none; transition: opacity .2s ease;
+}
+.store-review-shot img, .store-review-shot video { width: 100%; height: auto; display: block; }
+/* One shot per card: it fills the card from the top. */
+.store-review-card:not(.is-stack) .store-review-shot { height: 100%; }
+.store-review-card:not(.is-stack) .store-review-shot img, .store-review-card:not(.is-stack) .store-review-shot video { height: 100%; object-fit: cover; object-position: top; }
+.store-review-shot:hover { opacity: .88; }
+.store-review-shot:focus-visible, .review-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.store-review-shot.is-video::before, .review-thumb.is-video::before {
+  content: "▶"; position: absolute; z-index: 1; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding-inline-start: 3px;
+  background: rgba(255, 255, 255, .9); color: #15171a; font-size: 15px;
+}
+.store-review-meta { display: flex; align-items: center; gap: 10px; min-height: 22px; font-size: 13px; }
+.store-review-product { color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-review-more { color: var(--muted); margin-inline-start: auto; }
+
+.review-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.review-thumb {
+  position: relative; width: 72px; height: 72px; padding: 0; border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; background: #15171a; cursor: zoom-in;
+}
+.review-thumb img, .review-thumb video { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.review-thumb.is-video::before { width: 28px; height: 28px; font-size: 10px; }
+
+.review-viewer {
+  width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 56px 12px 40px; border: 0;
+  background: rgba(12, 13, 15, .94); color: #fff; display: none; place-items: center;
+}
+.review-viewer[open] { display: grid; }
+.review-viewer::backdrop { background: rgba(12, 13, 15, .6); }
+.review-viewer-stage { max-height: calc(100dvh - 96px); overflow-y: auto; border-radius: 16px; }
+.review-viewer-stage img, .review-viewer-stage video { display: block; width: min(560px, 92vw); height: auto; max-height: none; }
+.review-viewer-stage video { max-height: calc(100dvh - 96px); background: #000; }
+.review-viewer-close, .review-viewer-nav {
+  position: fixed; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, .14); color: #fff; font-size: 26px; line-height: 1; cursor: pointer;
+}
+.review-viewer-close:hover, .review-viewer-nav:hover { background: rgba(255, 255, 255, .26); }
+.review-viewer-close { top: 10px; inset-inline-end: 10px; }
+.review-viewer-nav { top: 50%; transform: translateY(-50%); }
+.review-viewer-nav.prev { inset-inline-start: 10px; }
+.review-viewer-nav.next { inset-inline-end: 10px; }
+html[dir="rtl"] .review-viewer-nav { transform: translateY(-50%) scaleX(-1); }
+.review-viewer-count { position: fixed; bottom: 10px; inset-inline: 0; margin: 0; text-align: center; font-size: 13px; color: rgba(255, 255, 255, .7); }
+@media (max-width: 600px) {
+  .store-reviews-rail { grid-auto-columns: 68vw; }
+  .review-viewer-nav { top: auto; bottom: 4px; transform: none; }
+  html[dir="rtl"] .review-viewer-nav { transform: scaleX(-1); }
+}
+@media (prefers-reduced-motion: reduce) { .store-review-shot { transition: none; } }

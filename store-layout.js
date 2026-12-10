@@ -25,6 +25,7 @@
         section('story', ['عطر اليوم', 'Fragrance spotlight'], [
           field('title', '#storyHeading'), field('text', '#storyDescription', text, true)
         ]),
+        section('customer-reviews', ['آراء العملاء', 'Customer reviews']),
         section('quoteBand', ['اقتباس رُوح', 'Brand quote'], [
           field('text', '[data-i18n-html="quote_text"]', text, true),
           field('caption', '[data-i18n="quote_caption"]', ['النص التعريفي', 'Attribution'])
@@ -153,6 +154,11 @@
       if (id === 'home' && !raw?.pages?.home && legacyHome && !order.includes('home')) order.unshift('home');
       if (id === 'home' && order.includes('home') && !order.includes('brand-strip')) {
         order.splice(order.indexOf('home') + 1, 0, 'brand-strip');
+      }
+      // A saved home order from before the reviews section existed: place it before the quote, not at the end.
+      if (id === 'home' && order.length && !order.includes('customer-reviews')) {
+        const at = order.indexOf('quoteBand');
+        order.splice(at < 0 ? order.length : at, 0, 'customer-reviews');
       }
       const sections = {};
       for (const def of available) {

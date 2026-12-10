@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co https://www.facebook.com https://connect.facebook.net; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co https://www.facebook.com https://connect.facebook.net; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="theme-color" content="#DCE1DE">
   <meta name="description" content="رُوح | Rou7 Perfume — اكتشف عطرك، واترك أثراً لا يُنسى.">
   <meta name="facebook-domain-verification" content="s35opzonkyooipe10r8liayyivs3mz" />
@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="store-navigation.css">
   <link rel="stylesheet" href="store-cool-theme.css">
   <link rel="stylesheet" href="welcome-offer.css?v=7">
+  <link rel="stylesheet" href="store-reviews.css?v=4">
 </head>
 <body class="light">
   <div class="loader" id="loader" aria-label="جاري تحميل رُوح"><img src="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"><span class="loader-line"></span></div>
@@ -314,6 +315,16 @@
         <p class="story-signature" id="storySignature" data-i18n-html="story_signature">مع كل الحب، <span>فريق رُوح</span></p>
         <a class="text-link" id="storyLink" href="index.html?page=about"><span data-i18n="story_link">اكتشف فلسفة رُوح</span> <span class="arrow-icon">←</span></a>
       </div>
+    </section>
+
+    <section class="customer-reviews section-wrap" id="customerReviews" data-store-section="customer-reviews" data-empty aria-labelledby="customerReviewsTitle">
+      <div class="section-heading">
+        <div>
+          <h2 id="customerReviewsTitle">آراء <em>عملائنا</em></h2>
+          <p id="customerReviewsSub">رسايل وصور بعتها عملاء رُوح بعد ما الأوردر وصلهم</p>
+        </div>
+      </div>
+      <div class="store-reviews-rail" id="customerReviewsRail"></div>
     </section>
 
     <section class="quote-band" id="quoteBand" data-store-section="quoteBand">
@@ -604,7 +615,7 @@
   <script src="analytics.js?v=device" defer></script>
   <script src="store-events.js?v=match" defer></script>
   <script src="visual-layout.js" defer></script>
-  <script src="store-layout.js" defer></script>
+  <script src="store-layout.js?v=reviews" defer></script>
   <script src="store-navigation.js" defer></script>
   <script src="location-search.js" defer></script>
   <script src="app.js?v=coupon2" defer></script>
@@ -613,5 +624,6 @@
   <script src="liquid-glass.js" defer></script>
   <script src="store-cool-theme.js" defer></script>
   <script src="welcome-offer.js?v=6" defer></script>
+  <script src="store-reviews.js?v=7" defer></script>
 </body>
 </html>

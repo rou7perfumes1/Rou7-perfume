@@ -1193,4 +1193,12 @@ window.RoohAdminEN = {
  "من غير موافقة": "No consent",
  "موافق على العروض": "Agreed to offers",
  "موافقين على العروض": "Agreed to offers",
+ "التقييم اللي بتضيفه بيظهر على طول، ومن غير علامة \"اشترى العطر\". أي تقييم بصور بيظهر كمان في \"آراء عملائنا\" في الصفحة الرئيسية. خبّي أسماء العملاء وصورهم وأرقامهم قبل ما ترفع.": "A review you add shows right away, without the \"Bought this perfume\" badge. Reviews with photos also show in \"Customer reviews\" on the homepage. Hide customer names, photos and numbers before you upload.",
+ "الرأي اتضاف وظهر في الصفحة الرئيسية.": "The review was added and shows on the homepage.",
+ "رأي المتجر محتاج صورة (سكرين شوت الرسالة مثلًا).": "A store review needs a photo (a screenshot of the message, for example).",
+ "رأي عن المتجر": "Store review",
+ "رأي عن المتجر (يظهر في الصفحة الرئيسية)": "Store review (shows on the homepage)",
+ "صور (سكرين شوت الرسالة أو صورة العطر عند العميل، لحد 5)": "Photos (a screenshot of the message or the perfume at the customer, up to 5)",
+ "صورة من العميل": "Photo from the customer",
+ "لحد 5 صور.": "Up to 5 photos.",
 };
