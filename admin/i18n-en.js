@@ -1218,4 +1218,5 @@ window.RoohAdminEN = {
  "بعد الحفظ": "After saving",
  "ضيف الكمية": "Add the amount",
  "+ تغليف {0}": "+ packaging {0}",
+ "نوع {0}": "{0} type",
 };

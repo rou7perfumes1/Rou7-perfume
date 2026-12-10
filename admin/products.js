@@ -456,7 +456,7 @@
       : (Array.isArray(notes.sizes) ? notes.sizes : []);
     const sizes = sourceSizes.map(entry => {
       const variant = variantByLabel.get(String(entry.size || '').trim());
-      return { ...entry, sale_price: entry.sale_price ?? '', hidden: variant?.status === 'hidden', weight_g: variant?.weight_g ?? '' };
+      return { ...entry, kind: entry.kind || variant?.kind || undefined, sale_price: entry.sale_price ?? '', hidden: variant?.status === 'hidden', weight_g: variant?.weight_g ?? '' };
     });
     if (isNew && !copyOf) sizes.push({ size: FULL, price: '', sale_price: '', hidden: false, weight_g: '' });
 
@@ -593,7 +593,11 @@
         const variant = variantByLabel.get(String(s.size).trim());
         const bind = key => event => { s[key] = event.target.type === 'checkbox' ? !event.target.checked : event.target.value; };
         return h('tr', {},
-          h('td', { 'data-label': 'الحجم' }, h('input', { value: s.size, 'aria-label': 'اسم الحجم', oninput: bind('size'), onchange: drawPresets })),
+          h('td', { 'data-label': 'الحجم' }, h('div', { class: 'stack size-cell' },
+            h('input', { value: s.size, 'aria-label': 'اسم الحجم', oninput: bind('size'), onchange: drawPresets }),
+            h('select', { 'aria-label': `نوع ${s.size}`, onchange: event => { s.kind = event.target.value; drawSizes(); } },
+              h('option', { value: 'full', selected: sizeKind(s) === 'full' }, 'إزازة كاملة'),
+              h('option', { value: 'decant', selected: sizeKind(s) === 'decant' }, 'تقسيمة')))),
           h('td', { 'data-label': 'السعر' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.price ?? '', 'aria-label': 'السعر', oninput: bind('price') })),
           h('td', { 'data-label': 'سعر الخصم' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.sale_price ?? '', placeholder: '—', 'aria-label': 'سعر الخصم', oninput: bind('sale_price') })),
           h('td', { 'data-label': 'التكلفة' }, costCell(s)),
