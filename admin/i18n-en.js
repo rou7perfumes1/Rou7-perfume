@@ -1213,4 +1213,6 @@ window.RoohAdminEN = {
  "صورة واحدة": "1 photo",
  "ناقص سعر الشراء · اكتبه": "Purchase price missing · add it",
  "ناقص تكلفة التقسيم · ضيفها": "Decant cost missing · add it",
+ "سعر شراء الإزازة الكاملة": "Full bottle purchase price",
+ "سعر شراء الإزازة الكاملة ({0})": "Full bottle purchase price ({0})",
 };

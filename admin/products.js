@@ -553,7 +553,7 @@
       fullCostBox.replaceChildren(
         ...fullSizes.map(s => {
           const label = String(s.size).trim();
-          return h('label', {}, `سعر شراء ${label}`, h('input', {
+          return h('label', {}, fullSizes.length > 1 ? `سعر شراء الإزازة الكاملة (${label})` : 'سعر شراء الإزازة الكاملة', h('input', {
             type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: '—', 'data-cost-for': label,
             oninput: event => { costs[label] = event.target.value; },
           }));
