@@ -628,18 +628,18 @@
 
     // Every part folds; a closed one says what is inside. Prices come first and start open,
     // and a new product also opens its basics.
-    const sums = { prices: h('span', { class: 'fold-sum' }), basics: h('span', { class: 'fold-sum' }), media: h('span', { class: 'fold-sum' }), cost: h('span', { class: 'fold-sum' }), families: h('span', { class: 'fold-sum' }) };
+    const sums = { prices: h('span', { class: 'fold-sum' }), basics: h('span', { class: 'fold-sum' }), media: h('span', { class: 'fold-sum' }), families: h('span', { class: 'fold-sum' }) };
     const fold = (key, title, open, ...kids) => h('details', { class: 'panel glass form-fold', open },
       h('summary', {}, h('h2', {}, title), sums[key]), h('div', { class: 'stack fold-body' }, kids));
     function drawSums() {
       const shown = sizes.filter(s => !s.hidden && String(s.size).trim());
       const low = Math.min(...shown.map(s => num(s.sale_price) || num(s.price)).filter(n => n > 0));
-      sums.prices.textContent = shown.length ? [`${shown.length} أحجام`, Number.isFinite(low) ? `من ${money(low)}` : null].filter(Boolean).join(' · ') : 'مفيش أحجام';
       const brand = brands.find(b => b.id === brandSelect.value);
       sums.basics.textContent = [brand?.name_en, genderSelect.selectedOptions[0]?.textContent, inStock.checked ? 'متاح' : 'مش متاح'].filter(Boolean).join(' · ');
-      sums.media.textContent = [`${images.length} صور`, descInput.value.trim() ? 'فيه وصف' : null].filter(Boolean).join(' · ');
+      sums.media.textContent = [images.length === 1 ? 'صورة واحدة' : `${images.length} صور`, descInput.value.trim() ? 'فيه وصف' : null].filter(Boolean).join(' · ');
       const stock = num(stockInput.value);
-      sums.cost.textContent = stock === null ? 'المخزن مش متتبع' : `${stock} إزايز في المخزن`;
+      sums.prices.textContent = [shown.length === 1 ? 'حجم واحد' : shown.length ? `${shown.length} أحجام` : 'مفيش أحجام', Number.isFinite(low) ? `من ${money(low)}` : null,
+        stock === null ? 'المخزن مش متتبع' : `${stock} إزايز في المخزن`].filter(Boolean).join(' · ');
       sums.families.textContent = families.length ? `${families.length} عائلات` : 'مفيش';
     }
     const openFold = el => { const d = el.closest('details'); if (d) d.open = true; };
@@ -649,12 +649,17 @@
         h('h1', {}, copyOf ? `نسخة من ${source.name}` : isNew ? 'منتج جديد' : product.name),
         h('a', { href: '#products' }, 'رجوع للمنتجات')),
       preview,
-      fold('prices', 'الأحجام والأسعار', true,
+      fold('prices', 'الأحجام والأسعار والمخزن', true,
         h('p', { class: 'muted' }, 'الحجم المخفي مش بيظهر في المتجر ومحدش يقدر يطلبه، بس بيفضل محفوظ في الطلبات القديمة.'),
         h('table', { class: 'sizes-table' },
           h('thead', {}, h('tr', {}, ['الحجم', 'السعر', 'سعر الخصم', 'الوزن (جم)', 'ظاهر', 'SKU', ''].map(t => h('th', { scope: 'col' }, t)))),
           tbody),
         presetBar,
+        h('h3', {}, 'الإزايز الكاملة'),
+        fullCostBox,
+        h('h3', {}, 'الربح لكل حجم'),
+        marginBox,
+        decantFold,
       ),
       fold('basics', 'البيانات الأساسية', isNew,
         h('div', { class: 'form-grid' },
@@ -663,13 +668,6 @@
         h('label', { class: 'check' }, inStock, 'متاح للبيع'),
       ),
       fold('media', 'الصور والوصف', false, mediaPanel),
-      fold('cost', 'المخزن والتكلفة', false,
-        h('h3', {}, 'الإزايز الكاملة'),
-        fullCostBox,
-        h('h3', {}, 'الربح لكل حجم'),
-        marginBox,
-        decantFold,
-      ),
       fold('families', 'العائلات العطرية', false, familyPanel),
       h('div', { class: 'sticky-save glass' }, error, saveBtn),
     );

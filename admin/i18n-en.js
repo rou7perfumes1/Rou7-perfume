@@ -1206,7 +1206,9 @@ window.RoohAdminEN = {
  "{0} صور": "{0} photos",
  "{0} عائلات": "{0} families",
  "المخزن مش متتبع": "Stock not tracked",
- "المخزن والتكلفة": "Stock and cost",
+ "الأحجام والأسعار والمخزن": "Sizes, prices and stock",
  "فيه وصف": "Has a description",
  "مفيش أحجام": "No sizes",
+ "حجم واحد": "1 size",
+ "صورة واحدة": "1 photo",
 };
