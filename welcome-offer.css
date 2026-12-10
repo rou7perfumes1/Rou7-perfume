@@ -238,3 +238,8 @@ html[dir="rtl"] .coupon-chip::after { animation-direction: reverse; }
 }
 .coupon-chip-pdp { margin: 4px 0 14px; font-size: 13px; padding: 6px 14px 6px 12px; }
 @media (prefers-reduced-motion: reduce) { .coupon-chip::after { animation: none; display: none; } }
+.coupon-chip-hero { margin-top: 10px; }
+@media (min-width: 900px) {
+  .coupon-chip-hero, .coupon-chip-pdp { font-size: 14px; padding: 6px 15px 6px 13px; }
+  .coupon-chip-hero svg, .coupon-chip-pdp svg { width: 17px; height: 17px; }
+}
