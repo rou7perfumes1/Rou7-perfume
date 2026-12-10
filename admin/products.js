@@ -574,6 +574,21 @@
     const error = h('p', { class: 'form-error', role: 'alert' });
     const saveBtn = h('button', { class: 'btn primary', type: 'submit' }, isNew ? 'إضافة المنتج' : 'حفظ التعديلات');
 
+    // Decant cost per size (perfume ml + packaging), from the database after the last save; set by drawInventory.
+    let marginOf = new Map();
+    let jumpToDecant = null;
+    const costCell = s => {
+      const label = String(s.size).trim();
+      if (sizeKind(s) !== 'decant') return h('span', { class: 'muted' }, '—');
+      const m = marginOf.get(label);
+      if (!variantByLabel.has(label) || !m) return h('span', { class: 'muted small' }, 'بعد الحفظ');
+      if (!(Number(m.ml_cost) > 0)) {
+        return h('button', { type: 'button', class: 'pill warn cost-jump', onclick: () => jumpToDecant?.() }, 'ضيف الكمية');
+      }
+      return h('div', { class: 'cost-cell' }, h('strong', {}, money(m.total_cost)),
+        h('div', { class: 'muted small' }, `عطر ${money(m.ml_cost)}`),
+        h('div', { class: 'muted small' }, `تغليف ${money(m.packaging_cost)}`));
+    };
     function drawSizes() {
       tbody.replaceChildren(...sizes.map((s, i) => {
         const variant = variantByLabel.get(String(s.size).trim());
@@ -582,6 +597,7 @@
           h('td', { 'data-label': 'الحجم' }, h('input', { value: s.size, 'aria-label': 'اسم الحجم', oninput: bind('size'), onchange: drawPresets })),
           h('td', { 'data-label': 'السعر' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.price ?? '', 'aria-label': 'السعر', oninput: bind('price') })),
           h('td', { 'data-label': 'سعر الخصم' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.sale_price ?? '', placeholder: '—', 'aria-label': 'سعر الخصم', oninput: bind('sale_price') })),
+          h('td', { 'data-label': 'التكلفة' }, costCell(s)),
           h('td', { 'data-label': 'الوزن (جم)' }, h('input', { type: 'number', min: '1', step: '1', value: s.weight_g ?? '', placeholder: '—', 'aria-label': 'الوزن بالجرام', oninput: bind('weight_g') })),
           h('td', { 'data-label': 'ظاهر' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.hidden, onchange: bind('hidden') }), 'ظاهر في المتجر')),
           h('td', { 'data-label': 'SKU' }, h('span', { class: 'sku' }, variant?.sku || 'جديد')),
@@ -652,7 +668,7 @@
       fold('prices', 'الأحجام والأسعار والمخزن', true,
         h('p', { class: 'muted' }, 'الحجم المخفي مش بيظهر في المتجر ومحدش يقدر يطلبه، بس بيفضل محفوظ في الطلبات القديمة.'),
         h('table', { class: 'sizes-table' },
-          h('thead', {}, h('tr', {}, ['الحجم', 'السعر', 'سعر الخصم', 'الوزن (جم)', 'ظاهر', 'SKU', ''].map(t => h('th', { scope: 'col' }, t)))),
+          h('thead', {}, h('tr', {}, ['الحجم', 'السعر', 'سعر الخصم', 'التكلفة', 'الوزن (جم)', 'ظاهر', 'SKU', ''].map(t => h('th', { scope: 'col' }, t)))),
           tbody),
         presetBar,
         h('h3', {}, 'الإزايز الكاملة'),
@@ -749,11 +765,15 @@
     drawGallery();
     redraw();
     root.append(form);
-    drawInventory(decantBox, marginBox, product, isNew, decantFold);
+    drawInventory(decantBox, marginBox, product, isNew, decantFold, (margins, jump) => {
+      marginOf = new Map(margins.map(m => [String(m.label).trim(), m]));
+      jumpToDecant = jump;
+      drawSizes();
+    });
   }
 
   // Decant stock: each source bottle = how many ml are available for decants and what that amount cost.
-  async function drawInventory(decantBox, marginBox, product, isNew, decantFold) {
+  async function drawInventory(decantBox, marginBox, product, isNew, decantFold, onMargins) {
     if (isNew) {
       decantBox.replaceChildren(h('p', { class: 'muted' }, 'احفظ المنتج الأول، وبعدها تقدر تضيف كميات التقسيم.'));
       marginBox.replaceChildren(h('p', { class: 'muted' }, 'الربح بيتحسب بعد الحفظ.'));
@@ -788,7 +808,7 @@
           purchased_at: dateInput.value || undefined, supplier: supplierInput.value.trim() || null,
         } });
         toast('الكمية اتضافت للتقسيم.');
-        drawInventory(decantBox, marginBox, product, false, decantFold);
+        drawInventory(decantBox, marginBox, product, false, decantFold, onMargins);
       } catch (e) { addError.textContent = e.message; addBtn.disabled = false; }
     });
     // Correcting the ml left (spill, recount) is logged by the database as an 'adjust' movement.
@@ -801,14 +821,14 @@
         try {
           await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { remaining_ml: ml } });
           toast('الباقي اتعدّل.');
-          drawInventory(decantBox, marginBox, product, false, decantFold);
+          drawInventory(decantBox, marginBox, product, false, decantFold, onMargins);
         } catch (e) { toast(e.message, 'error'); }
       },
     });
     const archive = bottle => async () => {
       await api(`source_bottles?id=eq.${bottle.id}`, { method: 'PATCH', body: { status: 'archived' } });
       toast('الكمية اتشالت من التقسيم.');
-      drawInventory(decantBox, marginBox, product, false, decantFold);
+      drawInventory(decantBox, marginBox, product, false, decantFold, onMargins);
     };
 
     decantBox.replaceChildren(
@@ -832,6 +852,11 @@
       h('div', { class: 'size-actions' }, addBtn, addError),
     );
 
+    onMargins?.(margins || [], () => {
+      if (decantFold) decantFold.open = true;
+      mlInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      mlInput.focus({ preventScroll: true });
+    });
     // A size with no cost: the badge takes you to the box to fill in (bottle price, or a decant amount).
     const missingCost = m => {
       const full = m.kind !== 'decant';

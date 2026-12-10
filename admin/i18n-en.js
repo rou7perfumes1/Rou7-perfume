@@ -1215,4 +1215,6 @@ window.RoohAdminEN = {
  "ناقص تكلفة التقسيم · ضيفها": "Decant cost missing · add it",
  "سعر شراء الإزازة الكاملة": "Full bottle purchase price",
  "سعر شراء الإزازة الكاملة ({0})": "Full bottle purchase price ({0})",
+ "بعد الحفظ": "After saving",
+ "ضيف الكمية": "Add the amount",
 };
