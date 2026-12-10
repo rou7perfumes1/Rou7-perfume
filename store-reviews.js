@@ -5,9 +5,9 @@
 
   const BUCKET = `${SUPABASE_URL}/storage/v1/object/public/review-media/`;
   const TEXT = {
-    ar: { title: 'آراء <em>عملائنا</em>', sub: 'رسايل وصور بعتها عملاء رُوح بعد ما الأوردر وصلهم', open: 'افتح الصورة', video: 'فيديو',
+    ar: { title: 'آراء <em>عملائنا</em>', sub: 'رسايل وصور بعتها عملاء رُوح بعد ما الأوردر وصلهم', open: 'افتح الصورة', video: 'فيديو', shot: 'رسالة من عميل',
       close: 'إغلاق', prev: 'السابق', next: 'التالي', of: (i, n) => `${i} من ${n}` },
-    en: { title: 'What our <em>customers say</em>', sub: 'Messages and photos Rou7 customers sent after their order arrived', open: 'Open photo', video: 'Video',
+    en: { title: 'What our <em>customers say</em>', sub: 'Messages and photos Rou7 customers sent after their order arrived', open: 'Open photo', video: 'Video', shot: 'A message from a customer',
       close: 'Close', prev: 'Previous', next: 'Next', of: (i, n) => `${i} of ${n}` },
   };
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
@@ -81,7 +81,7 @@
 
   // Small square thumbnails under a review on the product page.
   function thumbs(media, alt) {
-    const list = (Array.isArray(media) ? media : []).filter(m => m && m.path).map(m => ({ ...m, alt }));
+    const list = (Array.isArray(media) ? media : []).filter(m => m && m.path).map(m => ({ ...m, alt: alt || t().shot }));
     if (!list.length) return null;
     const row = el('div', 'review-thumbs');
     list.forEach((m, i) => {
@@ -121,7 +121,7 @@
     const all = [];
     const entries = reviews.map(r => {
       const media = (r.media || []).filter(m => m && m.path);
-      all.push(...media.map(m => ({ ...m, alt: r.body || '' })));
+      all.push(...media.map(m => ({ ...m, alt: r.body || t().shot })));
       return { r, media, at: all.length - media.length, ratio: Number(media[0].h) / Number(media[0].w), linked: !!r.product_id };
     });
     section.querySelector('#customerReviewsRail').replaceChildren(...pack(entries).map(group => {
