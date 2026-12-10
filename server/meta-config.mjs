@@ -154,6 +154,13 @@ export function buildMetaPurchasePayload(orderNumber, order, nowMs = Date.now) {
   const hashedCity = sha256Lower(extractCityFromAddress(order?.address));
   if (hashedCity) userData.ct = [hashedCity];
 
+  // Browser ids /api/bosta saved at checkout; Meta takes these unhashed.
+  const meta = order?.meta || {};
+  if (typeof meta.fbp === 'string' && meta.fbp) userData.fbp = meta.fbp;
+  if (typeof meta.fbc === 'string' && meta.fbc) userData.fbc = meta.fbc;
+  if (typeof meta.client_ip === 'string' && meta.client_ip) userData.client_ip_address = meta.client_ip;
+  if (typeof meta.user_agent === 'string' && meta.user_agent) userData.client_user_agent = meta.user_agent;
+
   const { contentIds, contents, numItems } = buildPurchaseContent(order?.items);
 
   return {

@@ -4,6 +4,7 @@ import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
 import { BEARER_TOKEN, isAdminUser, whatsappConfig } from '../server/notification-config.mjs';
 import { STORE_URL } from '../server/meta-config.mjs';
+import { metaBrowserIds } from './commerce-events.mjs';
 
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
@@ -311,7 +312,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       : null;
     const order = await checkoutRpc('rooh_begin_bosta_checkout', {
       ...requestInfo, p_order: { name, phone, address, items: input.items, subtotal: subtotalCents / 100, fee, coupon: coupon || null,
-        whatsapp_language: whatsappLanguage },
+        whatsapp_language: whatsappLanguage, meta: metaBrowserIds(req) },
     }, verifiedAuth || anonAuthorization);
     if (!order?.order_number) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
     if (!order.reserved) return order;

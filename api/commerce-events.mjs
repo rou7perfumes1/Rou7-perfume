@@ -91,6 +91,20 @@ function extractUserAgent(req) {
   return ua || null;
 }
 
+/**
+ * The buyer's Meta browser ids for a server event, from the request's own cookies and headers.
+ */
+export function metaBrowserIds(req) {
+  const cookies = parseCookies(getHeader(req, 'cookie'));
+  const ids = {
+    fbp: sanitizeFbp(cookies.get('_fbp')),
+    fbc: sanitizeFbc(cookies.get('_fbc')),
+    client_ip: extractClientIp(req),
+    user_agent: extractUserAgent(req),
+  };
+  return Object.fromEntries(Object.entries(ids).filter(([, value]) => value));
+}
+
 function normalizeEventSourceUrl(rawUrl) {
   if (rawUrl === undefined || rawUrl === null || rawUrl === '') return `${STORE_URL}/`;
   if (typeof rawUrl !== 'string') return null;

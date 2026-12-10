@@ -169,6 +169,25 @@ test('buildMetaPurchasePayload builds deduplicated subtotal-only Purchase event 
   assert.equal(syntheticPayload.custom_data.num_items, 3);
 });
 
+test('server Purchase carries the browser ids saved at checkout, and metaBrowserIds reads them from the request', async () => {
+  const { metaBrowserIds } = await import('../api/commerce-events.mjs');
+  const ids = metaBrowserIds({ headers: {
+    cookie: '_fbp=fb.1.1765300000000.123456789; _fbc=fb.1.1765300000000.IwAR0abc; other=x',
+    'x-forwarded-for': '41.33.10.5, 10.0.0.1',
+    'user-agent': 'Mozilla/5.0 (iPhone)',
+  } });
+  assert.deepEqual(ids, { fbp: 'fb.1.1765300000000.123456789', fbc: 'fb.1.1765300000000.IwAR0abc', client_ip: '41.33.10.5', user_agent: 'Mozilla/5.0 (iPhone)' });
+  assert.deepEqual(metaBrowserIds({ headers: { cookie: '_fbp=junk', 'x-forwarded-for': 'not-an-ip' } }), {});
+
+  const withIds = buildMetaPurchasePayload('RO-100005', { total: 900, phone: '01012345678', items: [], meta: ids });
+  assert.equal(withIds.user_data.fbp, ids.fbp);
+  assert.equal(withIds.user_data.fbc, ids.fbc);
+  assert.equal(withIds.user_data.client_ip_address, '41.33.10.5');
+  assert.equal(withIds.user_data.client_user_agent, 'Mozilla/5.0 (iPhone)');
+  const without = buildMetaPurchasePayload('RO-100006', { total: 900, items: [], meta: {} });
+  for (const key of ['fbp', 'fbc', 'client_ip_address', 'client_user_agent']) assert.equal(key in without.user_data, false);
+});
+
 test('sendMetaCapiEvents dispatches Graph API v27.0 payload and isolates errors without leaking tokens', async t => {
   const token = 'EAABsbCS1iHgBAZ_secret_capi_token_999999';
   const calls = [];
