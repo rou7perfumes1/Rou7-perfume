@@ -5060,6 +5060,7 @@
       orderNumber,
       total: Number(serverOrder.total || 0),
       items: orderItems.length ? orderItems : cart,
+      customer: { phone: validated.phone, name: validated.customer_name },
     });
 
     try {

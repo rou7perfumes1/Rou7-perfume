@@ -308,6 +308,8 @@
 
     try {
       if (typeof window.fbq === 'function') {
+        // Manual advanced matching: the Pixel hashes these in the browser before sending.
+        if (entry.userData) window.fbq('init', config.pixelId, entry.userData);
         window.fbq('track', entry.eventName, customData, { eventID: eventId });
       }
     } catch (_) {}
@@ -467,7 +469,18 @@
     });
   }
 
-  function trackPurchase({ orderNumber, total, items } = {}) {
+  // Buyer details for Meta matching, in the Pixel's advanced matching format (country code on the phone, lowercase names).
+  function purchaseUserData(customer) {
+    const userData = { country: 'eg' };
+    const digits = String(customer?.phone || '').replace(/\D/g, '');
+    if (/^01[0125]\d{8}$/.test(digits)) userData.ph = `2${digits}`;
+    const names = String(customer?.name || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (names.length) userData.fn = names[0];
+    if (names.length > 1) userData.ln = names[names.length - 1];
+    return userData;
+  }
+
+  function trackPurchase({ orderNumber, total, items, customer } = {}) {
     const orderId = cleanText(String(orderNumber || ''), 64);
     if (!orderId) return;
     const subtotal = toPositiveAmount(total) ?? 0;
@@ -483,6 +496,7 @@
       eventName: 'Purchase',
       eventId: `pur_${orderId}`,
       browserOnly: true,
+      userData: purchaseUserData(customer),
       customData,
     });
   }

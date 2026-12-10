@@ -1430,9 +1430,13 @@ test('store-events.js deduplicates InitiateCheckout within 15s, sends keepalive 
     orderNumber: 'RO-555111',
     total: 1850,
     items: [{ id: 'prod-9', qty: 1, price: 1200 }, { id: 'prod-1', qty: 1, price: 650 }],
+    customer: { phone: '010 1234 5678', name: '  Mona Ali Hassan ' },
   });
   await sandbox.settle();
 
+  const initCall = queuedEvents.find(args => args[0] === 'init');
+  assert.deepEqual(JSON.parse(JSON.stringify(initCall[2])), { country: 'eg', ph: '201012345678', fn: 'mona', ln: 'hassan' });
+  assert.ok(queuedEvents.indexOf(initCall) < queuedEvents.findIndex(args => args[1] === 'Purchase'), 'matching data is set before Purchase');
   assert.equal(sandbox.postCalls.length, postsBeforePurchase, 'trackPurchase must NEVER POST to /api/commerce-events');
   assert.equal(sandbox.postCalls.some(c => c.body.eventName === 'Purchase'), false);
   const purCall = queuedEvents.find(args => args[0] === 'track' && args[1] === 'Purchase');
@@ -1693,7 +1697,7 @@ test('index.html & product.html match vercel.json Meta CSP symmetrically, wire s
     assert.equal(metaCsp.match(/script-src ([^;]+);/)?.[1], vercelScriptSrc, `${fileName} script-src must match vercel.json`);
     assert.equal(metaCsp.match(/connect-src ([^;]+);/)?.[1], vercelConnectSrc, `${fileName} connect-src must match vercel.json`);
     assert.equal(metaCsp.includes('frame-ancestors'), false, `${fileName} meta CSP must omit frame-ancestors`);
-    assert.match(html, new RegExp(`<script src="analytics\\.js(?:\\?v=[\\w-]+)?" defer><\\/script>\\s*<script src="store-events\\.js" defer><\\/script>[\\s\\S]*<script src="${nextScript}`));
+    assert.match(html, new RegExp(`<script src="analytics\\.js(?:\\?v=[\\w-]+)?" defer><\\/script>\\s*<script src="store-events\\.js(?:\\?v=[\\w-]+)?" defer><\\/script>[\\s\\S]*<script src="${nextScript}`));
   }
 
   const layoutSrc = fs.readFileSync(path.join(ROOT_DIR, 'store-layout.js'), 'utf8');
