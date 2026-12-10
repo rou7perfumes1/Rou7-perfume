@@ -257,7 +257,10 @@
   let renderToken = 0;
   async function route() {
     loadEnglishNames();
-    const [id = 'dashboard', ...rest] = location.hash.replace(/^#/, '').split('/');
+    // Links from the old admin.html land here with its panel names.
+    const LEGACY = { 'customer-messages-panel': 'customers', 'homepage-panel': 'content' };
+    const [rawId = 'dashboard', ...rest] = location.hash.replace(/^#/, '').split('/');
+    const id = LEGACY[rawId] || rawId;
     const allowed = sections.filter(can);
     const section = allowed.find(s => s.id === id) || allowed[0];
     if (!section) { $('#content').replaceChildren(h('p', { class: 'form-error' }, 'الحساب ده مالوش أقسام.')); return; }

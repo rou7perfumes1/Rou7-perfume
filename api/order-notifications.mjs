@@ -152,7 +152,7 @@ function buildOrderPushPayload(orderNumber, order, en) {
       body: en ? 'Open Orders to view it.' : 'افتح الطلبات لمراجعة الأوردر.',
       lang: en ? 'en' : 'ar',
       tag: orderNumber,
-      url: '/admin.html#orders',
+      url: '/admin#orders',
     };
   }
   const { shipping, grandTotal, itemCount } = orderMetrics(order);
@@ -168,7 +168,7 @@ function buildOrderPushPayload(orderNumber, order, en) {
       : `${customerName} · ${countAr}${shippingText ? ` · شامل ${shippingText} ج.م شحن` : ''}`,
     lang: en ? 'en' : 'ar',
     tag: orderNumber,
-    url: '/admin.html#orders',
+    url: '/admin#orders',
   };
 }
 
@@ -198,7 +198,7 @@ function formatOrderReceiptHtml(order, fallbackOrderNumber) {
   if (!order || typeof order !== 'object') {
     return clampTelegramHtml([
       `🛍️ <b>طلب جديد على رُوح — #${escapeTelegramHtml(orderNumber)}</b>`,
-      `<a href="${STORE_URL}/admin.html#orders">فتح الطلبات في لوحة الإدارة</a>`,
+      `<a href="${STORE_URL}/admin#orders">فتح الطلبات في لوحة الإدارة</a>`,
     ].join('\n'));
   }
   const { subtotal, shipping, grandTotal, items } = orderMetrics(order);
@@ -217,7 +217,7 @@ function formatOrderReceiptHtml(order, fallbackOrderNumber) {
     `<b>الهاتف:</b> <code>${escapeTelegramHtml(phone)}</code>`,
     `<b>العنوان:</b> ${escapeTelegramHtml(address)}`,
   ];
-  const footer = `<a href="${STORE_URL}/admin.html#orders">فتح الطلبات في لوحة الإدارة</a>`;
+  const footer = `<a href="${STORE_URL}/admin#orders">فتح الطلبات في لوحة الإدارة</a>`;
 
   if (items.length) {
     lines.push('<b>المنتجات:</b>');
@@ -246,7 +246,7 @@ function buildAdminEventPushPayload(eventType, subjectId, payload, en) {
       body: `${email} (${providerLabel(payload?.provider)})`,
       lang: en ? 'en' : 'ar',
       tag: safeTag('rou7-signup-', subjectId, 'event'),
-      url: '/admin.html#customer-messages-panel',
+      url: '/admin#customers',
     };
   }
   if (eventType === 'order-claimed') {
@@ -258,7 +258,7 @@ function buildAdminEventPushPayload(eventType, subjectId, payload, en) {
       body: en ? `${customer} · ${amount} EGP` : `${customer} · ${amount} ج.م`,
       lang: en ? 'en' : 'ar',
       tag: safeTag('rou7-claimed-', orderNum, 'event'),
-      url: '/admin.html#orders',
+      url: '/admin#orders',
     };
   }
   const orderNum = clampText(payload?.order_number || subjectId || '', 40);
@@ -274,7 +274,7 @@ function buildAdminEventPushPayload(eventType, subjectId, payload, en) {
       : (en ? `${customer} · Open Orders to check (${amount} EGP)` : `${customer} · راجع الطلب في الإدارة (${amount} ج.م)`),
     lang: en ? 'en' : 'ar',
     tag: safeTag('rou7-bosta-', orderNum, 'review'),
-    url: '/admin.html#orders',
+    url: '/admin#orders',
   };
 }
 
@@ -285,7 +285,7 @@ function formatAdminEventTelegramHtml(eventType, subjectId, payload) {
       '👤 <b>تسجيل عميل جديد على رُوح</b>',
       `<b>البريد:</b> <code>${escapeTelegramHtml(email)}</code>`,
       `<b>طريقة التسجيل:</b> ${escapeTelegramHtml(providerLabel(payload?.provider))}`,
-      `<a href="${STORE_URL}/admin.html#customer-messages-panel">عرض العملاء والرسائل</a>`,
+      `<a href="${STORE_URL}/admin#customers">عرض العملاء والرسائل</a>`,
     ].join('\n'));
   }
   if (eventType === 'order-claimed') {
@@ -298,7 +298,7 @@ function formatAdminEventTelegramHtml(eventType, subjectId, payload) {
       `<b>العميل:</b> ${escapeTelegramHtml(customer)}`,
       `<b>البريد:</b> <code>${escapeTelegramHtml(email)}</code>`,
       `<b>الإجمالي:</b> ${escapeTelegramHtml(amount)} ج.م`,
-      `<a href="${STORE_URL}/admin.html#orders">فتح الطلبات في لوحة الإدارة</a>`,
+      `<a href="${STORE_URL}/admin#orders">فتح الطلبات في لوحة الإدارة</a>`,
     ].join('\n'));
   }
   const orderNum = clampText(payload?.order_number || subjectId || '', 40);
@@ -312,7 +312,7 @@ function formatAdminEventTelegramHtml(eventType, subjectId, payload) {
     `<b>العميل:</b> ${escapeTelegramHtml(customer)}`,
     `<b>الهاتف:</b> <code>${escapeTelegramHtml(phone)}</code>`,
     `<b>الإجمالي:</b> ${escapeTelegramHtml(amount)} ج.م`,
-    `<a href="${STORE_URL}/admin.html#orders">مراجعة الطلب الآن</a>`,
+    `<a href="${STORE_URL}/admin#orders">مراجعة الطلب الآن</a>`,
   ].join('\n'));
 }
 
@@ -321,12 +321,12 @@ function formatTestAlertTelegramHtml(en) {
     ? [
         '🧪 <b>Rou7 Admin Alerts Test</b>',
         'Telegram alerts are connected and working cleanly.',
-        `<a href="${STORE_URL}/admin.html#orders">Open Admin Dashboard</a>`,
+        `<a href="${STORE_URL}/admin#orders">Open Admin Dashboard</a>`,
       ].join('\n')
     : [
         '🧪 <b>اختبار تنبيهات رُوح</b>',
         'إشعارات تيليجرام متصلة وتعمل بنجاح من لوحة الإدارة.',
-        `<a href="${STORE_URL}/admin.html#orders">فتح لوحة الإدارة</a>`,
+        `<a href="${STORE_URL}/admin#orders">فتح لوحة الإدارة</a>`,
       ].join('\n');
 }
 
@@ -523,7 +523,7 @@ export function createOrderNotificationHandler({
           body: en ? 'Your admin push alerts are working.' : 'إشعارات لوحة الإدارة تعمل بنجاح.',
           lang: en ? 'en' : 'ar',
           tag: 'rou7-admin-test-alert',
-          url: '/admin.html#orders',
+          url: '/admin#orders',
         };
       }),
       sendTelegramAlert(formatTestAlertTelegramHtml(enTest)),

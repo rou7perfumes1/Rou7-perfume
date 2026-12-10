@@ -430,15 +430,15 @@ test('service worker notificationclick allowlists only safe same-origin pages', 
     waitUntil: p => { pending = p; },
   });
   await pending;
-  assert.equal(shown[1].opts.data?.url, '/admin.html#orders');
+  assert.equal(shown[1].opts.data?.url, '/admin#orders');
 
-  // 2) notificationclick with evil URL falls back to '/admin.html#orders'
+  // 2) notificationclick with evil URL falls back to '/admin#orders'
   listeners.get('notificationclick')({
     notification: { close() {}, data: { url: 'https://evil.test' } },
     waitUntil: p => { pending = p; },
   });
   await pending;
-  assert.equal(opened.at(-1), 'https://rou7.test/admin.html#orders');
+  assert.equal(opened.at(-1), 'https://rou7.test/admin#orders');
 
   // 3) notificationclick with '/account.html#messages' opens '/account.html#messages'
   listeners.get('notificationclick')({
@@ -475,7 +475,7 @@ test('service worker notificationclick allowlists only safe same-origin pages', 
     waitUntil: p => { pending = p; },
   });
   await pending;
-  assert.equal(shown.at(-1).opts.data?.url, '/admin.html#orders');
+  assert.equal(shown.at(-1).opts.data?.url, '/admin#orders');
 
   // 6) navigate() failure on existing tab still calls focus()
   openTabs = [{
@@ -588,7 +588,7 @@ function adminAlertFixture({
   return { run, calls, pushedPayloads };
 }
 
-test('enriched order-created sends Shopify-style push payload with /admin.html#orders url and HTML-escaped Telegram message', async () => {
+test('enriched order-created sends Shopify-style push payload with /admin#orders url and HTML-escaped Telegram message', async () => {
   const enDevice = createECDH('prime256v1');
   const enSubscription = {
     endpoint: 'https://fcm.googleapis.com/fcm/send/en-admin-device',
@@ -622,8 +622,8 @@ test('enriched order-created sends Shopify-style push payload with /admin.html#o
   assert.equal(service.pushedPayloads.length, 2);
   const arPush = service.pushedPayloads.find(p => p.endpoint === subscription.endpoint).payload;
   const enPush = service.pushedPayloads.find(p => p.endpoint === enSubscription.endpoint).payload;
-  assert.equal(arPush.url, '/admin.html#orders');
-  assert.equal(enPush.url, '/admin.html#orders');
+  assert.equal(arPush.url, '/admin#orders');
+  assert.equal(enPush.url, '/admin#orders');
   assert.equal(arPush.tag, orderNumber);
   assert.equal(enPush.tag, orderNumber);
   assert.match(enPush.title, /RO-C5C21DCC00/);
@@ -674,10 +674,10 @@ test('enriched order-created sends Shopify-style push payload with /admin.html#o
   const legacyEn = legacyService.pushedPayloads.find(p => p.endpoint === enSubscription.endpoint).payload;
   assert.equal(legacyAr.title, 'طلب جديد على رُوح');
   assert.equal(legacyAr.body, 'افتح الطلبات لمراجعة الأوردر.');
-  assert.equal(legacyAr.url, '/admin.html#orders');
+  assert.equal(legacyAr.url, '/admin#orders');
   assert.equal(legacyEn.title, 'New order from Rou7');
   assert.equal(legacyEn.body, 'Open Orders to view it.');
-  assert.equal(legacyEn.url, '/admin.html#orders');
+  assert.equal(legacyEn.url, '/admin#orders');
 
   // Whitespace-only item.name falls back to item.latin and sub-1 qty guards to 1
   const fallbackNameService = adminAlertFixture({
@@ -785,7 +785,7 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
   assert.equal((await invalidCheck.run({ action: 'admin-event', eventId, eventType: 'customer-signup', subjectId: userId })).statusCode, 403);
   assert.equal(invalidCheck.calls.length, 0);
 
-  // customer-signup delivers to /admin.html#customer-messages-panel, escapes HTML, purges 410, and skips duplicate replay
+  // customer-signup delivers to /admin#customers, escapes HTML, purges 410, and skips duplicate replay
   const goneDevice = createECDH('prime256v1');
   const goneSubscription = {
     endpoint: 'https://fcm.googleapis.com/fcm/send/admin-gone',
@@ -808,7 +808,7 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
   assert.deepEqual(firstSignup.body, { ok: true });
   assert.equal(signupService.pushedPayloads.length, 2);
   for (const item of signupService.pushedPayloads) {
-    assert.equal(item.payload.url, '/admin.html#customer-messages-panel');
+    assert.equal(item.payload.url, '/admin#customers');
   }
   const expireCall = signupService.calls.find(c => c.url.endsWith('/rooh_expire_order_push'));
   assert.deepEqual(expireCall.body, { p_secret: secret, p_endpoint: goneSubscription.endpoint });
@@ -825,7 +825,7 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
   assert.equal(signupService.pushedPayloads.length, 2);
   assert.equal(signupService.calls.filter(c => c.url.startsWith('https://api.telegram.org/')).length, 1);
 
-  // order-claimed delivers to /admin.html#orders
+  // order-claimed delivers to /admin#orders
   const claimEventId = '44444444-4444-4444-8444-444444444444';
   const claimService = adminAlertFixture({
     adminEventRow: {
@@ -844,12 +844,12 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
     signature: signAdminEvent('order-claimed', claimEventId, orderNumber),
   });
   assert.equal(claimRes.statusCode, 200);
-  assert.equal(claimService.pushedPayloads[0].payload.url, '/admin.html#orders');
+  assert.equal(claimService.pushedPayloads[0].payload.url, '/admin#orders');
   const claimTg = claimService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
   assert.ok(claimTg.body.text.includes('Omar &lt;VIP&gt;'));
   assert.ok(claimTg.body.text.includes(orderNumber));
 
-  // bosta-needs-review (rejected + needs_review) delivers to /admin.html#orders even if Telegram errors
+  // bosta-needs-review (rejected + needs_review) delivers to /admin#orders even if Telegram errors
   t.mock.method(console, 'warn', () => {});
   const bostaEventId = '55555555-5555-4555-8555-555555555555';
   const bostaService = adminAlertFixture({
@@ -869,7 +869,7 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
     signature: signAdminEvent('bosta-needs-review', bostaEventId, orderNumber),
   });
   assert.equal(bostaRes.statusCode, 200);
-  assert.equal(bostaService.pushedPayloads[0].payload.url, '/admin.html#orders');
+  assert.equal(bostaService.pushedPayloads[0].payload.url, '/admin#orders');
   const bostaTg = bostaService.calls.find(c => c.url.startsWith('https://api.telegram.org/'));
   assert.ok(bostaTg.body.text.includes('Salma &amp; Co'));
   assert.ok(bostaTg.body.text.includes('1,000'));
@@ -894,7 +894,7 @@ test('admin-event verifies HMAC signature, delivers customer-signup/order-claime
   });
   assert.equal(reviewRes.statusCode, 200);
   assert.equal(reviewOutageService.pushedPayloads.length, 1);
-  assert.equal(reviewOutageService.pushedPayloads[0].payload.url, '/admin.html#orders');
+  assert.equal(reviewOutageService.pushedPayloads[0].payload.url, '/admin#orders');
   assert.match(reviewOutageService.pushedPayloads[0].payload.title, /needs review/);
 
   const blankProviderEventId = '77777777-7777-4777-8777-777777777777';
@@ -1422,7 +1422,7 @@ test('admin.js handles unconfigured Telegram, failure states, and lockAdminDashb
   assert.equal(pushHarness.innerHtmlWrites.get('#orderPushFeedback') || 0, 0);
 });
 
-test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin.html#orders and /admin.html#customer-messages-panel', async () => {
+test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin#orders and /admin#customers', async () => {
   const swCode = fs.readFileSync(path.join(ROOT_DIR, 'order-notification-sw.js'), 'utf8');
   const listeners = new Map();
   const shown = [];
@@ -1447,7 +1447,7 @@ test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin.html#orders a
   });
 
   let pending;
-  for (const safeAdminUrl of ['/admin.html#orders', '/admin.html#customer-messages-panel']) {
+  for (const safeAdminUrl of ['/admin#orders', '/admin#customers']) {
     listeners.get('push')({
       data: { json: () => ({ title: 'Admin alert', body: 'Details', url: safeAdminUrl }) },
       waitUntil: p => { pending = p; },
@@ -1465,16 +1465,16 @@ test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin.html#orders a
   }
 
   openTabs = [{
-    url: 'https://rou7.test/admin.html',
+    url: 'https://rou7.test/admin',
     navigate: async href => navigated.push(href),
     focus: async () => focused.push('admin-focused'),
   }];
   listeners.get('notificationclick')({
-    notification: { close() {}, data: { url: '/admin.html#customer-messages-panel' } },
+    notification: { close() {}, data: { url: '/admin#customers' } },
     waitUntil: p => { pending = p; },
   });
   await pending;
-  assert.equal(navigated.at(-1), 'https://rou7.test/admin.html#customer-messages-panel');
+  assert.equal(navigated.at(-1), 'https://rou7.test/admin#customers');
   assert.equal(focused.at(-1), 'admin-focused');
 
   listeners.get('push')({
@@ -1482,7 +1482,7 @@ test('order-notification-sw.js SAFE_NOTIFICATION_URL allows /admin.html#orders a
     waitUntil: p => { pending = p; },
   });
   await pending;
-  assert.equal(shown.at(-1).opts.data?.url, '/admin.html#orders');
+  assert.equal(shown.at(-1).opts.data?.url, '/admin#orders');
 });
 
 test('subscribe and customer-subscribe accept modern Chrome /wp/ FCM endpoints while rejecting unknown FCM paths', async () => {

@@ -1,14 +1,14 @@
 {
-  "id": "/admin.html",
+  "id": "/admin",
   "name": "لوحة إدارة رُوح",
   "short_name": "إدارة رُوح",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/admin.html#orders",
+  "start_url": "/admin#orders",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#E3D8C5",
-  "background_color": "#E3D8C5",
+  "theme_color": "#2A2119",
+  "background_color": "#2A2119",
   "icons": [
     { "src": "/assets/branding/favicon.png", "sizes": "64x64", "type": "image/png" },
     { "src": "/assets/branding/1.svg", "sizes": "any", "type": "image/svg+xml" }

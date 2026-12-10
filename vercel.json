@@ -1,4 +1,7 @@
 {
+  "redirects": [
+    { "source": "/admin.html", "destination": "/admin", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
