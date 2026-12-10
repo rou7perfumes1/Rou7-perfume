@@ -243,3 +243,10 @@ html[dir="rtl"] .coupon-chip::after { animation-direction: reverse; }
   .coupon-chip-hero, .coupon-chip-pdp { font-size: 14px; padding: 6px 15px 6px 13px; }
   .coupon-chip-hero svg, .coupon-chip-pdp svg { width: 17px; height: 17px; }
 }
+
+/* Narrow two-column cards on phones: no icon, tighter, and wrap instead of cutting the price off. */
+.coupon-chip { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .product-card .coupon-chip, .coupon-chip-hero { gap: 0 4px; padding: 4px 9px; font-size: 11px; border-radius: 12px; }
+  .product-card .coupon-chip svg, .coupon-chip-hero svg { display: none; }
+}

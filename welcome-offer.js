@@ -139,7 +139,9 @@
       const latin = couponPrice(price).toLocaleString('en-US');
       const amount = l === 'ar' ? latin.replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : latin;
       chip.innerHTML = GIFT_ICON;
-      chip.append(el('span', { text: t(state === 'joined' ? 'chipJoined' : 'chipOffer') + ' ' }),
+      // Flex drops the space between the two parts, so screen readers get the sentence here.
+      chip.setAttribute('aria-label', t(state === 'joined' ? 'chipJoined' : 'chipOffer') + ' ' + amount + ' ' + t('currency'));
+      chip.append(el('span', { text: t(state === 'joined' ? 'chipJoined' : 'chipOffer') }),
         el('strong', { text: amount + ' ' + t('currency') }));
     }
   }
