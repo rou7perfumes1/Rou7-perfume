@@ -1,7 +1,7 @@
 // ============================================
 // ROOH Perfume — Supabase Client
 // This file is kept for documentation purposes.
-// Actual credentials are defined inline in app.js, admin.js, and product.js
+// Actual credentials are defined inline in app.js, admin/, and product.js
 // to avoid module loading order issues.
 // ============================================
 

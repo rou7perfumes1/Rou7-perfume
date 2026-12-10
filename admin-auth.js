@@ -105,7 +105,7 @@
     const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     const nowMs = options.nowMs || (() => Date.now());
     const onAuthLost = typeof options.onAuthLost === 'function' ? options.onAuthLost : () => {};
-    // /admin lets staff roles in too (staffRoles below); the old admin.html (now redirected to /admin) kept admin only. The DB checks roles again on every request.
+    // /admin lets staff roles in too (staffRoles below); The DB checks roles again on every request.
     const isAllowedUser = typeof options.isAllowedUser === 'function' ? options.isAllowedUser : isAdminUser;
 
     let activeSession = null;

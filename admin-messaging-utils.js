@@ -1,7 +1,7 @@
 // ============================================================================
 // ROU7 PERFUME — Admin Customer Messaging & Push Helpers (admin-messaging-utils.js)
 // Shared pure helpers for order-status Web Push payloads, RPC dispatch, and
-// customer directory filtering. Loaded before admin.js and testable in Node.
+// customer directory filtering. Loaded by /admin and testable in Node.
 // ============================================================================
 (function (root, factory) {
   const api = factory();

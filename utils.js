@@ -1,6 +1,6 @@
 // ============================================
 // ROOH Perfume — Shared Utilities
-// Common functions used across app.js, admin.js, product.js
+// Common functions used across app.js, admin/, product.js
 // ============================================
 
 try {
