@@ -422,8 +422,7 @@
       h('div', { class: 'family-chips' }, accords.map(a => h('label', { class: 'family-chip', title: a.en },
         h('input', { type: 'checkbox', checked: has(a.en), onchange: toggle(a) }), h('span', {}, a.ar)))));
     drawMain();
-    return h('section', { class: 'panel glass' },
-      h('h2', {}, 'العائلات العطرية'),
+    return h('div', { class: 'stack' },
       h('p', { class: 'muted' }, 'اختار كل العائلات اللي في العطر. الأساسية هي اللي بتظهر الأول في صفحة المنتج.'),
       h('label', { class: 'main-family' }, 'العائلة الأساسية', mainSelect),
       groups.map(g => groupBox(g.ar, g.accords)),
@@ -525,8 +524,7 @@
       drawPreview();
       return filled;
     };
-    const mediaPanel = h('section', { class: 'panel glass stack' },
-      h('h2', {}, 'الصور والوصف'),
+    const mediaPanel = h('div', { class: 'stack' },
       h('h3', {}, 'املا من لينك'),
       h('p', { class: 'muted small' }, 'حط لينك صفحة العطر من موقع المورد أو Fragrantica، وإحنا هنملا الخانات الفاضية بس.'),
       window.RoohAdmin.linkImport ? window.RoohAdmin.linkImport.box({ onResult: fillFromLink, onPick: addImage, hint: 'product' }) : null,
@@ -628,50 +626,65 @@
           inStock.checked ? null : h('span', { class: 'pill off' }, 'مش متاح')));
     }
 
+    // Every part folds; a closed one says what is inside. Prices come first and start open,
+    // and a new product also opens its basics.
+    const sums = { prices: h('span', { class: 'fold-sum' }), basics: h('span', { class: 'fold-sum' }), media: h('span', { class: 'fold-sum' }), cost: h('span', { class: 'fold-sum' }), families: h('span', { class: 'fold-sum' }) };
+    const fold = (key, title, open, ...kids) => h('details', { class: 'panel glass form-fold', open },
+      h('summary', {}, h('h2', {}, title), sums[key]), h('div', { class: 'stack fold-body' }, kids));
+    function drawSums() {
+      const shown = sizes.filter(s => !s.hidden && String(s.size).trim());
+      const low = Math.min(...shown.map(s => num(s.sale_price) || num(s.price)).filter(n => n > 0));
+      sums.prices.textContent = shown.length ? [`${shown.length} أحجام`, Number.isFinite(low) ? `من ${money(low)}` : null].filter(Boolean).join(' · ') : 'مفيش أحجام';
+      const brand = brands.find(b => b.id === brandSelect.value);
+      sums.basics.textContent = [brand?.name_en, genderSelect.selectedOptions[0]?.textContent, inStock.checked ? 'متاح' : 'مش متاح'].filter(Boolean).join(' · ');
+      sums.media.textContent = [`${images.length} صور`, descInput.value.trim() ? 'فيه وصف' : null].filter(Boolean).join(' · ');
+      const stock = num(stockInput.value);
+      sums.cost.textContent = stock === null ? 'المخزن مش متتبع' : `${stock} إزايز في المخزن`;
+      sums.families.textContent = families.length ? `${families.length} عائلات` : 'مفيش';
+    }
+    const openFold = el => { const d = el.closest('details'); if (d) d.open = true; };
+
     const form = h('form', { class: 'stack product-form', novalidate: true },
       h('div', { class: 'page-head' },
         h('h1', {}, copyOf ? `نسخة من ${source.name}` : isNew ? 'منتج جديد' : product.name),
         h('a', { href: '#products' }, 'رجوع للمنتجات')),
       preview,
-      h('section', { class: 'panel glass' },
-        h('h2', {}, 'البيانات الأساسية'),
-        h('div', { class: 'form-grid' },
-          field('الاسم بالعربي', nameInput), field('الاسم بالإنجليزي', latinInput), field('البراند', brandSelect), field('المورد', supplierSelect),
-          field('لمين', genderSelect), field('التركيز', concSelect)),
-        h('label', { class: 'check' }, inStock, 'متاح للبيع'),
-      ),
-      mediaPanel,
-      h('section', { class: 'panel glass' },
-        h('h2', {}, 'الأحجام والأسعار'),
+      fold('prices', 'الأحجام والأسعار', true,
         h('p', { class: 'muted' }, 'الحجم المخفي مش بيظهر في المتجر ومحدش يقدر يطلبه، بس بيفضل محفوظ في الطلبات القديمة.'),
         h('table', { class: 'sizes-table' },
           h('thead', {}, h('tr', {}, ['الحجم', 'السعر', 'سعر الخصم', 'الوزن (جم)', 'ظاهر', 'SKU', ''].map(t => h('th', { scope: 'col' }, t)))),
           tbody),
         presetBar,
       ),
-      h('section', { class: 'panel glass' },
-        h('h2', {}, 'التكلفة والربحية'),
+      fold('basics', 'البيانات الأساسية', isNew,
+        h('div', { class: 'form-grid' },
+          field('الاسم بالعربي', nameInput), field('الاسم بالإنجليزي', latinInput), field('البراند', brandSelect), field('المورد', supplierSelect),
+          field('لمين', genderSelect), field('التركيز', concSelect)),
+        h('label', { class: 'check' }, inStock, 'متاح للبيع'),
+      ),
+      fold('media', 'الصور والوصف', false, mediaPanel),
+      fold('cost', 'المخزن والتكلفة', false,
         h('h3', {}, 'الإزايز الكاملة'),
         fullCostBox,
         h('h3', {}, 'الربح لكل حجم'),
         marginBox,
         decantFold,
       ),
-      familyPanel,
+      fold('families', 'العائلات العطرية', false, familyPanel),
       h('div', { class: 'sticky-save glass' }, error, saveBtn),
     );
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
       error.textContent = '';
-      if (!nameInput.value.trim()) { error.textContent = 'اكتب اسم المنتج.'; nameInput.focus(); return; }
+      if (!nameInput.value.trim()) { error.textContent = 'اكتب اسم المنتج.'; openFold(nameInput); nameInput.focus(); return; }
       const problem = validateSizes(sizes);
-      if (problem) { error.textContent = problem; return; }
-      if (Object.values(costs).some(v => num(v) !== null && num(v) < 0)) { error.textContent = 'سعر الشراء ما ينفعش يكون بالسالب.'; return; }
+      if (problem) { error.textContent = problem; openFold(tbody); return; }
+      if (Object.values(costs).some(v => num(v) !== null && num(v) < 0)) { error.textContent = 'سعر الشراء ما ينفعش يكون بالسالب.'; openFold(fullCostBox); return; }
       const stock = num(stockInput.value);
       const days = num(preorderInput.value);
-      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 90)) { error.textContent = 'أيام الطلب المسبق من 1 لـ 90.'; return; }
-      if (stock !== null && !(Number.isInteger(stock) && (stock >= 0 || stockInput.value === String(notes.stock_quantity ?? '')))) { error.textContent = 'عدد الإزايز لازم يكون رقم صحيح.'; return; }
+      if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= 90)) { error.textContent = 'أيام الطلب المسبق من 1 لـ 90.'; openFold(preorderInput); return; }
+      if (stock !== null && !(Number.isInteger(stock) && (stock >= 0 || stockInput.value === String(notes.stock_quantity ?? '')))) { error.textContent = 'عدد الإزايز لازم يكون رقم صحيح.'; openFold(stockInput); return; }
       const brand = brands.find(b => b.id === brandSelect.value);
       saveBtn.disabled = true;
       // Orders change stock and in_stock while the form is open: start from the row as it is now and
@@ -731,11 +744,12 @@
       }
     });
 
-    form.addEventListener('input', drawPreview);
-    form.addEventListener('change', drawPreview);
-    form.addEventListener('click', event => { if (event.target.closest('button[type="button"]')) setTimeout(drawPreview); });
+    const redraw = () => { drawPreview(); drawSums(); };
+    form.addEventListener('input', redraw);
+    form.addEventListener('change', redraw);
+    form.addEventListener('click', event => { if (event.target.closest('button[type="button"]')) setTimeout(redraw); });
     drawGallery();
-    drawPreview();
+    redraw();
     root.append(form);
     drawInventory(decantBox, marginBox, product, isNew, decantFold);
   }

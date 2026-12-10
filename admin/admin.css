@@ -564,6 +564,23 @@ input[type="checkbox"] { width: 24px; min-height: 24px; height: 24px; }
   .product-form > * { grid-column: 1; }
   .product-form > .store-preview { grid-column: 2; grid-row: 2 / span 5; position: sticky; inset-block-start: 16px; }
 }
+/* Product editor: each part folds, the closed one shows a one-line summary. */
+.form-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; list-style: none; }
+.form-fold > summary::-webkit-details-marker { display: none; }
+.form-fold > summary h2 { margin: 0; }
+.form-fold > summary::after { content: ''; margin-inline-start: auto; align-self: center; inline-size: 8px; block-size: 8px; border: solid var(--muted); border-width: 0 0 2px 2px; transform: rotate(-45deg); transition: transform .15s; }
+.form-fold[open] > summary::after { transform: rotate(135deg); }
+.form-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+.fold-sum { color: var(--muted); font-size: .9rem; }
+.form-fold[open] .fold-sum { display: none; }
+.fold-body { margin-block-start: 14px; }
+/* Phones: the store card shrinks to one row (picture, name, price) so the prices sit on the first screen. */
+@media (max-width: 1099px) {
+  .product-form > .store-preview { padding: 10px 12px; }
+  .product-form .preview-card { grid-template-columns: 56px minmax(0, 1fr); justify-items: start; text-align: start; column-gap: 12px; row-gap: 2px; padding: 8px; }
+  .product-form .preview-pic { grid-row: span 4; inline-size: 56px; block-size: 56px; }
+  .product-form .preview-card .chips { justify-content: start; }
+}
 .margins { display: grid; gap: 14px; }
 .margin-key { display: flex; flex-wrap: wrap; gap: 12px; }
 .margin-key span { display: inline-flex; align-items: center; gap: 6px; }

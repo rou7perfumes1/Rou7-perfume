@@ -1201,4 +1201,12 @@ window.RoohAdminEN = {
  "صور (سكرين شوت الرسالة أو صورة العطر عند العميل، لحد 5)": "Photos (a screenshot of the message or the perfume at the customer, up to 5)",
  "صورة من العميل": "Photo from the customer",
  "لحد 5 صور.": "Up to 5 photos.",
+ "{0} أحجام": "{0} sizes",
+ "{0} إزايز في المخزن": "{0} bottles in stock",
+ "{0} صور": "{0} photos",
+ "{0} عائلات": "{0} families",
+ "المخزن مش متتبع": "Stock not tracked",
+ "المخزن والتكلفة": "Stock and cost",
+ "فيه وصف": "Has a description",
+ "مفيش أحجام": "No sizes",
 };
