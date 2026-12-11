@@ -668,6 +668,8 @@
     if (!raw) return '';
     let norm = raw.replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)));
     if (lang === 'en') {
+      const named = window.RoohUtils?.sizeNamesEn?.get(raw);
+      if (named) return named;
       norm = norm
         .replace(/\s*(ملليتر|ملليلتر|مليلتر|مللي|ملي|مل)(?![a-zA-Z\u0600-\u06FF])/gi, 'ml')
         .replace(/\s*(جرام|غم|جم)(?![a-zA-Z\u0600-\u06FF])/gi, 'g')

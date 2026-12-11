@@ -262,9 +262,13 @@ function unpackProduct(p) {
 
 // A gift box (notes.product_type = 'box') lists every piece inside it; index is the piece's place in sizes,
 // -1 when it cannot be bought alone right now (no loose piece or no price).
+// English names of box pieces, by their Arabic label: the label stays the order key, the English is display only.
+const sizeNamesEn = new Map();
+
 function boxInfo(meta, allSizes, p) {
   const sizes = activeSizes(p, allSizes);
   if (meta?.product_type !== 'box') return { sizes, is_box: false, box_items: [] };
+  allSizes.forEach(s => { if (s?.size_en) sizeNamesEn.set(String(s.size).trim(), String(s.size_en).trim()); });
   return { sizes, is_box: true, box_items: allSizes.filter(s => s?.kind === 'piece').map(s => ({ ...s, index: sizes.indexOf(s) })) };
 }
 
@@ -854,6 +858,7 @@ function storePageFromLocation(pathname, search = '') {
 // ──────────────────────────────────────────────
 if (typeof window !== 'undefined') {
   window.RoohUtils = {
+    sizeNamesEn,
     $,
     $$,
     safeOn,
@@ -904,6 +909,7 @@ if (typeof window !== 'undefined') {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    sizeNamesEn,
     escapeHtml,
     sanitizeMediaUrl,
     sanitizeCsvCell,
