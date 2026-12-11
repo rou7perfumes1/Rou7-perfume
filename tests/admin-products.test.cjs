@@ -174,3 +174,23 @@ test('productActivity counts units sold and visitor sessions per perfume; daysLe
   assert.equal(daysLeft(0, 12), null);
   assert.equal(daysLeft(5, 0), null);
 });
+
+test('box products: one whole-box row first, pieces may have no price, product_type saved', () => {
+  const box = { size: 'البوكس كامل', kind: 'box', price: '3000' };
+  const piece = { size: 'مون 20 مل', kind: 'piece', price: '' };
+  assert.equal(validateSizes([box, piece], true), '');
+  assert.match(validateSizes([piece], true), /سطر واحد/);
+  assert.match(validateSizes([box], true), /قطعة واحدة/);
+  assert.match(validateSizes([box, { ...piece, sale_price: '100' }], true), /مالهاش سعر/);
+  assert.match(validateSizes([{ size: 'x', price: '' }]), /أكبر من صفر/, 'a perfume size still needs a price');
+  const body = buildProductPayload({ notes: {}, implicitSizes: false, sizes: [piece, box],
+    form: { name: 'بوكس', category: 'unisex', in_stock: true, product_type: 'box' } });
+  const notes = JSON.parse(body.notes);
+  assert.equal(notes.product_type, 'box');
+  assert.deepEqual(notes.sizes.map(s => s.kind), ['box', 'piece']);
+  assert.equal(body.price, 3000);
+  assert.equal(notes.sizes[1].price, null);
+  const back = JSON.parse(buildProductPayload({ notes, implicitSizes: false, sizes: [{ size: '100 مل', price: '900' }],
+    form: { name: 'عطر', category: 'unisex', in_stock: true, product_type: 'perfume' } }).notes);
+  assert.equal(back.product_type, undefined);
+});

@@ -438,6 +438,40 @@ body.light .pdp-inspired-card {
   outline-offset: 2px;
 }
 
+/* Gift box: the pieces inside, each bought alone once a box is opened */
+.pdp-box-items { margin-bottom: 26px; }
+.pdp-box-items[hidden] { display: none; }
+.pdp-box-items .pdp-size-label { margin: 0 0 10px; }
+.pdp-box-note { margin: 0 0 10px; font-size: 14px; color: var(--color-secondary); }
+.pdp-box-items ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pdp-box-items li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 8px 8px 14px;
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-dark);
+  border-radius: 8px;
+}
+.pdp-box-name { flex: 1 1 auto; min-width: 0; font-size: 16px; color: var(--color-secondary-dark); }
+.pdp-box-price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.pdp-box-off { font-size: 13px; color: var(--color-secondary); white-space: nowrap; }
+.pdp-box-buy {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1.2px solid var(--color-secondary-dark);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-secondary-dark);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pdp-box-buy:hover { background: var(--color-secondary-dark); color: var(--color-primary-light); }
+.pdp-box-buy:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
 .pdp-size-btn-priced {
   flex-direction: column;
   min-height: 50px;

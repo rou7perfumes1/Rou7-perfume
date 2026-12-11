@@ -229,3 +229,20 @@ test('metaContentId sends the size variant id and falls back to the product id',
   assert.equal(metaContentId({ id: 'p2' }, '10 مل'), 'p2', 'old catalog without variants');
   assert.equal(metaContentId(undefined, ''), '');
 });
+
+test('gift box: pieces listed inside, only active ones buyable, sealed count not used by the store', () => {
+  const { unpackProduct } = require('../utils.js');
+  const sizes = [
+    { size: 'البوكس كامل', price: 3000, kind: 'box' },
+    { size: 'مون 20 مل', price: 700, kind: 'piece' },
+    { size: 'عينة 5 مل', price: null, kind: 'piece' },
+  ];
+  const p = { id: 'b1', notes: JSON.stringify({ product_type: 'box', stock_quantity: 0, sizes }),
+    variants: [{ label: 'مون 20 مل' }] };
+  const d = unpackProduct(p);
+  assert.equal(d.is_box, true);
+  assert.equal(d.stock_quantity, '');
+  assert.deepEqual(d.sizes.map(s => s.size), ['مون 20 مل']);
+  assert.deepEqual(d.box_items.map(i => [i.size, i.index]), [['مون 20 مل', 0], ['عينة 5 مل', -1]]);
+  assert.equal(unpackProduct({ notes: JSON.stringify({ sizes }) }).is_box, false);
+});

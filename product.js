@@ -352,10 +352,10 @@
       discount_badge:   p.discount_badge || meta.discount_badge || '',
       brand:        p.brand || meta.brand || '',
       preorder_days: Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
-      stock_quantity: p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
+      stock_quantity: meta.product_type === 'box' ? '' : p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
       images:       Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
       // same hidden-size filter as utils.js unpackProduct, so size indexes match computeProductPrice
-      sizes:        activeSizes(p, Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) && meta.sizes.length ? meta.sizes : []))
+      ...boxInfo(meta, Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) && meta.sizes.length ? meta.sizes : []), p)
     };
   }
 
@@ -682,6 +682,32 @@
     return norm.trim();
   }
 
+  // A gift box: what is inside it, and the pieces that can be bought alone right now (from an opened box).
+  function renderPdpBoxItems(product, d) {
+    let box = $('#pdpBoxItems');
+    if (!d.is_box || !d.box_items.length) {
+      if (box) box.hidden = true;
+      return;
+    }
+    if (!box) {
+      box = document.createElement('section');
+      box.id = 'pdpBoxItems';
+      box.className = 'pdp-box-items';
+      $('#pdpSizeSection').after(box);
+    }
+    const ar = currentLang === 'ar';
+    box.hidden = false;
+    box.innerHTML = `<h3 class="pdp-size-label">${ar ? 'جوه البوكس' : 'Inside the box'}</h3>
+      ${d.sizes[0]?.kind === 'box' ? '' : `<p class="pdp-box-note">${ar ? 'البوكسات المقفولة خلصت، بس تقدر تشتري القطع لوحدها.' : 'Sealed boxes are sold out, but you can buy the pieces alone.'}</p>`}
+      <ul>${d.box_items.map(item => `<li>
+        <span class="pdp-box-name">${escapeHtml(localizeSizeLabel(item.size, currentLang))}</span>
+        ${item.index >= 0
+          ? `<span class="pdp-box-price">${escapeHtml(money(computeProductPrice(product, campaignSettings, item.index).price))}</span>
+             <button type="button" class="pdp-box-buy" data-piece-idx="${item.index}">${ar ? 'اشتريها لوحدها' : 'Buy alone'}</button>`
+          : `<span class="pdp-box-off">${ar ? 'مش متاحة لوحدها' : 'Not sold alone'}</span>`}
+      </li>`).join('')}</ul>`;
+  }
+
   function renderPdpSizeSelector(product, d) {
     const sizeSection = $('#pdpSizeSection');
     const sizeOptions = $('#pdpSizeOptions');
@@ -690,6 +716,15 @@
     if (decantNote) {
       decantNote.hidden = decantKind(d.sizes) !== 'only';
       decantNote.textContent = currentLang === 'ar' ? 'تقسيمات فقط' : 'Decants only';
+    }
+
+    renderPdpBoxItems(product, d);
+    if (d.is_box) {
+      // A box has one size, the whole box (first while it can be bought); its pieces are listed below.
+      sizeSection.hidden = true;
+      sizeOptions.innerHTML = '';
+      currentSelectedSizeIndex = 0;
+      return;
     }
 
     if (Array.isArray(d.sizes) && d.sizes.length > 0) {
@@ -922,19 +957,22 @@
     const pdpAddBagBtn = $('#pdpAddBagBtn');
     const smAddBtn = $('#smAddBtn');
     const directOrder = $('#pdpWaBtn');
-    if (directOrder) directOrder.hidden = isOutOfStock;
-    if (isOutOfStock) {
+    // Sealed boxes sold out: only the pieces below can be bought.
+    const boxGone = !isOutOfStock && d.is_box && d.sizes[0]?.kind !== 'box';
+    const outLabel = boxGone ? (currentLang === 'ar' ? 'البوكس كامل خلص' : 'Whole box sold out') : (currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock');
+    if (directOrder) directOrder.hidden = isOutOfStock || boxGone;
+    if (isOutOfStock || boxGone) {
       if (pdpAddBagBtn) {
         pdpAddBagBtn.disabled = true;
         pdpAddBagBtn.style.opacity = '0.65';
         pdpAddBagBtn.style.cursor = 'not-allowed';
-        pdpAddBagBtn.innerHTML = `<span>${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'}</span> <span>✕</span>`;
+        pdpAddBagBtn.innerHTML = `<span>${outLabel}</span> <span>✕</span>`;
       }
       if (smAddBtn) {
         smAddBtn.disabled = true;
         smAddBtn.style.opacity = '0.65';
         smAddBtn.style.cursor = 'not-allowed';
-        smAddBtn.innerHTML = `<span>${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'}</span> <span>✕</span>`;
+        smAddBtn.innerHTML = `<span>${outLabel}</span> <span>✕</span>`;
       }
     } else {
       if (pdpAddBagBtn) {
@@ -1702,6 +1740,16 @@
         b.setAttribute('aria-checked', isAct);
       });
       updatePdpPricing();
+    });
+
+    // 5.2 A box piece bought alone: added as its own size, then the page goes back to the whole box.
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('[data-piece-idx]');
+      if (!btn || !currentProduct) return;
+      const keep = currentSelectedSizeIndex;
+      currentSelectedSizeIndex = Number(btn.dataset.pieceIdx);
+      addToCart(currentProduct, 1);
+      currentSelectedSizeIndex = keep;
     });
 
     // 6. Add to Bag button

@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const FULL = 'إزازة كاملة';
+  const BOX = 'البوكس كامل';
   const PRESET_ML = [5, 10, 30, 50];
 
   function parseNotes(raw) {
@@ -20,8 +21,13 @@
     return text === '' || !Number.isFinite(n) ? null : n;
   }
 
-  function validateSizes(sizes) {
+  // A box has exactly one "whole box" row and at least one piece; a piece with no price is not sold alone.
+  function validateSizes(sizes, isBox = false) {
     if (!sizes.length) return 'لازم يكون فيه حجم واحد على الأقل.';
+    if (isBox) {
+      if (sizes.filter(s => sizeKind(s) === 'box').length !== 1) return 'البوكس لازم يكون فيه سطر واحد بس "البوكس كامل".';
+      if (!sizes.some(s => sizeKind(s) === 'piece')) return 'ضيف قطعة واحدة على الأقل جوه البوكس.';
+    }
     const seen = new Set();
     for (const s of sizes) {
       const label = String(s.size || '').trim();
@@ -29,6 +35,10 @@
       if (seen.has(label)) return `الحجم "${label}" متكرر.`;
       seen.add(label);
       const price = num(s.price);
+      if (isBox && sizeKind(s) === 'piece' && price === null) {
+        if (num(s.sale_price) !== null) return `"${label}" مالهاش سعر، فمينفعش يبقى ليها سعر خصم.`;
+        continue;
+      }
       if (!(price > 0)) return `سعر "${label}" لازم يكون أكبر من صفر.`;
       const sale = num(s.sale_price);
       if (sale !== null && !(sale > 0 && sale < price)) return `سعر الخصم في "${label}" لازم يكون أقل من السعر.`;
@@ -40,7 +50,7 @@
 
   // Same rule as the database (rou7_sync_product_variants): 5/10/30/50 ml are decants unless the entry says otherwise.
   function sizeKind(entry) {
-    if (entry.kind === 'decant' || entry.kind === 'full') return entry.kind;
+    if (['decant', 'full', 'box', 'piece'].includes(entry.kind)) return entry.kind;
     const digits = String(entry.size || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
     const ml = Number((digits.match(/\d+(?:\.\d+)?/) || [])[0]);
     return PRESET_ML.includes(ml) ? 'decant' : 'full';
@@ -55,6 +65,11 @@
     const families = (form.families || []).map(v => String(v).trim()).filter(Boolean);
     next.accords = families.join(', ');
     next.main_accord = families[0] || '';
+    // A box: notes.product_type = 'box', and its "whole box" row first (the store's default size and products.price).
+    if (form.product_type !== undefined) {
+      if (form.product_type === 'box') next.product_type = 'box'; else delete next.product_type;
+    }
+    if (next.product_type === 'box') sizes = [...sizes].sort((a, b) => (sizeKind(b) === 'box') - (sizeKind(a) === 'box'));
     let price;
     if (implicitSizes && sizes.length === 1 && String(sizes[0].size).trim() === FULL) {
       // A product that never had a size list keeps its single price on the product row.
@@ -238,7 +253,7 @@
   const CONCENTRATIONS = [['', 'غير محدد'], ['edc', 'EDC'], ['edt', 'EDT'], ['edp', 'EDP'], ['parfum', 'Parfum'], ['extrait', 'Extrait'], ['oil', 'زيت']];
   const GENDERS = [['men', 'رجالي'], ['women', 'حريمي'], ['unisex', 'للجنسين']];
   const SELECT = 'id,name,latin,price,category,image_url,in_stock,notes,brand_id,supplier_id,concentration,family,sort_order,created_at,'
-    + 'product_variants(id,label,size_ml,kind,price,sale_price,sku,status,weight_g,meta_content_id,sort_order),product_categories(category_id)';
+    + 'product_variants(id,label,size_ml,kind,price,sale_price,sku,status,weight_g,meta_content_id,sort_order,loose_qty),product_categories(category_id)';
 
   const options = (pairs, selected) => pairs.map(([value, label]) => h('option', { value, selected: value === selected }, label));
   const liveVariants = p => (p.product_variants || []).filter(v => v.status !== 'archived').sort((a, b) => a.sort_order - b.sort_order);
@@ -264,7 +279,10 @@
     for (const b of bottles) mlLeft.set(b.product_id, (mlLeft.get(b.product_id) || 0) + Number(b.remaining_ml || 0));
     for (const p of rows) p.check = completeness(p, withBottles);
     const search = h('input', { type: 'search', placeholder: 'دوّر بالاسم العربي أو الإنجليزي', 'aria-label': 'بحث في المنتجات' });
+    const isBoxRow = p => parseNotes(p.notes).product_type === 'box';
     const FILTERS = [['all', 'الكل', () => true],
+      ['perfumes', 'عطور', p => !isBoxRow(p)],
+      ['boxes', 'بوكسات', isBoxRow],
       ['untracked', 'مش متتبع في المخزون', p => !hasTrackedStock(p, withBottles)],
       ['image', 'من غير صورة', p => p.check.missing.includes('image')],
       ['cost', 'من غير تكلفة', p => p.check.missing.includes('cost')],
@@ -382,7 +400,8 @@
             costInfo.cost !== null ? h('span', { class: 'pill' }, `شراء ${money(costInfo.cost)}`) : null,
             costInfo.profit !== null ? h('span', { class: `pill ${costInfo.profit >= 0 ? 'delivered' : 'off'}` },
               costInfo.profit >= 0 ? `ربح ${money(costInfo.profit)}` : `خسارة ${money(-costInfo.profit)}`) : null,
-            p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null),
+            p.in_stock === false ? h('span', { class: 'pill off' }, 'مش متاح') : null,
+            parseNotes(p.notes).product_type === 'box' ? h('span', { class: 'pill' }, 'بوكس') : null),
           p.check ? completeBar(p.check) : null)),
       statsBox(p, activity, ml)),
       h('div', { class: 'product-card-actions' },
@@ -548,7 +567,50 @@
     const stockInput = h('input', { type: 'number', ...(Number(notes.stock_quantity) < 0 ? {} : { min: '0' }), step: '1', value: notes.stock_quantity ?? '', placeholder: 'مش متتبع', 'aria-label': 'عدد الإزايز الكاملة في المخزن' });
     const preorderInput = h('input', { type: 'number', min: '1', max: '90', step: '1', value: notes.preorder_days ?? '', placeholder: 'مقفول' });
     const fullCostBox = h('div', { class: 'form-grid' });
+    // A box: one sealed-box row plus its pieces. Pieces are sold alone only after a box is opened.
+    const typeSelect = h('select', { 'aria-label': 'نوع المنتج' },
+      h('option', { value: 'perfume', selected: notes.product_type !== 'box' }, 'عطر (إزازة واحدة بأحجامها)'),
+      h('option', { value: 'box', selected: notes.product_type === 'box' }, 'بوكس فيه كذا عطر'));
+    const isBox = () => typeSelect.value === 'box';
+    typeSelect.addEventListener('change', () => {
+      sizes.forEach((s, i) => {
+        const k = sizeKind(s);
+        if (isBox()) s.kind = k === 'box' || k === 'piece' ? k : (i === 0 ? 'box' : 'piece');
+        else if (k === 'box') s.kind = 'full';
+        else if (k === 'piece') delete s.kind;
+      });
+      drawSizes();
+    });
+    const stockHead = h('h3');
+    const hiddenHint = h('p', { class: 'muted' }, 'الحجم المخفي مش بيظهر في المتجر ومحدش يقدر يطلبه، بس بيفضل محفوظ في الطلبات القديمة.');
+    const openBoxBtn = h('button', { class: 'btn small', type: 'button' }, 'فتح بوكس');
+    openBoxBtn.addEventListener('click', async () => {
+      if (!window.confirm('هتفتح بوكس واحد: البوكسات المقفولة تقل واحد، وكل قطعة جوه تزيد واحدة متفكّكة. متأكد؟')) return;
+      openBoxBtn.disabled = true;
+      try {
+        const r = await rpc('rooh_admin_open_box', { p_product_id: id });
+        toast(`اتفتح بوكس. فاضل ${r.stock} مقفول.`);
+        window.RoohAdmin.route();
+      } catch (e) {
+        toast(/NO_SEALED_BOX/.test(e.message) ? 'مفيش بوكسات مقفولة في المخزن.'
+          : /NO_PIECES|NOT_A_BOX/.test(e.message) ? 'احفظ البوكس بقطعه الأول، وبعدين افتحه.' : e.message, 'error');
+        openBoxBtn.disabled = false;
+      }
+    });
     function drawCosts() {
+      decantFold.hidden = isBox();
+      hiddenHint.hidden = isBox();
+      stockHead.textContent = isBox() ? 'البوكسات المقفولة' : 'الإزايز الكاملة';
+      stockInput.setAttribute('aria-label', isBox() ? 'عدد البوكسات المقفولة' : 'عدد الإزايز الكاملة في المخزن');
+      if (isBox()) {
+        fullCostBox.replaceChildren(
+          h('label', {}, 'عدد البوكسات المقفولة', stockInput),
+          notes.product_type === 'box' && !isNew && !copyOf ? h('div', { class: 'stack' }, openBoxBtn,
+            h('span', { class: 'muted small' }, 'افتح بوكس لما تحب تبيع اللي جواه بالقطعة.')) : '',
+          h('p', { class: 'muted small' }, 'القطعة بتتباع لوحدها بس بعد ما تفتح بوكس، ولو ليها سعر. القطعة اللي من غير سعر بتظهر جوه البوكس بس.'),
+        );
+        return;
+      }
       fullCostBox.replaceChildren(
         h('label', {}, 'عدد الإزايز الكاملة في المخزن', stockInput),
         h('label', {}, 'طلب مسبق: الإزازة توصل خلال كام يوم', preorderInput),
@@ -574,8 +636,10 @@
       const full = sizeKind(s) !== 'decant';
       const m = marginOf.get(label);
       if (full) {
+        const piece = sizeKind(s) === 'piece';
         return h('div', { class: 'cost-cell' }, h('input', {
-          type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '', placeholder: 'سعر الشراء',
+          type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: costs[label] ?? '',
+          placeholder: piece ? (m ? `تلقائي ${money(m.ml_cost)}` : 'نصيب من البوكس') : 'سعر الشراء',
           'aria-label': `سعر شراء ${label}`, 'data-cost-for': label,
           oninput: event => { costs[String(s.size).trim()] = event.target.value; },
         }), m && Number(m.packaging_cost) > 0 ? h('div', { class: 'muted small' }, `+ تغليف ${money(m.packaging_cost)}`) : '');
@@ -596,13 +660,17 @@
           h('td', { 'data-label': 'الحجم' }, h('div', { class: 'stack size-cell' },
             h('input', { value: s.size, 'aria-label': 'اسم الحجم', oninput: bind('size'), onchange: drawPresets }),
             h('select', { 'aria-label': `نوع ${s.size}`, onchange: event => { s.kind = event.target.value; drawSizes(); } },
-              h('option', { value: 'full', selected: sizeKind(s) === 'full' }, 'إزازة كاملة'),
-              h('option', { value: 'decant', selected: sizeKind(s) === 'decant' }, 'تقسيمة')))),
-          h('td', { 'data-label': 'السعر' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.price ?? '', 'aria-label': 'السعر', oninput: bind('price') })),
+              (isBox() ? [['box', 'البوكس كامل'], ['piece', 'قطعة جوه البوكس']] : [['full', 'إزازة كاملة'], ['decant', 'تقسيمة']])
+                .map(([value, text]) => h('option', { value, selected: sizeKind(s) === value }, text))))),
+          h('td', { 'data-label': 'السعر' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.price ?? '', 'aria-label': 'السعر', oninput: bind('price'),
+            ...(sizeKind(s) === 'piece' ? { placeholder: 'مش لوحدها' } : {}) })),
           h('td', { 'data-label': 'سعر الخصم' }, h('input', { type: 'number', min: '1', step: '1', inputmode: 'decimal', value: s.sale_price ?? '', placeholder: '—', 'aria-label': 'سعر الخصم', oninput: bind('sale_price') })),
           h('td', { 'data-label': 'التكلفة' }, costCell(s)),
           h('td', { 'data-label': 'الوزن (جم)' }, h('input', { type: 'number', min: '1', step: '1', value: s.weight_g ?? '', placeholder: '—', 'aria-label': 'الوزن بالجرام', oninput: bind('weight_g') })),
-          h('td', { 'data-label': 'ظاهر' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.hidden, onchange: bind('hidden') }), 'ظاهر في المتجر')),
+          h('td', { 'data-label': 'ظاهر' }, isBox()
+            // A box's rows show and hide themselves with the stock.
+            ? h('span', { class: 'muted small' }, sizeKind(s) === 'piece' ? `متفكّك ${variant?.loose_qty ?? 0}` : 'حسب المخزن')
+            : h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.hidden, onchange: bind('hidden') }), 'ظاهر في المتجر')),
           h('td', { 'data-label': 'SKU' }, h('span', { class: 'sku' }, variant?.sku || 'جديد')),
           h('td', {}, h('button', {
             class: 'btn small ghost danger', type: 'button', 'aria-label': `حذف ${s.size}`,
@@ -616,11 +684,18 @@
 
     function drawPresets() {
       const labels = new Set(sizes.map(s => String(s.size).trim()));
+      if (isBox()) {
+        presetBar.replaceChildren(
+          sizes.some(s => sizeKind(s) === 'box') ? '' : h('button', { class: 'btn small', type: 'button', onclick: () => { sizes.unshift({ size: BOX, kind: 'box', price: '', sale_price: '', hidden: false, weight_g: '' }); drawSizes(); } }, `+ ${BOX}`),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { sizes.push({ size: '', kind: 'piece', price: '', sale_price: '', hidden: false, weight_g: '' }); drawSizes(); } }, '+ قطعة جوه البوكس'),
+        );
+        return;
+      }
       presetBar.replaceChildren(
         ...PRESET_ML.filter(ml => !labels.has(`${ml} مل`)).map(ml => h('button', {
           class: 'btn small', type: 'button', onclick: () => { sizes.push({ size: `${ml} مل`, price: '', sale_price: '', hidden: false, weight_g: '' }); drawSizes(); },
         }, `+ ${ml} مل`)),
-        !labels.has(FULL) ? h('button', { class: 'btn small', type: 'button', onclick: () => { sizes.push({ size: FULL, price: '', sale_price: '', hidden: false, weight_g: '' }); drawSizes(); } }, `+ ${FULL}`) : null,
+        !labels.has(FULL) ? h('button', { class: 'btn small', type: 'button', onclick: () => { sizes.push({ size: FULL, price: '', sale_price: '', hidden: false, weight_g: '' }); drawSizes(); } }, `+ ${FULL}`) : '',
         h('button', { class: 'btn small', type: 'button', onclick: () => { sizes.push({ size: '', price: '', sale_price: '', hidden: false, weight_g: '' }); drawSizes(); } }, '+ حجم تاني'),
       );
     }
@@ -630,7 +705,9 @@
     const preview = h('aside', { class: 'store-preview panel glass', 'aria-label': 'معاينة الكارت في المتجر' });
     function drawPreview() {
       const previewSrc = imageUrl(images[0]);
-      const shown = sizes.filter(s => !s.hidden && String(s.size).trim());
+      // A box shows as the whole box; its pieces are counted, not listed as sizes.
+      const pieces = isBox() ? sizes.filter(s => sizeKind(s) === 'piece' && String(s.size).trim()).length : 0;
+      const shown = sizes.filter(s => !s.hidden && String(s.size).trim() && !(isBox() && sizeKind(s) === 'piece'));
       const prices = shown.map(s => num(s.sale_price) || num(s.price)).filter(n => n > 0);
       const sale = shown.some(s => num(s.sale_price) > 0);
       preview.replaceChildren(
@@ -641,7 +718,7 @@
           latinInput.value.trim() ? h('span', { class: 'muted small', dir: 'ltr' }, latinInput.value.trim()) : null,
           h('span', { class: 'preview-price' }, prices.length ? (prices.length > 1 ? `من ${money(Math.min(...prices))}` : money(prices[0])) : '—',
             sale ? h('span', { class: 'pill warn' }, 'خصم') : null),
-          h('span', { class: 'chips' }, shown.map(s => h('span', { class: 'chip' }, String(s.size).trim()))),
+          h('span', { class: 'chips' }, isBox() ? h('span', { class: 'chip' }, `بوكس · ${pieces} قطع`) : shown.map(s => h('span', { class: 'chip' }, String(s.size).trim()))),
           inStock.checked ? null : h('span', { class: 'pill off' }, 'مش متاح')));
     }
 
@@ -651,14 +728,16 @@
     const fold = (key, title, open, ...kids) => h('details', { class: 'panel glass form-fold', open },
       h('summary', {}, h('h2', {}, title), sums[key]), h('div', { class: 'stack fold-body' }, kids));
     function drawSums() {
-      const shown = sizes.filter(s => !s.hidden && String(s.size).trim());
+      // A box shows as the whole box; its pieces are counted, not listed as sizes.
+      const pieces = isBox() ? sizes.filter(s => sizeKind(s) === 'piece' && String(s.size).trim()).length : 0;
+      const shown = sizes.filter(s => !s.hidden && String(s.size).trim() && !(isBox() && sizeKind(s) === 'piece'));
       const low = Math.min(...shown.map(s => num(s.sale_price) || num(s.price)).filter(n => n > 0));
       const brand = brands.find(b => b.id === brandSelect.value);
       sums.basics.textContent = [brand?.name_en, genderSelect.selectedOptions[0]?.textContent, inStock.checked ? 'متاح' : 'مش متاح'].filter(Boolean).join(' · ');
       sums.media.textContent = [images.length === 1 ? 'صورة واحدة' : `${images.length} صور`, descInput.value.trim() ? 'فيه وصف' : null].filter(Boolean).join(' · ');
       const stock = num(stockInput.value);
-      sums.prices.textContent = [shown.length === 1 ? 'حجم واحد' : shown.length ? `${shown.length} أحجام` : 'مفيش أحجام', Number.isFinite(low) ? `من ${money(low)}` : null,
-        stock === null ? 'المخزن مش متتبع' : `${stock} إزايز في المخزن`].filter(Boolean).join(' · ');
+      sums.prices.textContent = [isBox() ? `بوكس · ${pieces} قطع` : shown.length === 1 ? 'حجم واحد' : shown.length ? `${shown.length} أحجام` : 'مفيش أحجام', Number.isFinite(low) ? `من ${money(low)}` : null,
+        stock === null ? 'المخزن مش متتبع' : isBox() ? `${stock} بوكس مقفول` : `${stock} إزايز في المخزن`].filter(Boolean).join(' · ');
       sums.families.textContent = families.length ? `${families.length} عائلات` : 'مفيش';
     }
     const openFold = el => { const d = el.closest('details'); if (d) d.open = true; };
@@ -669,12 +748,13 @@
         h('a', { href: '#products' }, 'رجوع للمنتجات')),
       preview,
       fold('prices', 'الأحجام والأسعار والمخزن', true,
-        h('p', { class: 'muted' }, 'الحجم المخفي مش بيظهر في المتجر ومحدش يقدر يطلبه، بس بيفضل محفوظ في الطلبات القديمة.'),
+        h('label', { class: 'product-type' }, 'نوع المنتج', typeSelect),
+        hiddenHint,
         h('table', { class: 'sizes-table' },
           h('thead', {}, h('tr', {}, ['الحجم', 'السعر', 'سعر الخصم', 'التكلفة', 'الوزن (جم)', 'ظاهر', 'SKU', ''].map(t => h('th', { scope: 'col' }, t)))),
           tbody),
         presetBar,
-        h('h3', {}, 'الإزايز الكاملة'),
+        stockHead,
         fullCostBox,
         h('h3', {}, 'الربح لكل حجم'),
         marginBox,
@@ -695,7 +775,7 @@
       event.preventDefault();
       error.textContent = '';
       if (!nameInput.value.trim()) { error.textContent = 'اكتب اسم المنتج.'; openFold(nameInput); nameInput.focus(); return; }
-      const problem = validateSizes(sizes);
+      const problem = validateSizes(sizes, isBox());
       if (problem) { error.textContent = problem; openFold(tbody); return; }
       if (Object.values(costs).some(v => num(v) !== null && num(v) < 0)) { error.textContent = 'سعر الشراء ما ينفعش يكون بالسالب.'; openFold(fullCostBox); return; }
       const stock = num(stockInput.value);
@@ -725,7 +805,7 @@
             ? (preorderOn || (num(stockChanged ? stockInput.value : current.notes.stock_quantity) ?? 1) > 0)
             : (inStockChanged ? inStock.checked : current.in_stock),
           preorder_days: preorderInput.value,
-          concentration: concSelect.value, families, costs, stock_quantity: stockChanged ? stockInput.value : undefined,
+          concentration: concSelect.value, families, costs, product_type: typeSelect.value, stock_quantity: stockChanged ? stockInput.value : undefined,
           brand: brandSelect.value === initialBrand ? undefined : (brand?.name_en || ''),
           images: [...images], desc: descInput.value,
           top_notes: noteInputs.top_notes.value, middle_notes: noteInputs.middle_notes.value, base_notes: noteInputs.base_notes.value,
@@ -741,7 +821,8 @@
         const fresh = await api(`product_variants?select=id,label,status,weight_g&product_id=eq.${pid}&status=neq.archived`);
         for (const s of sizes) {
           const variant = fresh.find(v => v.label.trim() === String(s.size).trim());
-          const status = s.hidden ? 'hidden' : 'active';
+          // A box's rows: the database sets show/hide from the stock, only the weight is saved here.
+          const status = isBox() ? variant?.status : (s.hidden ? 'hidden' : 'active');
           const weight = num(s.weight_g);
           if (variant && (variant.status !== status || (variant.weight_g ?? null) !== weight)) {
             await api(`product_variants?id=eq.${variant.id}`, { method: 'PATCH', body: { status, weight_g: weight } });

@@ -251,12 +251,21 @@ function unpackProduct(p) {
     sale_price:   p.sale_price !== undefined && p.sale_price !== null ? p.sale_price : (meta.sale_price !== undefined ? meta.sale_price : ''),
     discount_percent: p.discount_percent || meta.discount_percent || '',
     discount_badge:   p.discount_badge || meta.discount_badge || '',
-    stock_quantity:   p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
+    // A box's sealed count is checked by the database (its box size hides at zero), so pieces stay buyable.
+    stock_quantity:   meta.product_type === 'box' ? '' : p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
     preorder_days:    Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
     in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
     images:           Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
-    sizes:            activeSizes(p, Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) ? meta.sizes : []))
+    ...boxInfo(meta, Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) ? meta.sizes : []), p)
   };
+}
+
+// A gift box (notes.product_type = 'box') lists every piece inside it; index is the piece's place in sizes,
+// -1 when it cannot be bought alone right now (no loose piece or no price).
+function boxInfo(meta, allSizes, p) {
+  const sizes = activeSizes(p, allSizes);
+  if (meta?.product_type !== 'box') return { sizes, is_box: false, box_items: [] };
+  return { sizes, is_box: true, box_items: allSizes.filter(s => s?.kind === 'piece').map(s => ({ ...s, index: sizes.indexOf(s) })) };
 }
 
 function productVariantVolume(value) {
@@ -795,6 +804,7 @@ if (typeof module !== 'undefined' && module.exports) {
     sanitizeMediaUrl,
     sanitizeCsvCell,
     unpackProduct,
+    boxInfo,
     resolveSpotlightTargetId,
     resolveHeroProducts,
     validateProductVariants,

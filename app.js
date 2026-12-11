@@ -117,6 +117,9 @@
     checkout_bosta_tracking: 'رقم تتبع بوسطة',
     filter_unisex: 'للجنسين',
     filter_decants: 'تقسيمات',
+    filter_boxes: 'بوكسات',
+    box_pieces: n => `بوكس · ${n} قطع`,
+    box_pieces_only: 'اشتري القطع',
     decants_only: 'تقسيمات فقط',
       quick_add: 'أضف إلى السلة',
       variant_choose_size: 'اختار الحجم',
@@ -308,6 +311,9 @@
     checkout_bosta_tracking: 'Bosta tracking number',
     filter_unisex: 'Unisex',
     filter_decants: 'Decants',
+    filter_boxes: 'Boxes',
+    box_pieces: n => `Box · ${n} pieces`,
+    box_pieces_only: 'Buy the pieces',
     decants_only: 'Decants only',
       quick_add: 'Add to bag',
       variant_choose_size: 'Choose size',
@@ -670,7 +676,7 @@
   } catch (_) {}
   const shopParams = new URLSearchParams(location.search);
   const requestedCategory = storePage === 'shop' ? shopParams.get('category') : null;
-  let activeFilter = ['men', 'women', 'unisex', 'decants'].includes(requestedCategory) ? requestedCategory : 'all';
+  let activeFilter = ['men', 'women', 'unisex', 'decants', 'boxes'].includes(requestedCategory) ? requestedCategory : 'all';
   let activeBrand = storePage === 'shop' ? (shopParams.get('brand') || '').trim().slice(0, 180) || 'all' : 'all';
   let query = (shopParams.get('q') || '').slice(0, 120);
   // Extra shop filters, kept in the URL (?cat=&family=&type=&size=&price=) so a category page has its own link.
@@ -2854,10 +2860,12 @@
       sale_price:   p.sale_price !== undefined && p.sale_price !== null ? p.sale_price : (meta.sale_price !== undefined ? meta.sale_price : ''),
       discount_percent: p.discount_percent || meta.discount_percent || '',
       discount_badge:   p.discount_badge || meta.discount_badge || '',
-      stock_quantity:   p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
+      // A box's sealed count is checked by the database (its box size hides at zero), so pieces stay buyable.
+      stock_quantity:   meta.product_type === 'box' ? '' : p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
       preorder_days: Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
       in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
-      sizes:            Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) && meta.sizes.length ? meta.sizes : [])
+      // same hidden-size filter as utils.js unpackProduct, so size indexes match computeProductPrice
+      ...boxInfo(meta, Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (Array.isArray(meta.sizes) && meta.sizes.length ? meta.sizes : []), p)
     };
   }
 
@@ -3454,6 +3462,10 @@
   }
 
   function fragranceCount(count) {
+    if (activeFilter === 'boxes') {
+      if (currentLang !== 'ar') return `${count} ${count === 1 ? 'box' : 'boxes'}`;
+      return count === 1 ? 'بوكس واحد' : count === 2 ? 'بوكسين' : `${arabicDigits(count)} بوكسات`;
+    }
     if (currentLang !== 'ar') return `${count} ${count === 1 ? 'fragrance' : 'fragrances'}`;
     if (count === 1) return 'عطر واحد';
     if (count === 2) return 'عطرين';
@@ -3503,6 +3515,8 @@
     }
 
     let visible = catalog.filter(product => {
+      // Gift boxes live under their own filter; a search in "all" still finds them.
+      if (!(query && activeFilter === 'all') && (activeFilter === 'boxes') !== unpackProduct(product).is_box) return false;
       const pCat = (product.category || 'unisex').toLowerCase();
       const normCat = (pCat === 'gifts' || pCat.includes('هد') || pCat.includes('gift') || pCat.includes('box') || pCat.includes('بوكس')) ? 'gifts'
         : (pCat === 'women' || pCat.includes('نسائ') || pCat.includes('her')) ? 'women'
@@ -3592,8 +3606,9 @@
 
           const quickAddBtnHtml = isOutOfStock
             ? `<button class="quick-add disabled" type="button" disabled style="opacity: 0.65; cursor: not-allowed; background: rgba(0,0,0,0.6);">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'} <span>✕</span></button>`
-            : d.sizes.length > 1
-              ? `<a class="quick-add" href="product.html?id=${encodeURIComponent(product.id)}#pdpSizeSection">${t.variant_choose_size}</a>`
+            // a box sells its whole box from the card; once sealed boxes run out, its pieces are on the product page
+            : (d.is_box ? d.sizes[0]?.kind !== 'box' : d.sizes.length > 1)
+              ? `<a class="quick-add" href="product.html?id=${encodeURIComponent(product.id)}#pdpSizeSection">${d.is_box ? t.box_pieces_only : t.variant_choose_size}</a>`
               : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>+</span></button>`;
 
           // Mood match indicator
@@ -3622,7 +3637,7 @@
                 ${priceHtml}
               </div>
               ${isOutOfStock ? '' : `<button type="button" class="coupon-chip" data-coupon-price="${Number(pricing.price) || 0}" hidden></button>`}
-              ${decantKind(d.sizes) === 'only' ? `<span class="card-decant-pill">${t.decants_only}</span>` : ''}
+              ${d.is_box ? `<span class="card-decant-pill card-box-pill">${t.box_pieces(formatDigits(d.box_items.length))}</span>` : decantKind(d.sizes) === 'only' ? `<span class="card-decant-pill">${t.decants_only}</span>` : ''}
               ${d.inspired_by ? `<div class="card-inspired-tag"><span class="ci-label">${currentLang === 'ar' ? 'مستوحى من' : 'Inspired by'}</span> <strong>${escapeHtml(d.inspired_by)}</strong></div>` : ''}
               ${moodMatchPillHtml}
               <div class="card-action-links">
