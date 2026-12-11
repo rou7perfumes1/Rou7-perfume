@@ -97,6 +97,17 @@ begin
   assert not (select in_stock from public.products where id = pid), 'empty box out of stock';
   assert (select status from public.product_variants where product_id = pid and kind = 'box') = 'active', 'empty box row listed';
   assert exists (select 1 from jsonb_array_elements(public.get_public_catalog(false)) e where e ->> 'id' = pid::text), 'empty box in catalog';
+  -- turning a perfume into a box and renaming its row keeps the row and its Meta id
+  insert into public.products (name, price, notes) values ('__test عطر بقى بوكس', 1900, jsonb_build_object('stock_quantity', 2)::text)
+  returning id into pid;
+  update public.products set notes = jsonb_build_object('product_type', 'box', 'stock_quantity', 2,
+    'sizes', jsonb_build_array(
+      jsonb_build_object('size', 'البوكس كامل', 'price', 1900, 'kind', 'box'),
+      jsonb_build_object('size', 'قطعة 20 مل', 'price', 500, 'kind', 'piece')))::text
+  where id = pid;
+  assert (select count(*) from public.product_variants where product_id = pid and kind in ('full', 'box')) = 1, 'one whole-box row, none archived';
+  assert (select meta_content_id from public.product_variants where product_id = pid and label = 'البوكس كامل') = pid::text, 'box keeps the product Meta id';
+  assert (select kind from public.product_variants where product_id = pid and label = 'البوكس كامل') = 'box', 'renamed row is the box';
 end $$;
 select 'BOXES_DB_OK';
 rollback;

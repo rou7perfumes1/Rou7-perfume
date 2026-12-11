@@ -25,6 +25,7 @@ window.RoohAdminEN = {
  "قطعة جوه البوكس": "Piece in the box",
  "متفكّك {0}": "Loose {0}",
  "مش لوحدها": "Not alone",
+ "مش بتتباع لوحدها": "Not sold alone",
  "الاسم بالإنجليزي": "English name",
  "مفيش بوكسات مقفولة في المخزن.": "No sealed boxes in stock.",
  "نصيب من البوكس": "Share of the box",
