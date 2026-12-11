@@ -133,7 +133,10 @@ body.light .prod-visual-stage {
 .prod-badge-tag {
   position: absolute;
   top: 10px;
-  inset-inline-start: 10px;
+  /* Centered above the bottle, clear of the floating note chips on both sides. */
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   background: var(--pink);
   color: var(--navy);
   font-size: 11px;

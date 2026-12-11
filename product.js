@@ -1611,7 +1611,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = '#DCE1DE';
     $$('.brand-logo').forEach(img => {
-      img.src = 'assets/branding/1.svg';
+      img.src = 'assets/branding/logo.webp';
     });
   }
 
