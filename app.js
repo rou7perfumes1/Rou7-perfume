@@ -3514,6 +3514,9 @@
       brandSel.value = selectedBrand ? selectedBrand.key : 'all';
     }
 
+    // No gift box on sale yet: the Boxes filter stays out of the way.
+    const boxFilter = $('.filter[data-filter="boxes"]');
+    if (boxFilter) boxFilter.hidden = !catalog.some(product => unpackProduct(product).is_box) && activeFilter !== 'boxes';
     let visible = catalog.filter(product => {
       // Gift boxes live under their own filter; a search in "all" still finds them.
       if (!(query && activeFilter === 'all') && (activeFilter === 'boxes') !== unpackProduct(product).is_box) return false;
