@@ -1,18 +1,48 @@
 {
   "redirects": [
-    { "source": "/admin.html", "destination": "/admin", "permanent": false }
+    { "source": "/admin.html", "destination": "/admin", "permanent": false },
+    {
+      "source": "/product.html",
+      "has": [{ "type": "query", "key": "id", "value": "(?<id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})" }],
+      "destination": "/perfume/:id",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "page", "value": "(?<page>shop|brands|about|policies|checkout)" }],
+      "destination": "/:page",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "page", "value": "(?<page>shop|brands|about|policies|checkout)" }],
+      "destination": "/:page",
+      "permanent": true
+    }
   ],
   "rewrites": [
     { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/perfume/:slug", "destination": "/api/product-page?slug=:slug" },
+    { "source": "/:page(shop|brands|about|policies|checkout)", "destination": "/index.html" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
     { "source": "/catalog-image/:id.jpg", "destination": "/api/meta-catalog?image=:id" }
   ],
   "functions": {
     "api/meta-catalog.mjs": {
       "includeFiles": "assets/**"
+    },
+    "api/product-page.mjs": {
+      "includeFiles": "product.html"
     }
   },
   "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

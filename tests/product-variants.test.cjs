@@ -246,3 +246,12 @@ test('gift box: pieces listed inside, only active ones buyable, sealed count not
   assert.deepEqual(d.box_items.map(i => [i.size, i.index]), [['مون 20 مل', 0], ['عينة 5 مل', -1]]);
   assert.equal(unpackProduct({ notes: JSON.stringify({ sizes }) }).is_box, false);
 });
+
+test('box pieces carry their English name by Arabic label', () => {
+  const { unpackProduct, sizeNamesEn } = require('../utils.js');
+  unpackProduct({ notes: JSON.stringify({ product_type: 'box', sizes: [
+    { size: 'البوكس كامل', kind: 'box', price: 2000 },
+    { size: 'مسك الخاص', kind: 'piece', price: 300, size_en: 'Special Musk' },
+  ] }) });
+  assert.equal(sizeNamesEn.get('مسك الخاص'), 'Special Musk');
+});
