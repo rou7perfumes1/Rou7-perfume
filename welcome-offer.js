@@ -1,4 +1,4 @@
-// Welcome offer: a corner card (a bar on phones) that trades a phone number for the shared code WELCOME5.
+// Welcome offer: a slim strip along the bottom edge that opens a card trading a phone number for the shared code WELCOME5.
 // The number goes into public.newsletter; the code is saved so checkout puts it in the coupon field by itself.
 (() => {
   const CODE = 'WELCOME5';
@@ -12,6 +12,7 @@
   const TEXT = {
     ar: {
       bar: '5% خصم على أول طلب',
+      barCta: 'افتح الكوبون',
       kicker: 'هدية أول طلب',
       title: 'خصم 5% على أول طلب',
       lead: 'سيب رقمك ونفتحلك كود الخصم.',
@@ -33,6 +34,7 @@
     },
     en: {
       bar: '5% off your first order',
+      barCta: 'Unlock the code',
       kicker: 'First order gift',
       title: '5% off your first order',
       lead: 'Leave your number and we will unlock your code.',
@@ -81,11 +83,12 @@
     try { return JSON.parse(store.get(STATE_KEY) || 'null'); } catch (_) { return null; }
   }
 
-  // Closed in the last 7 days: only the corner icon. Otherwise the card (desktop) or the bar (phones).
-  function startState(now = Date.now(), mobile = false) {
+  // Closed in the last 7 days: only the corner icon. Otherwise the strip along the bottom edge, on every
+  // screen size: an open card on load covered the perfume photo on desktop product pages.
+  function startState(now = Date.now()) {
     const saved = readState();
     if (saved?.state === 'closed' && now - Number(saved.at || 0) < HIDE_DAYS * 864e5) return 'icon';
-    return mobile ? 'bar' : 'open';
+    return 'bar';
   }
 
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
@@ -162,7 +165,10 @@
 
   function mount(state) {
     const root = el('aside', { class: 'welcome-offer', 'data-state': state, 'aria-label': t('title') });
-    const bar = el('button', { type: 'button', class: 'welcome-offer-bar' });
+    const bar = el('div', { class: 'welcome-offer-bar' });
+    const barOpen = el('button', { type: 'button', class: 'welcome-offer-bar-open' });
+    const barClose = el('button', { type: 'button', class: 'welcome-offer-bar-close', text: '×' });
+    bar.append(barOpen, barClose);
     const icon = el('button', { type: 'button', class: 'welcome-offer-icon' });
     const card = el('div', { class: 'welcome-offer-card', role: 'dialog', 'aria-labelledby': 'welcomeOfferTitle' });
     root.append(bar, icon, card);
@@ -216,7 +222,11 @@
 
     function render() {
       root.setAttribute('aria-label', t('title'));
-      bar.replaceChildren(el('span', { class: 'welcome-offer-dot', 'aria-hidden': 'true' }), t('bar'));
+      barOpen.replaceChildren(el('span', { class: 'welcome-offer-dot', 'aria-hidden': 'true' }),
+        el('span', { class: 'welcome-offer-bar-text', text: t('bar') }),
+        el('span', { class: 'welcome-offer-bar-cta', 'aria-hidden': 'true', text: t('barCta') }));
+      barOpen.setAttribute('aria-label', t('bar') + '. ' + t('barCta'));
+      barClose.setAttribute('aria-label', t('close'));
       icon.setAttribute('aria-label', t('bar'));
       icon.innerHTML = GIFT_ICON;
       icon.append(el('span', { class: 'welcome-offer-badge', dir: 'ltr', 'aria-hidden': 'true', text: '5%' }));
@@ -258,7 +268,8 @@
       }
     }
 
-    bar.addEventListener('click', open);
+    barOpen.addEventListener('click', open);
+    barClose.addEventListener('click', close);
     icon.addEventListener('click', open);
     root.addEventListener('keydown', event => { if (event.key === 'Escape' && root.dataset.state === 'open') close(); });
     const langWatch = new MutationObserver(render);
@@ -270,15 +281,14 @@
 
   function start() {
     if (!shouldShow()) return;
-    const mobile = () => matchMedia('(max-width: 760px)').matches;
-    if (startState(Date.now(), mobile()) === 'icon') { mount('icon'); return; }
+    if (startState(Date.now()) === 'icon') { mount('icon'); return; }
     let done = false;
     const go = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       removeEventListener('scroll', onScroll);
-      if (shouldShow()) mount(startState(Date.now(), mobile()));
+      if (shouldShow()) mount(startState(Date.now()));
     };
     const onScroll = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
