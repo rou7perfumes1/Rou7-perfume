@@ -659,6 +659,7 @@
         return h('tr', {},
           h('td', { 'data-label': 'الحجم' }, h('div', { class: 'stack size-cell' },
             h('input', { value: s.size, 'aria-label': 'اسم الحجم', oninput: bind('size'), onchange: drawPresets }),
+            sizeKind(s) === 'piece' ? h('input', { value: s.size_en ?? '', dir: 'ltr', placeholder: 'الاسم بالإنجليزي', 'aria-label': 'الاسم بالإنجليزي', oninput: bind('size_en') }) : '',
             h('select', { 'aria-label': `نوع ${s.size}`, onchange: event => { s.kind = event.target.value; drawSizes(); } },
               (isBox() ? [['box', 'البوكس كامل'], ['piece', 'قطعة جوه البوكس']] : [['full', 'إزازة كاملة'], ['decant', 'تقسيمة']])
                 .map(([value, text]) => h('option', { value, selected: sizeKind(s) === value }, text))))),
