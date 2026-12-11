@@ -578,6 +578,12 @@
         if (isBox()) s.kind = k === 'box' || k === 'piece' ? k : (i === 0 ? 'box' : 'piece');
         else if (k === 'box') s.kind = 'full';
         else if (k === 'piece') delete s.kind;
+        // The whole-box row reads "البوكس كامل" to the customer, not "إزازة كاملة" (the database keeps the row and its Meta id).
+        const label = String(s.size).trim(), to = s.kind === 'box' && label === FULL ? BOX : s.kind === 'full' && label === BOX ? FULL : null;
+        if (to && !sizes.some(o => String(o.size).trim() === to)) {
+          s.size = to;
+          if (label in costs) { costs[to] = costs[label]; delete costs[label]; }
+        }
       });
       drawSizes();
     });
@@ -956,6 +962,11 @@
     };
     // One bar per size: perfume cost, packaging and profit as parts of the selling price, numbers spelled out under it.
     const marginRow = m => {
+      // A piece with no price is only part of the box: no profit of its own to show.
+      if (m.kind === 'piece' && !(Number(m.price) > 0)) {
+        return h('div', { class: 'margin-row' },
+          h('div', { class: 'margin-head' }, h('strong', {}, m.label), h('span', { class: 'muted small' }, 'مش بتتباع لوحدها')));
+      }
       const costKnown = Number(m.ml_cost) > 0;
       const parts = costKnown ? marginParts(m) : null;
       const bar = h('div', { class: 'margin-bar', 'aria-hidden': 'true' });
