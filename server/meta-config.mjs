@@ -168,7 +168,7 @@ export function buildMetaPurchasePayload(orderNumber, order, nowMs = Date.now) {
     event_id: `pur_${orderId}`,
     event_time: clampEventTime(order?.created_at, nowMs),
     action_source: 'website',
-    event_source_url: `${STORE_URL}/index.html?page=checkout`,
+    event_source_url: `${STORE_URL}/checkout`,
     user_data: userData,
     custom_data: {
       currency: 'EGP',

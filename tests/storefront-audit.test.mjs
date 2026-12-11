@@ -50,7 +50,7 @@ test('index.html and product.html declare complete OG/Twitter tags with absolute
   assert.match(productJs, /https:\/\/schema\.org\/OutOfStock/);
 });
 
-test('robots.txt and sitemap.xml exist cleanly at root', () => {
+test('robots.txt points at the sitemap, which is built from the catalog at /sitemap.xml', () => {
   const robots = fs.readFileSync(path.join(ROOT_DIR, 'robots.txt'), 'utf8');
   assert.match(robots, /User-agent:\s*\*/);
   assert.match(robots, /Disallow:\s*\/admin\.html/);
@@ -58,10 +58,8 @@ test('robots.txt and sitemap.xml exist cleanly at root', () => {
   assert.match(robots, /Disallow:\s*\/api\//);
   assert.match(robots, /Sitemap:\s*https:\/\/rou7-perfumes\.vercel\.app\/sitemap\.xml/);
 
-  const sitemap = fs.readFileSync(path.join(ROOT_DIR, 'sitemap.xml'), 'utf8');
-  assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
-  assert.match(sitemap, /<loc>https:\/\/rou7-perfumes\.vercel\.app\/<\/loc>/);
-  assert.match(sitemap, /<loc>https:\/\/rou7-perfumes\.vercel\.app\/product\.html\?id=/);
+  // A static sitemap.xml would be served instead of the rewrite to /api/sitemap.
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'sitemap.xml')), false);
 });
 
 test('CSS & modal layout rules fix #pdpSizeLabel, #trackingForm, and permanent desktop .quick-add', () => {

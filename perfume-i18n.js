@@ -375,6 +375,9 @@
   for (const [ar, en] of Object.entries(EXTRA_AR_TO_EN)) {
     NOTES_AR_TO_EN[ar.toLowerCase()] = en;
   }
+  // Both maps are final from here on: build their entry lists once, not on every lookup.
+  const NOTES_EN_TO_AR_ENTRIES = Object.entries(NOTES_EN_TO_AR);
+  const NOTES_AR_TO_EN_ENTRIES = Object.entries(NOTES_AR_TO_EN);
 
   // ── 3. Helper: Normalize lookup strings ──────────────────────────────────────
   function normKey(str) {
@@ -387,8 +390,19 @@
   /**
    * Translates a comma/semicolon separated list of perfume notes
    */
+  // translateNotes is pure (fixed dictionaries), and the store re-renders the same notes often.
+  const translateNotesCache = new Map();
   function translateNotes(notesStr, targetLang = 'ar') {
     if (!notesStr || typeof notesStr !== 'string') return '';
+    const cacheKey = `${targetLang}\u0000${notesStr}`;
+    if (translateNotesCache.has(cacheKey)) return translateNotesCache.get(cacheKey);
+    const result = translateNotesUncached(notesStr, targetLang);
+    if (translateNotesCache.size > 2000) translateNotesCache.clear();
+    translateNotesCache.set(cacheKey, result);
+    return result;
+  }
+
+  function translateNotesUncached(notesStr, targetLang) {
     // Normalize and split by commas, semicolons, newlines, and 'and' / '&'
     const normalized = notesStr
       .replace(/\s+(?:and|&)\s+/gi, ', ')
@@ -406,7 +420,7 @@
         // Singular / plural fallback (e.g. 'citruses' -> 'citrus')
         if (lower.endsWith('s') && NOTES_EN_TO_AR[lower.slice(0, -1)]) return NOTES_EN_TO_AR[lower.slice(0, -1)];
         // Partial matching for combined terms e.g. "Spanish tobacco"
-        for (const [en, ar] of Object.entries(NOTES_EN_TO_AR)) {
+        for (const [en, ar] of NOTES_EN_TO_AR_ENTRIES) {
           if (lower === en || lower.includes(en)) return ar;
         }
         return clean;
@@ -422,7 +436,7 @@
         const clean = part.replace(/^Image\s*\d+:?/i, '').replace(/[\[\]\(\)]/g, '').trim();
         const lower = clean.toLowerCase();
         if (NOTES_AR_TO_EN[lower]) return NOTES_AR_TO_EN[lower];
-        for (const [ar, en] of Object.entries(NOTES_AR_TO_EN)) {
+        for (const [ar, en] of NOTES_AR_TO_EN_ENTRIES) {
           if (lower === ar || lower.includes(ar)) return en;
         }
         return clean;
@@ -1284,7 +1298,7 @@
       const topK = ['bergamot', 'lemon', 'lime', 'citrus', 'mandarin', 'grapefruit', 'aquatic notes', 'sea notes', 'apple', 'pear', 'mint', 'pink pepper', 'pepper', 'saffron', 'cardamom', 'orange blossom', 'aldehydes', 'coriander'];
       const baseK = ['vanilla', 'amber', 'musk', 'sandalwood', 'cedarwood', 'cedar', 'oud', 'woody notes', 'leather', 'patchouli', 'tonka bean', 'vetiver', 'incense', 'benzoin', 'cashmeran', 'oakmoss', 'ambergris', 'smoke'];
 
-      for (const [enKey, arVal] of Object.entries(NOTES_EN_TO_AR)) {
+      for (const [enKey, arVal] of NOTES_EN_TO_AR_ENTRIES) {
         if (lower.includes(enKey)) {
           if (topK.some(c => enKey.includes(c) || c.includes(enKey))) {
             if (!foundTop.includes(arVal)) foundTop.push(arVal);

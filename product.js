@@ -218,6 +218,10 @@
   const productLayoutPreview = productLayout?.preview();
   let currentLang = productLayoutPreview?.lang || localStorage.getItem(LANG_KEY) || 'ar';
   let allProducts = [];
+  // Clean product address, e.g. "/perfume/spanish-tobacco".
+  function productPathFor(p) {
+    return window.RoohUtils?.productPath ? window.RoohUtils.productPath(p, allProducts) : `/perfume/${encodeURIComponent(String(p?.id ?? ''))}`;
+  }
   let currentProduct = null;
   let cart = [];
   let currentQty = 1;
@@ -569,9 +573,7 @@
     const t = I18N[currentLang];
     const localized = window.PerfumeI18n?.getLocalizedProduct(p, currentLang);
     const prodName = currentLang === 'en' ? (p.latin || p.name) : p.name;
-    const canonicalUrl = p.id != null
-      ? `https://rou7-perfumes.vercel.app/product.html?id=${encodeURIComponent(String(p.id))}`
-      : 'https://rou7-perfumes.vercel.app/product.html';
+    const canonicalUrl = `https://rou7-perfumes.vercel.app${p.id != null ? productPathFor(p) : '/product.html'}`;
     const imageUrl = toAbsoluteStoreUrl(p.image_url);
     const description = String(localized?.desc || d.desc || d.notes || '').replace(/\s+/g, ' ').trim()
       || (currentLang === 'ar' ? `${prodName} من متجر رُوح للعطور الأصلية.` : `${prodName} from Rou7 Perfume.`);
@@ -1379,7 +1381,7 @@
             <h4>${escapeHtml(name)}</h4>
             ${sub ? `<span class="rel-sub">${escapeHtml(sub)}</span>` : ''}
             ${relPriceHtml}
-            <a href="product.html?id=${encodeURIComponent(p.id)}" class="btn-view-prod">
+            <a href="${escapeHtml(productPathFor(p))}" class="btn-view-prod">
               <span>${I18N[currentLang].view_fragrance}</span>
               <span>←</span>
             </a>
@@ -1609,7 +1611,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = '#DCE1DE';
     $$('.brand-logo').forEach(img => {
-      img.src = 'assets/branding/1.svg';
+      img.src = 'assets/branding/logo.webp';
     });
   }
 
@@ -1661,9 +1663,22 @@
     const announcementsReady = loadAnnouncements().catch(() => {});
     loadBrands().catch(() => {});
 
-    const targetId = new URLSearchParams(window.location.search).get('id');
+    // /perfume/<slug> (or <id>), or an old product.html link with ?id=<id>.
+    const targetKey = window.RoohUtils?.productSlugFromPath?.(window.location.pathname)
+      || new URLSearchParams(window.location.search).get('id');
+    // Show the perfume's clean address, keeping any other query (utm, fbclid...) and the hash.
+    function showCleanAddress(product) {
+      try {
+        const url = new URL(window.location.href);
+        const path = productPathFor(product);
+        if (url.pathname === path && !url.searchParams.has('id')) return;
+        url.pathname = path;
+        url.searchParams.delete('id');
+        history.replaceState(history.state, '', url);
+      } catch (_) { /* the address stays as it is */ }
+    }
     async function loadProductCatalog() {
-      if (!targetId) {
+      if (!targetKey) {
         renderProductState('missing');
         return;
       }
@@ -1672,8 +1687,11 @@
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify(allProducts.filter(p => p.in_stock !== false)));
         } catch (_) {}
-        const match = allProducts.find(p => String(p.id) === targetId);
+        const match = window.RoohUtils?.findProductBySlug
+          ? window.RoohUtils.findProductBySlug(allProducts, targetKey)
+          : allProducts.find(p => String(p.id) === targetKey);
         if (match) {
+          showCleanAddress(match);
           let announcementsWaitTimer;
           await Promise.race([
             announcementsReady,
@@ -1840,7 +1858,7 @@
           items: cart.map(item => ({ ...item, price: resolvePdpCartPrice(item) })),
         });
       }
-      const checkout = productLayout?.href('checkout') || 'index.html?page=checkout';
+      const checkout = productLayout?.href('checkout') || '/checkout';
       location.assign(productLayout?.previewHref(checkout, productLayoutPreview) || checkout);
     });
 

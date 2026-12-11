@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qnqawxaktgbxewhwiikr.supabase.co" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Lalezar&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Lalezar&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="scent-pyramid.css">
   <link rel="stylesheet" href="luxury-glass.css?v=more">
@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="store-reviews.css?v=4">
 </head>
 <body class="light">
-  <div class="loader" id="loader" aria-label="جاري تحميل رُوح"><img src="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"><span class="loader-line"></span></div>
+  <div class="loader" id="loader" aria-label="جاري تحميل رُوح"><img src="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"><span class="loader-line"></span></div>
   <script src="loader.js"></script>
 
   <header class="site-header">
@@ -127,7 +127,7 @@
         <div class="brand-logo-wrap" id="brandLogoWrap">
           <picture>
             <source media="(max-width: 760px)" srcset="assets/branding/logo-light.png">
-            <img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume">
+            <img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume">
           </picture>
           <!-- Calligraphic rewrite overlay tracing right-to-left over the logo -->
           <svg class="brand-rewrite-svg" viewBox="0 0 120 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -155,9 +155,9 @@
       <div class="header-nav-actions-group">
         <nav class="desktop-nav" aria-label="القائمة الرئيسية">
         <a href="index.html" class="active" data-store-nav="home" data-i18n="nav_home">الرئيسية</a>
-        <a href="index.html?page=shop" data-store-nav="shop" data-i18n="nav_collection">تسوق العطور</a>
+        <a href="/shop" data-store-nav="shop" data-i18n="nav_collection">تسوق العطور</a>
         <a href="index.html#customPerfumeSection" data-i18n="nav_custom">طلب توفير عطر</a>
-        <a href="index.html?page=about" data-store-nav="about" data-i18n="nav_story">حكايتنا</a>
+        <a href="/about" data-store-nav="about" data-i18n="nav_story">حكايتنا</a>
         </nav>
         <div class="header-actions">
           <button class="icon-btn lang-toggle" id="langToggle" aria-label="تغيير اللغة | Switch Language" title="تغيير اللغة"><span class="lang-globe"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg></span> <span id="langText">EN</span></button>
@@ -205,7 +205,7 @@
     <section class="store-brand-strip" id="brandStrip" data-store-section="brand-strip" aria-labelledby="brandStripTitle" hidden>
       <div class="store-brand-strip-heading">
         <h2 id="brandStripTitle" data-store-copy="title">البراندات</h2>
-        <a class="store-brand-link" href="index.html?page=brands">
+        <a class="store-brand-link" href="/brands">
           <span data-i18n="brands_view_all">عرض الكل</span><span class="store-brand-arrow" aria-hidden="true">→</span>
         </a>
       </div>
@@ -242,7 +242,7 @@
         <div>
           <h2 data-i18n-html="coll_title">كل <em>العطور</em></h2>
         </div>
-        <a class="text-link collection-all-link" href="index.html?page=shop#collection"><span data-i18n="coll_all_link">تسوّق الآن</span> <span class="arrow-icon">←</span></a>
+        <a class="text-link collection-all-link" href="/shop#collection"><span data-i18n="coll_all_link">تسوّق الآن</span> <span class="arrow-icon">←</span></a>
       </div>
 
       <div class="collection-tools">
@@ -283,7 +283,7 @@
         <div class="story-ring ring-1"></div>
         <div class="story-ring ring-2"></div>
         <div class="story-ring ring-3"></div>
-        <a class="story-bottle-wrapper" id="storyBottleWrapper" href="product.html?id=d6973def-50dd-4e75-8005-8ee22eb23872" aria-label="عرض تفاصيل عطر اليوم وتحليل النوتات" title="عرض تفاصيل عطر اليوم وتحليل النوتات">
+        <a class="story-bottle-wrapper" id="storyBottleWrapper" href="/perfume/nude-coral-diamond" aria-label="عرض تفاصيل عطر اليوم وتحليل النوتات" title="عرض تفاصيل عطر اليوم وتحليل النوتات">
           <span class="story-offer-badge" id="storyOfferBadge">عطر اليوم المميز</span>
           <img class="story-real-bottle" id="storyProductImage" src="assets/products/nude-coral-png.webp" alt="عطر اليوم المميز">
           <div class="story-bottle-glow"></div>
@@ -315,7 +315,7 @@
         </div>
 
         <p class="story-signature" id="storySignature" data-i18n-html="story_signature">مع كل الحب، <span>فريق رُوح</span></p>
-        <a class="text-link" id="storyLink" href="index.html?page=about"><span data-i18n="story_link">اكتشف فلسفة رُوح</span> <span class="arrow-icon">←</span></a>
+        <a class="text-link" id="storyLink" href="/about"><span data-i18n="story_link">اكتشف فلسفة رُوح</span> <span class="arrow-icon">←</span></a>
       </div>
     </section>
 
@@ -359,7 +359,7 @@
         <nav class="shop-subcategories" id="shopSubcategories" aria-label="أقسام فرعية" hidden></nav>
       </div>
       <div id="shopBrandHeading" hidden>
-        <a class="store-brand-link" href="index.html?page=brands">
+        <a class="store-brand-link" href="/brands">
           <span class="store-brand-arrow" aria-hidden="true">←</span><span data-i18n="brands_all">كل البراندات</span>
         </a>
         <h1><bdi id="shopBrandName"></bdi></h1>
@@ -375,7 +375,7 @@
       <div>
         <h1 data-store-copy="title">عطر يلامس أعماقك</h1>
         <p data-store-copy="text"></p>
-        <a class="button button-primary" href="index.html?page=shop" data-i18n="nav_collection">تسوّق العطور</a>
+        <a class="button button-primary" href="/shop" data-i18n="nav_collection">تسوّق العطور</a>
       </div>
       <figure class="store-about-image">
         <img src="assets/products/nude-coral-png.webp" width="288" height="304" alt="">
@@ -414,7 +414,7 @@
       <p id="checkoutStockNotice" role="status"></p>
       <div id="checkoutPageEmpty" hidden>
         <h2 data-i18n="cart_empty_title">سلتك فارغة حالياً</h2>
-        <a class="button button-outline" href="index.html?page=shop" data-i18n="nav_collection">تسوّق العطور</a>
+        <a class="button button-outline" href="/shop" data-i18n="nav_collection">تسوّق العطور</a>
       </div>
     </section>
     <section class="checkout-page-section" data-store-section="checkout-review" hidden>
@@ -439,19 +439,19 @@
         </div>
       </dl>
       <p class="checkout-page-note" data-i18n="checkout_shipping_help">التوصيل خلال يومين إلى ٣ أيام عمل، وقد يصل إلى ٤ أيام عمل في الصعيد.</p>
-      <a class="text-link" href="index.html?page=policies" data-i18n="nav_policies">سياسات المتجر</a>
+      <a class="text-link" href="/policies" data-i18n="nav_policies">سياسات المتجر</a>
     </section>
     <div class="checkout-actions" id="checkoutActions" hidden></div>
   </main>
 
   <footer class="site-footer">
     <div class="footer-top">
-      <a class="footer-brand" href="index.html"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a>
+      <a class="footer-brand" href="index.html"><img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"></a>
       <p data-i18n-html="footer_tagline">عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.</p>
       <div class="footer-links">
-        <a href="index.html?page=shop" data-store-nav="shop" data-i18n="nav_collection">تسوق العطور</a>
-        <a href="index.html?page=about" data-store-nav="about" data-i18n="nav_story">حكايتنا</a>
-        <a href="index.html?page=policies" data-store-nav="policies" data-i18n="nav_policies">سياسات المتجر</a>
+        <a href="/shop" data-store-nav="shop" data-i18n="nav_collection">تسوق العطور</a>
+        <a href="/about" data-store-nav="about" data-i18n="nav_story">حكايتنا</a>
+        <a href="/policies" data-store-nav="policies" data-i18n="nav_policies">سياسات المتجر</a>
         <a href="#tracking" id="trackingLink" data-i18n="nav_tracking">تتبع طلبك</a>
         <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
         <a href="/admin" class="admin-quick-link" title=""></a>
@@ -484,7 +484,7 @@
     <div class="cart-empty" id="cartEmpty">
       <p data-i18n="cart_empty_title">سلتك فارغة حالياً</p>
       <small data-i18n="cart_empty_desc">استكشف مجموعتنا واختر عطرك المفضل.</small>
-      <a href="index.html?page=shop" id="continueShopping" data-i18n="cart_continue">العودة للمجموعة</a>
+      <a href="/shop" id="continueShopping" data-i18n="cart_continue">العودة للمجموعة</a>
     </div>
     <div class="cart-summary" id="cartSummary">
       <div><span data-i18n="cart_total">إجمالي العطور</span><strong id="cartTotal">٠ ج.م</strong></div>
@@ -496,7 +496,7 @@
   <div class="modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
     <div class="modal-card">
       <button class="modal-close" id="checkoutClose" aria-label="إغلاق">×</button>
-      <div class="modal-brand"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></div>
+      <div class="modal-brand"><img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"></div>
       <div class="checkout-form-view" id="checkoutFormView">
         <h2 id="checkoutTitle" data-i18n-html="checkout_title">بيانات <em>التوصيل</em></h2>
         <p class="checkout-total"><span data-i18n="checkout_order_total">إجمالي طلبك:</span> <strong id="checkoutTotal"></strong></p>
@@ -561,7 +561,7 @@
   <div class="modal" id="trackingModal" role="dialog" aria-modal="true" aria-labelledby="trackingTitle">
     <div class="modal-card">
       <button class="modal-close" id="trackingClose" aria-label="إغلاق">×</button>
-      <div class="modal-brand"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></div>
+      <div class="modal-brand"><img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"></div>
       <div>
         <h2 id="trackingTitle" data-i18n-html="track_title">تتبع <em>طلبك</em></h2>
         <p class="checkout-total" data-i18n="track_subtext">أدخل رقم الطلب الذي وصلك بعد إتمام الشراء.</p>
@@ -580,16 +580,6 @@
     <div class="modal-card detail-modal-card">
       <button class="modal-close" id="detailModalClose" aria-label="إغلاق">×</button>
       <div id="productDetailBody"></div>
-    </div>
-  </div>
-
-  <!-- Modal مستشار رُوح الذكي -->
-  <div class="modal" id="scentQuizModal" role="dialog" aria-modal="true" aria-labelledby="quizModalTitle">
-    <div class="modal-card quiz-modal-card">
-      <button class="modal-close" id="quizModalClose" aria-label="إغلاق">×</button>
-      <div class="quiz-container" id="quizContainer">
-        <!-- Dynamically injected via JavaScript -->
-      </div>
     </div>
   </div>
 
@@ -620,7 +610,7 @@
   <script src="store-layout.js?v=reviews" defer></script>
   <script src="store-navigation.js" defer></script>
   <script src="location-search.js" defer></script>
-  <script src="app.js?v=boxes3" defer></script>
+  <script src="app.js?v=lean2" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>
   <script src="liquid-glass.js" defer></script>
