@@ -90,6 +90,13 @@ begin
   update public.products set notes = jsonb_set(notes::jsonb, '{sizes}', jsonb_build_array(
     notes::jsonb -> 'sizes' -> 0, jsonb_build_object('size', 'قطعة ب', 'kind', 'piece', 'price', null)))::text where id = pid;
   assert (select status from public.product_variants where product_id = pid and label = 'قطعة ب') = 'hidden', 'swapped piece saved';
+
+  -- nothing left to sell (no sealed box, no loose piece): out of stock, but the box page still opens
+  update public.product_variants set loose_qty = 0 where product_id = pid;
+  perform public.rou7_refresh_box(pid);
+  assert not (select in_stock from public.products where id = pid), 'empty box out of stock';
+  assert (select status from public.product_variants where product_id = pid and kind = 'box') = 'active', 'empty box row listed';
+  assert exists (select 1 from jsonb_array_elements(public.get_public_catalog(false)) e where e ->> 'id' = pid::text), 'empty box in catalog';
 end $$;
 select 'BOXES_DB_OK';
 rollback;
