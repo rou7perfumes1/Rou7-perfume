@@ -1,5 +1,6 @@
-/* Welcome offer: a card in the bottom corner on the reading-start side (WhatsApp sits on the end side),
-   a bar between the menu rail and WhatsApp on phones. Logical insets, so Arabic and English both stay clear. */
+/* Welcome offer: a slim strip along the bottom edge on every screen size; tapping it opens the card in the
+   bottom corner on the reading-start side (WhatsApp sits on the end side). Logical insets, so Arabic and
+   English both stay clear. The card no longer opens by itself: it covered the perfume photo on desktop. */
 .welcome-offer {
   position: fixed;
   z-index: 75;
@@ -10,6 +11,63 @@
 }
 .welcome-offer-bar,
 .welcome-offer-icon { display: none; }
+.welcome-offer[data-state="bar"] { inset-inline: 0; bottom: 0; }
+
+/* The strip: one line of offer text, a call to action and a close button. */
+.welcome-offer[data-state="bar"] .welcome-offer-bar {
+  display: flex;
+  align-items: stretch;
+  height: 46px;
+  background: var(--color-secondary);
+  color: var(--color-primary, #E3D8C5);
+  box-shadow: 0 -6px 20px rgba(75, 90, 60, .18);
+  animation: welcome-offer-up .35s cubic-bezier(.2, .7, .2, 1);
+}
+.welcome-offer-bar-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0;
+  padding-inline-start: 46px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.welcome-offer-bar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-offer-bar-cta {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #F5EFE6;
+  color: #1f2a28;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform .2s;
+}
+.welcome-offer-bar-open:hover .welcome-offer-bar-cta { transform: translateY(-1px); }
+.welcome-offer-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #FF8F3A; }
+.welcome-offer-bar-close {
+  flex: none;
+  width: 46px;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: .75;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.welcome-offer-bar-close:hover { opacity: 1; }
+
+/* WhatsApp and the menu rail step up above the strip; the page gets room so the footer is not hidden. */
+html:has(.welcome-offer[data-state="bar"]) .whatsapp-float { bottom: 66px !important; }
+body:has(.welcome-offer[data-state="bar"]) { padding-bottom: 46px; }
 .welcome-offer[data-state="bar"] .welcome-offer-card,
 .welcome-offer[data-state="icon"] .welcome-offer-card { display: none; }
 
@@ -154,42 +212,27 @@ html.store-menu-open .welcome-offer { opacity: 0; pointer-events: none; }
 
 .welcome-offer :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
+@keyframes welcome-offer-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes welcome-offer-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 760px) {
-  /* The menu rail takes the start corner and WhatsApp the end corner, about 58px wide at 14px. */
-  .welcome-offer { inset-inline: 80px; bottom: 18px; }
-  .welcome-offer-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    height: 48px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--color-secondary);
-    color: var(--color-primary, #E3D8C5);
-    font-size: 14px;
-    box-shadow: 0 10px 28px rgba(75, 90, 60, .28);
-    cursor: pointer;
-  }
-  .welcome-offer-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+  .welcome-offer-bar-open { gap: 8px; padding-inline-start: 12px; font-size: 13px; }
+  .welcome-offer-bar-cta { padding: 3px 10px; font-size: 11px; }
+  html:has(.welcome-offer[data-state="bar"]):not(:has(.sticky-mobile-buy-bar)) .whatsapp-float { bottom: 60px !important; }
+  html:has(.welcome-offer[data-state="bar"]):not(:has(.sticky-mobile-buy-bar)) .cool-side-rail { bottom: 60px; }
   .welcome-offer[data-state="open"] { inset-inline: 12px; bottom: 80px; }
-  .welcome-offer[data-state="open"] .welcome-offer-bar { display: none; }
   .welcome-offer[data-state="icon"] { inset-inline-start: auto; inset-inline-end: 14px; bottom: 78px; }
-  .welcome-offer[data-state="icon"] .welcome-offer-bar { display: none; }
   .welcome-offer[data-state="icon"] .welcome-offer-icon { width: 48px; height: 48px; }
   .welcome-offer-card { width: 100%; }
-  /* Product pages lift WhatsApp and the rail above the buy bar; the offer follows. */
-  html:has(.sticky-mobile-buy-bar) .welcome-offer { bottom: 104px; }
+  /* Product pages lift WhatsApp and the rail above the buy bar; the card and icon follow. When the buy bar
+     slides in it takes the bottom edge, so the strip steps aside for it. */
   html:has(.sticky-mobile-buy-bar) .welcome-offer[data-state="open"] { bottom: 166px; }
   html:has(.sticky-mobile-buy-bar) .welcome-offer[data-state="icon"] { bottom: 164px; }
+  html:has(.sticky-mobile-buy-bar.show) .welcome-offer[data-state="bar"] { opacity: 0; pointer-events: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-offer-card, .welcome-offer-icon { animation: none; }
+  .welcome-offer-card, .welcome-offer-icon, .welcome-offer[data-state="bar"] .welcome-offer-bar { animation: none; }
 }
 
 /* Price after the welcome code, under each price. A light sweep every few seconds draws the eye. */

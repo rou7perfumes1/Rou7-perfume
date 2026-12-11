@@ -24,14 +24,12 @@ test('shouldShow hides the offer on checkout, after an order and after signing u
   page = 'checkout';
   assert.equal(offer.shouldShow(now), false);
   page = 'shop';
-  assert.equal(offer.startState(now, false), 'open');
-  assert.equal(offer.startState(now, true), 'bar');
+  assert.equal(offer.startState(now), 'bar');
   storage.set(offer.STATE_KEY, JSON.stringify({ state: 'closed', at: now - 6 * 864e5 }));
   assert.equal(offer.shouldShow(now), true);
-  assert.equal(offer.startState(now, false), 'icon');
-  assert.equal(offer.startState(now, true), 'icon');
+  assert.equal(offer.startState(now), 'icon');
   storage.set(offer.STATE_KEY, JSON.stringify({ state: 'closed', at: now - 8 * 864e5 }));
-  assert.equal(offer.startState(now, false), 'open');
+  assert.equal(offer.startState(now), 'bar');
   storage.set(offer.STATE_KEY, JSON.stringify({ state: 'joined', at: now - 99 * 864e5 }));
   assert.equal(offer.shouldShow(now), false);
   storage.clear();
