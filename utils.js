@@ -756,6 +756,100 @@ function parseOrderItems(items) {
 }
 
 // ──────────────────────────────────────────────
+// Clean store URLs: /perfume/<slug> and /shop, /brands, ...
+// ──────────────────────────────────────────────
+const STORE_ORIGIN = 'https://rou7-perfumes.vercel.app';
+const STORE_SECTION_PAGES = ['shop', 'brands', 'about', 'policies', 'checkout'];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// "Brazilian Tobacco 100 Ml | IBRAQ" -> "brazilian-tobacco-100-ml". Empty when the name has no Latin letters or digits.
+function slugifyProductName(value) {
+  return String(value ?? '')
+    .split('|')[0]
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+}
+
+const productSlugCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+// Every product's slug, unique across the catalog: by id, and the product by slug.
+// A product with no Latin name keeps its id; a repeated name gets the start of its id appended.
+function productSlugIndex(products) {
+  const list = Array.isArray(products) ? products : [];
+  const cached = productSlugCache?.get(list);
+  if (cached) return cached;
+  const byId = new Map();
+  const bySlug = new Map();
+  const sorted = list.filter(p => p && p.id != null).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  for (const p of sorted) {
+    const id = String(p.id);
+    let slug = slugifyProductName(p.latin) || id.toLowerCase();
+    if (bySlug.has(slug) || UUID_PATTERN.test(slug) && slug !== id.toLowerCase()) slug = `${slug}-${id.slice(0, 8).toLowerCase()}`;
+    byId.set(id, slug);
+    bySlug.set(slug, p);
+  }
+  const index = { byId, bySlug };
+  productSlugCache?.set(list, index);
+  return index;
+}
+
+function productSlug(product, products) {
+  if (!product || product.id == null) return '';
+  const id = String(product.id);
+  if (Array.isArray(products)) {
+    const slug = productSlugIndex(products).byId.get(id);
+    if (slug) return slug;
+  }
+  return slugifyProductName(product.latin) || id.toLowerCase();
+}
+
+// Root-relative path of a product page, e.g. "/perfume/spanish-tobacco".
+function productPath(product, products) {
+  const slug = productSlug(product, products);
+  return slug ? `/perfume/${encodeURIComponent(slug)}` : '/';
+}
+
+// The product a /perfume/<segment> path names: by its slug or by its id (old links).
+function findProductBySlug(products, segment) {
+  let key = String(segment ?? '');
+  try { key = decodeURIComponent(key); } catch { /* keep the raw segment */ }
+  key = key.trim().toLowerCase();
+  if (!key) return null;
+  const index = productSlugIndex(products);
+  return index.bySlug.get(key)
+    || (Array.isArray(products) ? products.find(p => p && String(p.id).toLowerCase() === key) : null)
+    || null;
+}
+
+// The slug in a pathname such as "/perfume/spanish-tobacco/", or "".
+function productSlugFromPath(pathname) {
+  const match = /^\/perfume\/([^/]+)\/?$/.exec(String(pathname ?? ''));
+  return match ? match[1] : '';
+}
+
+// Root-relative path of a store section: "/" for home, "/shop", "/brands"...
+function storePagePath(page) {
+  return STORE_SECTION_PAGES.includes(page) ? `/${page}` : '/';
+}
+
+// The store section a pathname names, also from the old ?page= links.
+function storePageFromLocation(pathname, search = '') {
+  const path = String(pathname ?? '').replace(/\/+$/, '');
+  if (/\/product\.html$/.test(path) || productSlugFromPath(pathname)) return 'product';
+  const fromPath = path.replace(/^\//, '');
+  if (STORE_SECTION_PAGES.includes(fromPath)) return fromPath;
+  const page = new URLSearchParams(search).get('page');
+  return STORE_SECTION_PAGES.includes(page) ? page : 'home';
+}
+
+// ──────────────────────────────────────────────
 // Export to window namespace
 // ──────────────────────────────────────────────
 if (typeof window !== 'undefined') {
@@ -794,7 +888,17 @@ if (typeof window !== 'undefined') {
     sanitizeMediaUrl,
     sanitizeCsvCell,
     cleanPhoneForWhatsApp,
-    parseOrderItems
+    parseOrderItems,
+    slugifyProductName,
+    productSlugIndex,
+    productSlug,
+    productPath,
+    findProductBySlug,
+    productSlugFromPath,
+    storePagePath,
+    storePageFromLocation,
+    STORE_ORIGIN,
+    STORE_SECTION_PAGES
   };
 }
 
@@ -817,6 +921,16 @@ if (typeof module !== 'undefined' && module.exports) {
     PRICE_BANDS,
     computeProductPrice,
     buildProductPricing,
-    getPriceMargin
+    getPriceMargin,
+    slugifyProductName,
+    productSlugIndex,
+    productSlug,
+    productPath,
+    findProductBySlug,
+    productSlugFromPath,
+    storePagePath,
+    storePageFromLocation,
+    STORE_ORIGIN,
+    STORE_SECTION_PAGES
   };
 }

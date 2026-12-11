@@ -116,7 +116,7 @@ test('buildMetaPurchasePayload builds deduplicated subtotal-only Purchase event 
   assert.equal(payload.event_id, 'pur_RO-100001');
   assert.equal(payload.event_time, nowSec - 15);
   assert.equal(payload.action_source, 'website');
-  assert.equal(payload.event_source_url, `${STORE_URL}/index.html?page=checkout`);
+  assert.equal(payload.event_source_url, `${STORE_URL}/checkout`);
 
   assert.deepEqual(payload.user_data, {
     country: [digest('eg')],
@@ -760,7 +760,7 @@ test('GET /api/meta-catalog emits UTF-8 RSS 2.0 XML with spotlight pricing, reso
   assert.match(itemSpotlight, new RegExp(`<g:id>${prodSpotlight}</g:id>`));
   assert.match(itemSpotlight, /<g:title>عود ملكي &lt;script&gt;&amp;&quot;&apos; - Royal Oud &amp; Amber<\/g:title>/);
   assert.match(itemSpotlight, /<g:description>عطر فاخر &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;notes&quot; &apos;ok&apos;<\/g:description>/);
-  assert.match(itemSpotlight, new RegExp(`<g:link>https://rou7-perfumes\\.vercel\\.app/product\\.html\\?id=${prodSpotlight}</g:link>`));
+  assert.match(itemSpotlight, /<g:link>https:\/\/rou7-perfumes\.vercel\.app\/perfume\/royal-oud-and-amber<\/g:link>/);
   assert.match(itemSpotlight, new RegExp(`<g:image_link>https://rou7-perfumes\\.vercel\\.app/catalog-image/${prodSpotlight}\\.jpg</g:image_link>`));
   assert.match(itemSpotlight, /<g:availability>in stock<\/g:availability>/);
   assert.match(itemSpotlight, /<g:price>2000\.00 EGP<\/g:price>/);
@@ -1116,11 +1116,15 @@ test('vercel.json configures /catalog.xml and /catalog-image/:id.jpg rewrites, a
 
   assert.deepEqual(vercel.rewrites, [
     { source: '/admin', destination: '/admin/index.html' },
+    { source: '/perfume/:slug', destination: '/api/product-page?slug=:slug' },
+    { source: '/:page(shop|brands|about|policies|checkout)', destination: '/index.html' },
+    { source: '/sitemap.xml', destination: '/api/sitemap' },
     { source: '/catalog.xml', destination: '/api/meta-catalog' },
     { source: '/catalog-image/:id.jpg', destination: '/api/meta-catalog?image=:id' },
   ]);
 
   assert.equal(vercel.functions?.['api/meta-catalog.mjs']?.includeFiles, 'assets/**');
+  assert.equal(vercel.functions?.['api/product-page.mjs']?.includeFiles, 'product.html');
 
   const wildcardHeaders = vercel.headers.find(h => h.source === '/(.*)')?.headers || [];
   const wildcardCsp = wildcardHeaders.find(h => h.key === 'Content-Security-Policy')?.value || '';

@@ -141,7 +141,7 @@
         const meta = el('div', 'store-review-meta');
         if (r.product_id) {
           const a = el('a', 'store-review-product', lang() === 'en' && r.product_latin ? r.product_latin : r.product_name);
-          a.href = `product.html?id=${encodeURIComponent(r.product_id)}`;
+          a.href = `/perfume/${encodeURIComponent(r.product_id)}`;
           meta.append(a);
         }
         if (group[0].media.length > 1) meta.append(el('span', 'store-review-more', `+${group[0].media.length - 1}`));

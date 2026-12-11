@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
+  <!-- Assets and links resolve from the site root, also when this page is served at /perfume/<slug>. -->
+  <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co https://www.facebook.com https://connect.facebook.net; object-src 'none'; base-uri 'self'; form-action 'self';">
@@ -76,8 +78,8 @@
       <div class="header-nav-actions-group">
         <nav class="desktop-nav" aria-label="التنقل الرئيسي">
           <a href="index.html" data-i18n="nav_home">الرئيسية</a>
-          <a href="index.html?page=shop" data-i18n="nav_collection">تسوق العطور</a>
-          <a href="index.html?page=about" data-i18n="nav_story">حكايتنا</a>
+          <a href="/shop" data-i18n="nav_collection">تسوق العطور</a>
+          <a href="/about" data-i18n="nav_story">حكايتنا</a>
           <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
         </nav>
         <div class="header-actions">
@@ -122,7 +124,7 @@
       <nav class="product-breadcrumbs" aria-label="المسار">
         <a href="index.html" data-i18n="nav_home">الرئيسية</a>
         <span>/</span>
-        <a href="index.html?page=shop" data-i18n="nav_collection">العطور</a>
+        <a href="/shop" data-i18n="nav_collection">العطور</a>
         <span>/</span>
         <span class="bc-current" id="bcProductName">...</span>
       </nav>
@@ -130,7 +132,7 @@
       <section class="pdp-product-message" aria-live="polite">
         <h1 id="pdpMessageTitle">جاري تحميل العطر…</h1>
         <p id="pdpMessageDetail"></p>
-        <a class="button button-primary" href="index.html?page=shop" data-i18n="nav_collection">العطور</a>
+        <a class="button button-primary" href="/shop" data-i18n="nav_collection">العطور</a>
       </section>
 
       <!-- Main Product Hero Grid -->
@@ -364,7 +366,7 @@
     <div class="cart-empty" id="cartEmpty">
       <p data-i18n="bag_empty_title">حقيبتك فارغة الآن</p>
       <small data-i18n="bag_empty_text">استكشف مجموعتنا واختر عطرك المفضل.</small>
-      <a href="index.html?page=shop" data-i18n="bag_empty_btn">تصفح المجموعة</a>
+      <a href="/shop" data-i18n="bag_empty_btn">تصفح المجموعة</a>
     </div>
     <div class="cart-summary" id="cartSummary">
       <div>
@@ -385,9 +387,9 @@
         <p data-i18n-html="footer_tagline">عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.</p>
       </div>
       <div class="footer-links">
-        <a href="index.html?page=policies" data-i18n="nav_policies">سياسات المتجر</a>
-        <a href="index.html?page=shop" data-i18n="nav_collection">تسوق العطور</a>
-        <a href="index.html?page=about" data-i18n="nav_story">حكايتنا</a>
+        <a href="/policies" data-i18n="nav_policies">سياسات المتجر</a>
+        <a href="/shop" data-i18n="nav_collection">تسوق العطور</a>
+        <a href="/about" data-i18n="nav_story">حكايتنا</a>
         <a href="https://wa.me/message/2YHV6BH76ZRGO1" target="_blank" rel="noopener noreferrer" data-i18n="nav_contact">تواصل معنا</a>
       </div>
       <div class="social-links">

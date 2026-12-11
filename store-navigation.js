@@ -4,24 +4,24 @@
   const strip = document.querySelector('#storeBenefits');
   if (!menu || !toggle || !strip) return;
 
-  const shop = 'index.html?page=shop';
+  const shop = '/shop';
   const sections = [
     ['home', 'الرئيسية', 'Home', 'index.html'],
-    ['men', 'رجالي', 'Men', shop + '&category=men#collection'],
-    ['women', 'نسائي', 'Women', shop + '&category=women#collection'],
-    ['unisex', 'للجنسين', 'Unisex', shop + '&category=unisex#collection'],
-    ['decants', 'تقسيمات', 'Decants', shop + '&category=decants#collection'],
-    ['newest', 'أحدث الإصدارات', 'Latest Release', shop + '&sort=newest#collection'],
-    ['bestsellers', 'الأكثر مبيعًا', 'Best Sellers', shop + '&sort=bestsellers#collection'],
-    ['brands', 'البراندات', 'Brands', 'index.html?page=brands'],
+    ['men', 'رجالي', 'Men', shop + '?category=men#collection'],
+    ['women', 'نسائي', 'Women', shop + '?category=women#collection'],
+    ['unisex', 'للجنسين', 'Unisex', shop + '?category=unisex#collection'],
+    ['decants', 'تقسيمات', 'Decants', shop + '?category=decants#collection'],
+    ['newest', 'أحدث الإصدارات', 'Latest Release', shop + '?sort=newest#collection'],
+    ['bestsellers', 'الأكثر مبيعًا', 'Best Sellers', shop + '?sort=bestsellers#collection'],
+    ['brands', 'البراندات', 'Brands', '/brands'],
     ['products', 'كل المنتجات', 'All Products', shop + '#collection'],
-    ['about', 'من نحن', 'About us', 'index.html?page=about'],
+    ['about', 'من نحن', 'About us', '/about'],
   ];
   const shortcuts = [
     ['account', 'تسجيل الدخول / إنشاء حساب', 'Login / Register', 'account.html'],
     ['track', 'تتبّع طلبك', 'Track your order', 'index.html#tracking'],
     ['request', 'طلب توفير عطر', 'Request a scent', 'index.html#customPerfumeSection'],
-    ['policies', 'سياسات المتجر', 'Store policies', 'index.html?page=policies'],
+    ['policies', 'سياسات المتجر', 'Store policies', '/policies'],
   ];
   const benefits = [
     ['original', 'منتجات أصلية ١٠٠٪', '100% Original Products', '<path d="M12 2.7 20 6v5.5c0 4.1-2.9 7.7-8 9.8-5.1-2.1-8-5.7-8-9.8V6l8-3.3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.6"/>'],
@@ -108,7 +108,7 @@
       event.preventDefault();
       const query = searchInput.value.trim();
       if (!query) return searchInput.focus();
-      const href = shop + '&q=' + encodeURIComponent(query) + '#collection';
+      const href = shop + '?q=' + encodeURIComponent(query) + '#collection';
       const layout = window.Rou7StoreLayout;
       location.assign(layout?.previewHref(href, layout.preview()) || href);
     });

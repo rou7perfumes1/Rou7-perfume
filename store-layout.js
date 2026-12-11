@@ -189,15 +189,17 @@
   }
 
   function currentPage() {
-    if (location.pathname.endsWith('/product.html')) return 'product';
-    const page = new URLSearchParams(location.search).get('page');
+    if (window.RoohUtils?.storePageFromLocation) return window.RoohUtils.storePageFromLocation(location.pathname, location.search);
+    if (location.pathname.endsWith('/product.html') || location.pathname.startsWith('/perfume/')) return 'product';
+    const page = location.pathname.replace(/^\/|\/$/g, '') || new URLSearchParams(location.search).get('page');
     return ['shop', 'brands', 'about', 'policies', 'checkout'].includes(page) ? page : 'home';
   }
 
+  // Clean store addresses: "/", "/shop", "/perfume/<id>" (the product page sends an id link on to its name).
   function href(page, productId) {
-    if (page === 'home') return 'index.html';
-    if (page === 'product') return `product.html${productId ? '?id=' + encodeURIComponent(productId) : ''}`;
-    return `index.html?page=${page}`;
+    if (page === 'home') return '/';
+    if (page === 'product') return productId ? `/perfume/${encodeURIComponent(productId)}` : '/shop';
+    return `/${page}`;
   }
 
   function preview(token = previewQuery.get('layout-preview')) {
@@ -229,8 +231,8 @@
   function previewHref(url, activePreview) {
     if (activePreview?.mode !== 'preview') return url;
     const target = new URL(url, location.href);
-    const storefrontPaths = ['index.html', 'product.html'].map(file => new URL(file, location.href).pathname);
-    if (target.origin !== location.origin || !storefrontPaths.includes(target.pathname)) return url;
+    const storefrontPaths = ['/', '/index.html', '/product.html', '/shop', '/brands', '/about', '/policies', '/checkout'];
+    if (target.origin !== location.origin || !(storefrontPaths.includes(target.pathname) || target.pathname.startsWith('/perfume/'))) return url;
     target.searchParams.set('layout-preview', activePreview.token);
     return target.href;
   }

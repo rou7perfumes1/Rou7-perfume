@@ -432,6 +432,15 @@
 
   const storeLayout = window.Rou7StoreLayout;
   const storePage = storeLayout?.currentPage() || 'home';
+  // An old ?page= link: show the clean address (/shop, /brands...) and keep the other filters.
+  if (storePage !== 'home' && storePage !== 'product' && new URLSearchParams(location.search).has('page')) {
+    try {
+      const cleanUrl = new URL(location.href);
+      cleanUrl.pathname = window.RoohUtils?.storePagePath?.(storePage) || `/${storePage}`;
+      cleanUrl.searchParams.delete('page');
+      history.replaceState(history.state, '', cleanUrl);
+    } catch (_) { /* the address stays as it is */ }
+  }
   const storeLayoutPreview = storeLayout?.preview();
   let checkoutSubmitting = false;
   const checkoutLocationPickers = new Map();
@@ -650,6 +659,12 @@
 
   const catalogCacheKey = window.RoohConstants?.STORAGE_KEYS?.CACHED_PRODUCTS || 'rooh-public-catalog';
   let products = [];
+  // Clean product link, e.g. "/perfume/spanish-tobacco"; takes a product or its id.
+  function productHref(productOrId) {
+    const id = String(productOrId && typeof productOrId === 'object' ? productOrId.id : productOrId ?? '');
+    const product = products.find(p => String(p.id) === id) || (productOrId && typeof productOrId === 'object' ? productOrId : { id });
+    return window.RoohUtils?.productPath ? window.RoohUtils.productPath(product, products) : `/perfume/${encodeURIComponent(id)}`;
+  }
   try {
     const cachedP = localStorage.getItem(catalogCacheKey);
     if (cachedP && window.RoohPrivacy) {
@@ -756,8 +771,7 @@
     document.title = t.site_title;
     const descMeta = document.querySelector('meta[name="description"]');
     if (descMeta) descMeta.content = t.site_desc;
-    const canonPath = storePage && storePage !== 'home' ? `index.html?page=${encodeURIComponent(storePage)}` : '';
-    const canonUrl = `https://rou7-perfumes.vercel.app/${canonPath}`;
+    const canonUrl = `https://rou7-perfumes.vercel.app${window.RoohUtils?.storePagePath?.(storePage) || '/'}`;
     const canonEl = document.getElementById('canonicalLink') || document.querySelector('link[rel="canonical"]');
     if (canonEl) canonEl.href = canonUrl;
     const ogUrlEl = document.querySelector('meta[property="og:url"]');
@@ -869,7 +883,7 @@
 
   function openProductDetails(id) {
     if (!id) return;
-    window.location.href = `product.html?id=${encodeURIComponent(id)}`;
+    window.location.href = `${productHref(id)}`;
   }
 
   // ── Web Audio Engine for Homepage & Mood Portal ──────────────────
@@ -1307,7 +1321,7 @@
     // Bottle Wrapper & Image Links
     const storyBottleWrap = $('#storyBottleWrapper');
     if (storyBottleWrap && target) {
-      storyBottleWrap.href = `product.html?id=${encodeURIComponent(target.id)}`;
+      storyBottleWrap.href = `${productHref(target.id)}`;
       storyBottleWrap.setAttribute('title', currentLang === 'ar' ? `عرض تفاصيل وتحليل عطر ${target.name}` : `View fragrance profile for ${target.latin || target.name}`);
       storyBottleWrap.onclick = (e) => {
         if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -1780,7 +1794,7 @@
     const nav = $('#shopSubcategories');
     nav.hidden = !links.length;
     nav.innerHTML = links.map(([c, label]) =>
-      `<a class="shop-subcategory" href="index.html?page=shop&amp;cat=${encodeURIComponent(c.slug)}#collection">${escapeHtml(label)}</a>`).join('');
+      `<a class="shop-subcategory" href="/shop?cat=${encodeURIComponent(c.slug)}#collection">${escapeHtml(label)}</a>`).join('');
   }
 
   $$('[data-refine]').forEach(sel => sel.addEventListener('change', () => {
@@ -2689,7 +2703,7 @@
     const prodName = localized ? localized.name : (isAr ? featured.name : (featured.latin || featured.name));
     const safeName = escapeHtml(prodName || 'Rou7');
     const safeImg = escapeHtml(safeMediaUrl(featured.image_url, 'assets/branding/2.svg'));
-    const prodHref = `product.html?id=${encodeURIComponent(featured.id)}`;
+    const prodHref = `${productHref(featured.id)}`;
 
     const eyebrow = stage.querySelector('#hstageEyebrowText');
     const counter = stage.querySelector('#hstageCounter');
@@ -3222,7 +3236,7 @@
           item.addEventListener('click', e => {
             if (e.target.closest('.live-add-btn')) return;
             const id = item.dataset.id;
-            window.location.href = `product.html?id=${encodeURIComponent(id)}`;
+            window.location.href = `${productHref(id)}`;
           });
         });
 
@@ -3439,7 +3453,7 @@
     const ordered = [...groups].sort((a, b) => a[`name_${currentLang}`].localeCompare(b[`name_${currentLang}`], currentLang));
     const markup = ordered.map(brand => {
       const name = escapeHtml(brand[`name_${currentLang}`]);
-      const href = `index.html?page=shop&brand=${encodeURIComponent(brand.key)}`;
+      const href = `/shop?brand=${encodeURIComponent(brand.key)}`;
       const logo = brand.logo ? `<img src="${escapeHtml(brand.logo)}" alt="${directory ? '' : name}" width="144" height="64" decoding="async">` : '';
       const label = directory || !brand.logo ? `<bdi>${name}</bdi>` : '';
       const count = directory ? `<small>${escapeHtml(fragranceCount(brand.count))}</small>` : '';
@@ -3611,7 +3625,7 @@
             ? `<button class="quick-add disabled" type="button" disabled style="opacity: 0.65; cursor: not-allowed; background: rgba(0,0,0,0.6);">${currentLang === 'ar' ? 'نفد من المخزون' : 'Out of Stock'} <span>✕</span></button>`
             // a box sells its whole box from the card; once sealed boxes run out, its pieces are on the product page
             : (d.is_box ? d.sizes[0]?.kind !== 'box' : d.sizes.length > 1)
-              ? `<a class="quick-add" href="product.html?id=${encodeURIComponent(product.id)}#pdpSizeSection">${d.is_box ? t.box_pieces_only : t.variant_choose_size}</a>`
+              ? `<a class="quick-add" href="${productHref(product.id)}#pdpSizeSection">${d.is_box ? t.box_pieces_only : t.variant_choose_size}</a>`
               : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>+</span></button>`;
 
           // Mood match indicator
@@ -3622,12 +3636,11 @@
             : '';
 
           const safeCardId = escapeHtml(product.id);
-          const encodedCardId = encodeURIComponent(product.id);
           const safeCardImg = safeMediaUrl(product.image_url, '');
           const safeCardAccent = escapeHtml(getAccordDotColor(d.main_accord || d.accords || 'default'));
           return `<article class="product-card" data-product-id="${safeCardId}" style="--card-accent: ${safeCardAccent}">
             <div class="product-image">
-              <a href="product.html?id=${encodedCardId}" class="product-thumb-link" aria-label="${escapeHtml(prodName)}">
+              <a href="${productHref(product)}" class="product-thumb-link" aria-label="${escapeHtml(prodName)}">
                 ${safeCardImg ? `<img src="${escapeHtml(safeCardImg)}"${storageCorsHtmlAttr(safeCardImg)} alt="${escapeHtml(prodName)}" loading="lazy" decoding="async">` : ''}
               </a>
               ${tagHtml}
@@ -3636,7 +3649,7 @@
             <div class="product-info">
               <span class="card-brand-badge" data-brand-filter="${escapeHtml(prodBrandKey)}">${brandLogoBadge}<span>${escapeHtml(prodBrandDisplay)}</span></span>
               <div class="product-meta">
-                <h3><a href="product.html?id=${encodedCardId}" class="prod-title-link">${escapeHtml(prodName)}</a> ${prodSub ? `<small style="font-size:12.5px;opacity:.7;display:block;">${escapeHtml(prodSub)}</small>` : ''}</h3>
+                <h3><a href="${productHref(product)}" class="prod-title-link">${escapeHtml(prodName)}</a> ${prodSub ? `<small style="font-size:12.5px;opacity:.7;display:block;">${escapeHtml(prodSub)}</small>` : ''}</h3>
                 ${priceHtml}
               </div>
               ${isOutOfStock ? '' : `<button type="button" class="coupon-chip" data-coupon-price="${Number(pricing.price) || 0}" hidden></button>`}
@@ -3644,7 +3657,7 @@
               ${d.inspired_by ? `<div class="card-inspired-tag"><span class="ci-label">${currentLang === 'ar' ? 'مستوحى من' : 'Inspired by'}</span> <strong>${escapeHtml(d.inspired_by)}</strong></div>` : ''}
               ${moodMatchPillHtml}
               <div class="card-action-links">
-                <a href="product.html?id=${encodedCardId}" class="btn-explore-notes">${currentLang === 'ar' ? 'تفاصيل وتحليل العطر' : 'Fragrance Profile & Notes'}</a>
+                <a href="${productHref(product)}" class="btn-explore-notes">${currentLang === 'ar' ? 'تفاصيل وتحليل العطر' : 'Fragrance Profile & Notes'}</a>
                 <button type="button" class="btn-card-quickview" data-quickview="${safeCardId}" title="${currentLang === 'ar' ? 'نظرة سريعة على النوتات' : 'Quick View'}">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
                 </button>
@@ -4531,8 +4544,8 @@
               <span class="quiz-match-num">${isAr ? `${arabicDigits(matchPct)}٪` : `${matchPct}%`}</span>
             </div>
             <div class="quiz-result-body">
-              ${safeMediaUrl(p.image_url, '') ? `<a href="product.html?id=${encodeURIComponent(p.id)}" class="quiz-result-img-wrap"><img src="${escapeHtml(safeMediaUrl(p.image_url, ''))}" alt="${escapeHtml(prodName)}" class="quiz-result-bottle"></a>` : ''}
-              <h4 class="quiz-result-name"><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(prodName)}</a></h4>
+              ${safeMediaUrl(p.image_url, '') ? `<a href="${productHref(p.id)}" class="quiz-result-img-wrap"><img src="${escapeHtml(safeMediaUrl(p.image_url, ''))}" alt="${escapeHtml(prodName)}" class="quiz-result-bottle"></a>` : ''}
+              <h4 class="quiz-result-name"><a href="${productHref(p.id)}">${escapeHtml(prodName)}</a></h4>
               ${d.inspired_by ? `<span class="quiz-result-inspired">${isAr ? 'مستوحى من' : 'Inspired by'}: ${escapeHtml(d.inspired_by)}</span>` : ''}
               ${reasons.length ? `<div class="quiz-result-reasons">${reasons.slice(0, 3).map(r => `<span class="quiz-reason-chip">${escapeHtml(r)}</span>`).join('')}</div>` : ''}
               <div class="quiz-result-price">
@@ -4541,7 +4554,7 @@
               </div>
             </div>
             <div class="quiz-result-cta">
-              <a href="product.html?id=${encodeURIComponent(p.id)}" class="btn-quiz-explore">${isAr ? 'استكشف العطر' : 'Explore'}</a>
+              <a href="${productHref(p.id)}" class="btn-quiz-explore">${isAr ? 'استكشف العطر' : 'Explore'}</a>
               <button type="button" class="btn-quiz-add" data-add="${escapeHtml(p.id)}">＋ ${isAr ? 'أضف إلى السلة' : 'Add to Bag'}</button>
             </div>
           </div>
@@ -4845,7 +4858,7 @@
       window.RoohMeta?.markCheckoutTransition?.({
         items: cart.map(row => ({ ...row, price: Number(resolveCartItemPricing(row).price || 0) })),
       });
-      const checkout = storeLayout?.href('checkout') || 'index.html?page=checkout';
+      const checkout = storeLayout?.href('checkout') || '/checkout';
       location.assign(storeLayout?.previewHref(checkout, storeLayoutPreview) || checkout);
     }
   });
@@ -5136,7 +5149,7 @@
 
   $('#finishOrder')?.addEventListener('click', () => {
     if (storePage === 'checkout') {
-      location.assign(storeLayout?.href('shop') || 'index.html?page=shop');
+      location.assign(storeLayout?.href('shop') || '/shop');
       return;
     }
     $('#checkoutModal')?.classList.remove('open');

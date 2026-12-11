@@ -10,6 +10,7 @@ const {
   computeProductPrice,
   resolveSpotlightTargetId,
   sanitizeMediaUrl,
+  productPath,
 } = utils;
 
 const CATALOG_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -248,13 +249,13 @@ function buildXmlItems(args) {
   return items.map(item => buildXmlItem({ ...args, ...item, groupId: items.length > 1 ? id : '' })).join('\n');
 }
 
-function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTargetId, brandsList, rootDir, itemId, sizeIndex, sizeName = '', groupId = '', sellable = true }) {
+function buildXmlItem({ product, meta, plainNotes, campaignData, spotlightTargetId, brandsList, rootDir, catalog = [], itemId, sizeIndex, sizeName = '', groupId = '', sellable = true }) {
   const id = String(product.id).trim();
   const unpacked = unpackProduct(product);
   const baseTitle = resolveTitle(product);
   const title = sizeName && itemId !== id ? clampText(`${baseTitle} ${sizeName}`, 150) : baseTitle;
   const description = resolveDescription(meta, plainNotes, unpacked, baseTitle);
-  const link = `${STORE_URL}/product.html?id=${encodeURIComponent(id)}`;
+  const link = `${STORE_URL}${productPath(product, catalog)}`;
   const imageSources = collectImageSources(product, unpacked, rootDir);
   const primaryImageLink = imageSources.length
     ? `${STORE_URL}/catalog-image/${encodeURIComponent(id)}.jpg`
@@ -309,8 +310,11 @@ function buildCatalogXml({ rawCatalog, announcements, brands, rootDir, feedVaria
   const brandsList = Array.isArray(brands) ? brands : DEFAULT_BRANDS;
   const spotlightTargetId = resolveSpotlightTargetId(cleanProducts, campaignData);
 
+  // Same list as /perfume/<slug> resolves against, so each link names the same perfume.
+  const slugCatalog = rawCatalog.filter(row => row && row.id != null && !String(row.name ?? '').startsWith('__system_'));
   const itemXmlBlocks = scrubbedEntries.map(entry => buildXmlItems({
     ...entry,
+    catalog: slugCatalog,
     feedVariants,
     campaignData,
     spotlightTargetId,
