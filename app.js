@@ -665,7 +665,8 @@
   const PROMO_KEY = 'rooh-promo';
   const arabicDigits = value => String(value).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const formatDigits = value => currentLang === 'ar' ? arabicDigits(value) : String(value);
-  const moneyAmount = value => formatDigits(Number(value || 0).toLocaleString('en-US'));
+  const moneyFormat = new Intl.NumberFormat('en-US');
+  const moneyAmount = value => formatDigits(moneyFormat.format(Number(value || 0)));
   const moneyCurrency = () => currentLang === 'ar' ? 'ج.م' : 'EGP';
   const money = value => `${moneyAmount(value)} ${moneyCurrency()}`;
 
@@ -738,7 +739,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = '#DCE1DE';
     $$('.brand-logo').forEach(image => {
-      image.src = 'assets/branding/1.svg';
+      image.src = 'assets/branding/logo.webp';
     });
     if (persist) {
       try { localStorage.setItem('rooh-theme', 'light'); } catch (_) {}
@@ -821,26 +822,11 @@
       try { localStorage.setItem('rooh-lang', currentLang); } catch (_) {}
     }
 
-    updateMoodPortalLang();
     renderProducts();
     renderHeroProduct();
     renderStorySpotlight();
     updateCart();
-    if (typeof quizModal !== 'undefined' && quizModal && quizModal.classList.contains('open')) {
-      renderQuizStep();
-    }
     applyStoreLayout();
-  }
-
-  function updateMoodPortalLang() {
-    if (activeMood && MOOD_PROFILES[activeMood]) {
-      const prof = MOOD_PROFILES[activeMood];
-      const isAr = currentLang === 'ar';
-      const mabTitle = $('#mabTitle');
-      const mabDesc = $('#mabDesc');
-      if (mabTitle) mabTitle.textContent = isAr ? `أجواء اللحظة: ${prof.ar}` : `Atmosphere: ${prof.en}`;
-      if (mabDesc) mabDesc.textContent = isAr ? `نعرض لك العطور المختارة بعناية لترافق ${prof.ar}` : `Showcasing fragrances harmonized with ${prof.en}`;
-    }
   }
 
   function escapeHtml(value) {
@@ -870,412 +856,6 @@
   function openProductDetails(id) {
     if (!id) return;
     window.location.href = `product.html?id=${encodeURIComponent(id)}`;
-  }
-
-  // ── Web Audio Engine for Homepage & Mood Portal ──────────────────
-  class PerfumeAudioEngine {
-    constructor() {
-      this.ctx = null;
-      this.ambientNodes = [];
-      this.activeMood = null;
-    }
-
-    ensureContext() {
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume();
-      }
-      return this.ctx;
-    }
-
-    stopAmbient() {
-      if (this.ambientTimers) {
-        this.ambientTimers.forEach(t => clearInterval(t));
-        this.ambientTimers = [];
-      }
-      this.ambientNodes.forEach(n => {
-        try {
-          if (n.stop) n.stop();
-          if (n.disconnect) n.disconnect();
-        } catch (_) {}
-      });
-      this.ambientNodes = [];
-      this.activeMood = null;
-    }
-
-    createPinkNoiseBuffer(ctx, duration = 3.5) {
-      const total = Math.floor(ctx.sampleRate * duration);
-      const buffer = ctx.createBuffer(1, total, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      for (let i = 0; i < total; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.99886 * b0 + white * 0.0555179;
-        b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        b3 = 0.86650 * b3 + white * 0.3104856;
-        b4 = 0.55000 * b4 + white * 0.5329522;
-        b5 = -0.7616 * b5 - white * 0.0168980;
-        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.085;
-        b6 = white * 0.115926;
-      }
-      return buffer;
-    }
-
-    createBrownNoiseBuffer(ctx, duration = 3.5) {
-      const total = Math.floor(ctx.sampleRate * duration);
-      const buffer = ctx.createBuffer(1, total, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      let lastOut = 0.0;
-      for (let i = 0; i < total; i++) {
-        const white = Math.random() * 2 - 1;
-        data[i] = (lastOut + (0.02 * white)) / 1.02;
-        lastOut = data[i];
-        data[i] *= 1.8;
-      }
-      return buffer;
-    }
-
-    createFireplaceCrackleBuffer(ctx, duration = 3.0) {
-      const total = Math.floor(ctx.sampleRate * duration);
-      const buffer = ctx.createBuffer(1, total, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < total; i++) {
-        data[i] = (Math.random() * 2 - 1) * 0.003;
-      }
-      const numPops = 70;
-      for (let p = 0; p < numPops; p++) {
-        const startIdx = Math.floor(Math.random() * (total - 500));
-        const popLen = Math.floor(ctx.sampleRate * (0.002 + Math.random() * 0.004));
-        const amp = 0.25 + Math.random() * 0.7;
-        const sign = Math.random() > 0.5 ? 1 : -1;
-        for (let j = 0; j < popLen; j++) {
-          const t = j / ctx.sampleRate;
-          const decay = Math.exp(-t * 1200);
-          data[startIdx + j] += (Math.random() * 2 - 1) * decay * amp * sign;
-        }
-      }
-      return buffer;
-    }
-
-    createCricketsBuffer(ctx, duration = 3.0) {
-      const total = Math.floor(ctx.sampleRate * duration);
-      const buffer = ctx.createBuffer(1, total, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      const chirpStarts = [0.25, 1.6];
-      chirpStarts.forEach(startSec => {
-        const startIdx = Math.floor(startSec * ctx.sampleRate);
-        const packetLen = Math.floor(0.32 * ctx.sampleRate);
-        for (let i = 0; i < packetLen; i++) {
-          const t = i / ctx.sampleRate;
-          const carrier = Math.sin(2 * Math.PI * 4500 * t);
-          const mod = Math.max(0, Math.sin(2 * Math.PI * 30 * t));
-          const env = Math.sin(Math.PI * (i / packetLen));
-          data[startIdx + i] += carrier * mod * env * 0.07;
-        }
-      });
-      return buffer;
-    }
-
-    playMoodAmbient(moodKey) {
-      this.stopAmbient();
-      if (!moodKey) return;
-
-      try {
-        const ctx = this.ensureContext();
-        if (!ctx) return;
-        this.activeMood = moodKey;
-        this.ambientTimers = [];
-
-        const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.001, ctx.currentTime);
-        masterGain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.9);
-        masterGain.connect(ctx.destination);
-        this.ambientNodes.push(masterGain);
-
-        // 1. Winter Cozy: Warm crackling wood fire + soft cozy rain
-        if (moodKey === 'winter_cozy') {
-          const brownBuf = this.createBrownNoiseBuffer(ctx, 3.5);
-          const rumble = ctx.createBufferSource();
-          rumble.buffer = brownBuf;
-          rumble.loop = true;
-          const rumbleFilter = ctx.createBiquadFilter();
-          rumbleFilter.type = 'lowpass';
-          rumbleFilter.frequency.setValueAtTime(160, ctx.currentTime);
-          const rumbleGain = ctx.createGain();
-          rumbleGain.gain.value = 0.35;
-          rumble.connect(rumbleFilter);
-          rumbleFilter.connect(rumbleGain);
-          rumbleGain.connect(masterGain);
-          rumble.start();
-          this.ambientNodes.push(rumble);
-
-          const crackleBuf = this.createFireplaceCrackleBuffer(ctx, 3.0);
-          const crackleSrc = ctx.createBufferSource();
-          crackleSrc.buffer = crackleBuf;
-          crackleSrc.loop = true;
-          const crackleFilter = ctx.createBiquadFilter();
-          crackleFilter.type = 'highpass';
-          crackleFilter.frequency.setValueAtTime(900, ctx.currentTime);
-          const crackleGain = ctx.createGain();
-          crackleGain.gain.value = 0.55;
-          crackleSrc.connect(crackleFilter);
-          crackleFilter.connect(crackleGain);
-          crackleGain.connect(masterGain);
-          crackleSrc.start();
-          this.ambientNodes.push(crackleSrc);
-
-          const rainBuf = this.createPinkNoiseBuffer(ctx, 3.0);
-          const rainSrc = ctx.createBufferSource();
-          rainSrc.buffer = rainBuf;
-          rainSrc.loop = true;
-          const rainFilter = ctx.createBiquadFilter();
-          rainFilter.type = 'bandpass';
-          rainFilter.frequency.setValueAtTime(750, ctx.currentTime);
-          rainFilter.Q.value = 0.9;
-          const rainGain = ctx.createGain();
-          rainGain.gain.value = 0.22;
-          rainSrc.connect(rainFilter);
-          rainFilter.connect(rainGain);
-          rainGain.connect(masterGain);
-          rainSrc.start();
-          this.ambientNodes.push(rainSrc);
-
-        // 2. Majestic Power: Desert night breeze & serene wind over dunes
-        } else if (moodKey === 'majestic_power') {
-          const windBuf = this.createBrownNoiseBuffer(ctx, 4.0);
-          const windSrc = ctx.createBufferSource();
-          windSrc.buffer = windBuf;
-          windSrc.loop = true;
-          const windFilter = ctx.createBiquadFilter();
-          windFilter.type = 'bandpass';
-          windFilter.frequency.setValueAtTime(220, ctx.currentTime);
-          windFilter.Q.value = 2.0;
-
-          const lfo = ctx.createOscillator();
-          lfo.frequency.setValueAtTime(0.07, ctx.currentTime);
-          const lfoFilterGain = ctx.createGain();
-          lfoFilterGain.gain.value = 90;
-          lfo.connect(lfoFilterGain);
-          lfoFilterGain.connect(windFilter.frequency);
-
-          const windGain = ctx.createGain();
-          windGain.gain.value = 0.45;
-          windSrc.connect(windFilter);
-          windFilter.connect(windGain);
-          windGain.connect(masterGain);
-          windSrc.start();
-          lfo.start();
-          this.ambientNodes.push(windSrc, lfo);
-
-        // 3. Morning Radiance: Fresh garden breeze + natural birdsong chirps
-        } else if (moodKey === 'morning_radiance') {
-          const breezeBuf = this.createPinkNoiseBuffer(ctx, 3.0);
-          const breezeSrc = ctx.createBufferSource();
-          breezeSrc.buffer = breezeBuf;
-          breezeSrc.loop = true;
-          const breezeFilter = ctx.createBiquadFilter();
-          breezeFilter.type = 'bandpass';
-          breezeFilter.frequency.setValueAtTime(1400, ctx.currentTime);
-          breezeFilter.Q.value = 0.7;
-          const breezeGain = ctx.createGain();
-          breezeGain.gain.value = 0.32;
-          breezeSrc.connect(breezeFilter);
-          breezeFilter.connect(breezeGain);
-          breezeGain.connect(masterGain);
-          breezeSrc.start();
-          this.ambientNodes.push(breezeSrc);
-
-          const triggerBirdChirp = () => {
-            if (!this.activeMood || this.activeMood !== 'morning_radiance') return;
-            try {
-              const now = ctx.currentTime;
-              const osc = ctx.createOscillator();
-              const g = ctx.createGain();
-              const dur = 0.075;
-              osc.type = 'sine';
-              osc.frequency.setValueAtTime(4300, now);
-              osc.frequency.exponentialRampToValueAtTime(2500, now + dur);
-              g.gain.setValueAtTime(0.001, now);
-              g.gain.linearRampToValueAtTime(0.045, now + 0.012);
-              g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-              osc.connect(g);
-              g.connect(masterGain);
-              osc.start(now);
-              osc.stop(now + dur + 0.02);
-
-              if (Math.random() > 0.35) {
-                const t2 = now + 0.11;
-                const dur2 = 0.06;
-                const osc2 = ctx.createOscillator();
-                const g2 = ctx.createGain();
-                osc2.type = 'sine';
-                osc2.frequency.setValueAtTime(3600, t2);
-                osc2.frequency.exponentialRampToValueAtTime(2900, t2 + dur2);
-                g2.gain.setValueAtTime(0.001, t2);
-                g2.gain.linearRampToValueAtTime(0.035, t2 + 0.01);
-                g2.gain.exponentialRampToValueAtTime(0.0001, t2 + dur2);
-                osc2.connect(g2);
-                g2.connect(masterGain);
-                osc2.start(t2);
-                osc2.stop(t2 + dur2 + 0.02);
-              }
-            } catch (_) {}
-          };
-
-          setTimeout(triggerBirdChirp, 400);
-          const birdTimer = setInterval(triggerBirdChirp, 3200);
-          this.ambientTimers.push(birdTimer);
-
-        // 4. Romantic Twilight: Gentle rain patter on leaves & night garden crickets
-        } else if (moodKey === 'romantic_twilight') {
-          const rainBuf = this.createPinkNoiseBuffer(ctx, 3.5);
-          const rainSrc = ctx.createBufferSource();
-          rainSrc.buffer = rainBuf;
-          rainSrc.loop = true;
-          const rainFilter = ctx.createBiquadFilter();
-          rainFilter.type = 'lowpass';
-          rainFilter.frequency.setValueAtTime(1100, ctx.currentTime);
-          const rainGain = ctx.createGain();
-          rainGain.gain.value = 0.38;
-          rainSrc.connect(rainFilter);
-          rainFilter.connect(rainGain);
-          rainGain.connect(masterGain);
-          rainSrc.start();
-          this.ambientNodes.push(rainSrc);
-
-          const cricketBuf = this.createCricketsBuffer(ctx, 3.0);
-          const cricketSrc = ctx.createBufferSource();
-          cricketSrc.buffer = cricketBuf;
-          cricketSrc.loop = true;
-          const cricketFilter = ctx.createBiquadFilter();
-          cricketFilter.type = 'bandpass';
-          cricketFilter.frequency.setValueAtTime(4500, ctx.currentTime);
-          cricketFilter.Q.value = 3.0;
-          const cricketGain = ctx.createGain();
-          cricketGain.gain.value = 0.35;
-          cricketSrc.connect(cricketFilter);
-          crackleFilter = null;
-          cricketFilter.connect(cricketGain);
-          cricketGain.connect(masterGain);
-          cricketSrc.start();
-          this.ambientNodes.push(cricketSrc);
-
-        // 5. Aquatic Freedom: Rolling ocean waves crashing softly and receding with sea foam
-        } else if (moodKey === 'aquatic_freedom') {
-          const oceanBuf = this.createBrownNoiseBuffer(ctx, 4.0);
-          const oceanSrc = ctx.createBufferSource();
-          oceanSrc.buffer = oceanBuf;
-          oceanSrc.loop = true;
-
-          const oceanFilter = ctx.createBiquadFilter();
-          oceanFilter.type = 'bandpass';
-          oceanFilter.frequency.setValueAtTime(320, ctx.currentTime);
-          oceanFilter.Q.value = 1.9;
-
-          const swellLfo = ctx.createOscillator();
-          swellLfo.frequency.setValueAtTime(0.12, ctx.currentTime);
-          const swellFreqMod = ctx.createGain();
-          swellFreqMod.gain.value = 240;
-          swellLfo.connect(swellFreqMod);
-          swellFreqMod.connect(oceanFilter.frequency);
-
-          const oceanGain = ctx.createGain();
-          oceanGain.gain.value = 0.38;
-
-          oceanSrc.connect(oceanFilter);
-          oceanFilter.connect(oceanGain);
-          oceanGain.connect(masterGain);
-          oceanSrc.start();
-          swellLfo.start();
-          this.ambientNodes.push(oceanSrc, swellLfo);
-
-          const foamBuf = this.createPinkNoiseBuffer(ctx, 3.0);
-          const foamSrc = ctx.createBufferSource();
-          foamSrc.buffer = foamBuf;
-          foamSrc.loop = true;
-          const foamFilter = ctx.createBiquadFilter();
-          foamFilter.type = 'highpass';
-          foamFilter.frequency.setValueAtTime(2600, ctx.currentTime);
-          const foamGain = ctx.createGain();
-          foamGain.gain.value = 0.08;
-          foamSrc.connect(foamFilter);
-          foamFilter.connect(foamGain);
-          foamGain.connect(masterGain);
-          foamSrc.start();
-          this.ambientNodes.push(foamSrc);
-        }
-      } catch (err) {
-        console.warn('Mood nature audio failed:', err);
-      }
-    }
-  }
-
-  const homeAudio = new PerfumeAudioEngine();
-  let activeMood = null;
-  let isMoodAudioPlaying = false;
-
-  const MOOD_PROFILES = {
-    winter_cozy: {
-      ar: 'سهرة شتوية دافئة',
-      en: 'Cozy Winter Evening',
-      icon: '☕',
-      badgeAr: '✨ خيارك المثالي لسهرة الشتاء',
-      badgeEn: '✨ Perfect for a cozy winter evening',
-      auraColor: '#e07a5f',
-      keywords: ['vanilla', 'sweet', 'amber', 'woody', 'tonka', 'warm', 'عنبر', 'فانيليا', 'خشب', 'تونكا', 'دافئ', 'شتاء', 'خريف', 'winter', 'fall']
-    },
-    majestic_power: {
-      ar: 'حضور رسمي استثنائي',
-      en: 'Majestic Official Presence',
-      icon: '👑',
-      badgeAr: '👑 هيبة وفخامة لا تُنسى',
-      badgeEn: '👑 Unforgettable Majestic Presence',
-      auraColor: '#d4af37',
-      keywords: ['oriental', 'leather', 'smoky', 'spicy', 'woody', 'oud', 'patchouli', 'عود', 'جلود', 'بخور', 'توابل', 'شرقي', 'باتشولي', 'صندل']
-    },
-    morning_radiance: {
-      ar: 'صباح مشرق وثقة متجددة',
-      en: 'Radiant Morning & Fresh Energy',
-      icon: '🌅',
-      badgeAr: '☀️ إشراقة صباحية مفعمة بالطاقة',
-      badgeEn: '☀️ Radiant Morning Freshness',
-      auraColor: '#f6bd60',
-      keywords: ['citrus', 'floral', 'fresh', 'bergamot', 'orange blossom', 'neroli', 'حمضيات', 'منعش', 'برغموت', 'زهور', 'نقاء', 'spring', 'summer', 'ربيع', 'صيف', 'نهاري']
-    },
-    romantic_twilight: {
-      ar: 'غموض رومانسي ساحر',
-      en: 'Romantic Twilight & Sensual Night',
-      icon: '🌙',
-      badgeAr: '🌙 جاذبية رومانسية مخملية',
-      badgeEn: '🌙 Velvet Romantic Allure',
-      auraColor: '#f5a5ad',
-      keywords: ['rose', 'powdery', 'musk', 'musky', 'berry', 'sweet', 'floral', 'ورد', 'بودري', 'مسك', 'رومانسي', 'توت', 'ناعم', 'سهرة', 'night']
-    },
-    aquatic_freedom: {
-      ar: 'نسيم البحر وحرية الصيف',
-      en: 'Aquatic Breeze & Summer Freedom',
-      icon: '🌊',
-      badgeAr: '🌊 نسيم منعش يمنحك شعور الحرية',
-      badgeEn: '🌊 Refreshing Aquatic Breeze',
-      auraColor: '#48cae4',
-      keywords: ['aquatic', 'marine', 'fresh', 'sea', 'citrus', 'mint', 'aromatic', 'مائي', 'بحر', 'منعش', 'صيفي', 'نعناع', 'أروماتك']
-    }
-  };
-
-  function getProductMoodScore(product, moodKey) {
-    if (!moodKey || !MOOD_PROFILES[moodKey]) return 0;
-    const profile = MOOD_PROFILES[moodKey];
-    const d = unpackProduct(product);
-    const text = `${product.name} ${product.latin || ''} ${product.notes || ''} ${d.accords || ''} ${d.seasons || ''} ${d.main_accord || ''} ${d.top_notes || ''} ${d.middle_notes || ''} ${d.base_notes || ''} ${d.inspired_by || ''}`.toLowerCase();
-    let score = 0;
-    for (const kw of profile.keywords) {
-      if (text.includes(kw.toLowerCase())) score += 10;
-    }
-    return score;
   }
 
   // ── Announcements & Campaign Management ──────────────────────────────
@@ -1831,115 +1411,11 @@
   loadBrands();
   loadCategories();
   initStoryParallax();
-  initMoodPortal();
 
   // ── Hero Perfume Carousel with Floating Notes ──────────────────────
   let heroCurrentIndex = 0;
   let heroHovered = false;
   let heroListenersBound = false;
-
-  function getNoteContextualPopup(noteText, phase, lang) {
-    const raw = String(noteText || '').toLowerCase();
-    const isAr = lang === 'ar';
-
-    // 1. Spices (توابل / بهارات)
-    if (/spice|pepper|cinnamon|cardamom|saffron|ginger|clove|nutmeg|توابل|بهار|فلفل|قرفة|هيل|زعفران|زنجبيل|قرنفل|جوزة الطيب/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'افتتاحية تابلية متقدة بالحيوية والجاذبية 🌿' : 'Invigorating spicy opening bursting with allure';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب تابل دافئ ينبض بالحيوية والأناقة حتى 3 ساعات 🌿' : 'Warm captivating spicy heart lasting up to 3h';
-      } else {
-        return isAr ? 'قاعدة متبلة عميقة تمنح العطر ثباتاً وفخامة تدوم 🌿' : 'Rich spicy base lingering with elegance';
-      }
-    }
-
-    // 2. Citrus & Fresh Fruits (حمضيات وفواكه منعشة)
-    if (/citrus|bergamot|lemon|lime|mandarin|grapefruit|orange|apple|peach|pear|berry|berries|حمضيات|برغموت|ليمون|يوسفي|جريب فروت|برتقال|تفاح|خوخ|كمثرى|توت/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'نفحات افتتاحية حمضية فوارة توقظ الحواس في أول ربع ساعة 🍋' : 'Crisp citrus opening bursting with energy in first 15 mins';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب فاكهي حمضي منعش يمنح العطر إشراقة تدوم 🍋' : 'Radiant fresh heart that brightens the day';
-      } else {
-        return isAr ? 'قاعدة حمضية خشبية متوازنة ونقية 🍋' : 'Clean lingering citrus undertone';
-      }
-    }
-
-    // 3. Floral (زهور وورود)
-    if (/rose|jasmine|peony|flower|floral|blossom|neroli|lily|iris|violet|tuberose|gardenia|sakura|ورد|ياسمين|زهور|فاوانيا|نيرولي|زنبق|سوسن|بنفسج|مسك الروم|غاردينيا|ساكورا/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'افتتاحية زهرية ناعمة تأسر اللحظة الأولى بنقاء 🌸' : 'Delicate floral opening that captivates';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب العطر الزهري الآسر يفيض رقة وجاذبية حتى 3 ساعات 🌸' : 'Alluring floral heart lasting up to 3h';
-      } else {
-        return isAr ? 'قاعدة زهرية مخملية تترك أثراً ناعماً لا يُنسى 🌸' : 'Velvety floral base with unforgettable sillage';
-      }
-    }
-
-    // 4. Woody (أخشاب)
-    if (/wood|woody|cedar|sandalwood|vetiver|patchouli|guaiac|birch|cashmeran|cypress|خشب|أخشاب|أرز|صندل|باتشولي|فيتيفر|كشميران|سرو/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'انطلاقة خشبية راقية تفرض هيبة العطر من اللحظة الأولى 🪵' : 'Noble woody opening commanding presence';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب خشبي عميق متزن يعكس الثقة والأصالة 🪵' : 'Deep sophisticated woody heart';
-      } else {
-        return isAr ? 'قاعدة خشبية فاخرة تمنح العطر عمقاً وهيبة تدوم لأكثر من 10 ساعات 🪵' : 'Luxurious woody base lasting 10+ hours';
-      }
-    }
-
-    // 5. Leather & Oud & Tobacco (جلود وعود وفخامة ملكية)
-    if (/oud|leather|suede|tobacco|smoke|عود|جلود|جلد|سويد|تبغ|دخان/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'انطلاقة شرقية ملكية مهيبة بالعود والجلود 👑' : 'Majestic oriental opening with rich oud & leather';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب شرقي ملكي من العود والجلود المعتقة الفاخرة 👑' : 'Sumptuous royal heart of aged leather & oud';
-      } else {
-        return isAr ? 'قاعدة ملكية فاخرة تثبت بحضور لا يقاوم لأكثر من 10 ساعات 👑' : 'Royal base with unmatched longevity & presence';
-      }
-    }
-
-    // 6. Amber, Vanilla & Gourmand (عنبر وفانيليا وسويت)
-    if (/vanilla|amber|caramel|tonka|cocoa|chocolate|coffee|honey|praline|عنبر|فانيليا|كراميل|تونكا|كاكاو|شوكولاتة|قهوة|عسل/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'افتتاحية شهية ودافئة تجذب الحواس برقة ✨' : 'Warm sweet opening inviting the senses';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب عنبري دافئ مغرٍ بلمسات العنبر والفانيليا 3 ساعات ✨' : 'Seductive warm heart with amber & vanilla';
-      } else {
-        return isAr ? 'قاعدة عنبرية دافئة غنية تثبت لأكثر من 10 ساعات ✨' : 'Deep warm ambery base resting on skin for 10+ hours';
-      }
-    }
-
-    // 7. Marine & Aquatic (بحري ومائي)
-    if (/aqua|marine|sea|water|ocean|بحر|مائي|بحري|أمواج|نسيم/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'نفحات بحرية مائية منعشة كنسيم الشواطئ 🌊' : 'Crisp oceanic breeze like a refreshing coastline';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب مائي منعش يمنحك شعوراً بالحرية والانطلاق 🌊' : 'Invigorating aquatic heart full of freedom';
-      } else {
-        return isAr ? 'قاعدة بحرية نقية تدوم بانتعاش يدوم طويلاً 🌊' : 'Clean marine base lingering with purity';
-      }
-    }
-
-    // 8. Musk & Powdery (مسك وبودري)
-    if (/musk|powder|powdery|مسك|بودر|بودرة/.test(raw)) {
-      if (phase === 'top') {
-        return isAr ? 'افتتاحية مخملية هادئة من النقاء والمسك ☁️' : 'Soft pure musk opening';
-      } else if (phase === 'middle') {
-        return isAr ? 'قلب مسكي نقي يلامس الحواس بنعومة فائقة ☁️' : 'Pure velvety musk heart';
-      } else {
-        return isAr ? 'قاعدة مسكية نقية تثبت بنعومة فائقة لأكثر من 10 ساعات ☁️' : 'Clean musk base lasting softly for 10+ hours';
-      }
-    }
-
-    // Fallbacks
-    if (phase === 'top') {
-      return isAr ? 'نفحات افتتاحية تأسر الحواس في أول ربع ساعة' : 'Crisp opening note in first 15 mins';
-    } else if (phase === 'middle') {
-      return isAr ? 'قلب العطر الآسر ينبض بروعة حتى 3 ساعات' : 'Alluring heart note lasting up to 3h';
-    } else if (phase === 'base') {
-      return isAr ? 'قاعدة دافئة غنية تثبت لأكثر من 10 ساعات' : 'Deep warm base resting on skin for 10+ hours';
-    }
-    return isAr ? 'نوتة عطرية مميزة لشخصية العطر' : 'Signature aromatic note';
-  }
 
   // ── Editorial Color-Shifting Hero Showcase (الواجهة التفاعلية المميزة) ───────
   let heroSlideIndex = 0;
@@ -2199,11 +1675,18 @@
             heroBottleThemeCache.set(url, null);
             return;
           }
-          ctx.drawImage(probeImg, 0, 0, size, size);
-          const imgData = ctx.getImageData(0, 0, size, size);
-          const theme = analyzeBottlePixels(imgData.data, size, size);
-          heroBottleThemeCache.set(url, theme);
-          if (theme && typeof onResolved === 'function') onResolved(theme);
+          const sample = source => {
+            ctx.drawImage(source, 0, 0, size, size);
+            const imgData = ctx.getImageData(0, 0, size, size);
+            const theme = analyzeBottlePixels(imgData.data, size, size);
+            heroBottleThemeCache.set(url, theme);
+            if (theme && typeof onResolved === 'function') onResolved(theme);
+          };
+          // Decode off the main thread first; drawing the undecoded full-size bottle blocked phones for ~70ms.
+          const decoded = typeof probeImg.decode === 'function' ? probeImg.decode() : Promise.resolve();
+          decoded.catch(() => {}).then(() => {
+            try { sample(probeImg); } catch (_) { heroBottleThemeCache.set(url, null); }
+          });
         } catch (_) {
           heroBottleThemeCache.set(url, null);
         }
@@ -3314,96 +2797,6 @@
     }
   }
 
-  function initMoodPortal() {
-    const track = $('#moodCardsTrack');
-    const soundToggle = $('#moodSoundToggle');
-    const soundText = $('#moodSoundText');
-    const resetBtn = $('#moodResetBtn');
-    const activeBanner = $('#moodActiveBanner');
-    const mabTitle = $('#mabTitle');
-    const mabDesc = $('#mabDesc');
-    const mabIcon = $('#mabIcon');
-    const mabClose = $('#mabCloseBtn');
-    const portalSection = $('#moodPortalSection');
-
-    if (!track) return;
-
-    function applyMood(moodKey) {
-      activeMood = moodKey;
-      const isAr = currentLang === 'ar';
-
-      track.querySelectorAll('.mood-card').forEach(card => {
-        const isMatch = card.dataset.mood === moodKey;
-        card.classList.toggle('active', isMatch);
-        card.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-      });
-
-      if (moodKey && MOOD_PROFILES[moodKey]) {
-        const prof = MOOD_PROFILES[moodKey];
-        if (activeBanner) activeBanner.style.display = 'flex';
-        if (resetBtn) resetBtn.style.display = 'inline-flex';
-        if (mabIcon) mabIcon.textContent = prof.icon;
-        if (mabTitle) mabTitle.textContent = isAr ? `أجواء اللحظة: ${prof.ar}` : `Atmosphere: ${prof.en}`;
-        if (mabDesc) mabDesc.textContent = isAr ? `نعرض لك العطور المختارة بعناية لترافق ${prof.ar}` : `Showcasing fragrances harmonized with ${prof.en}`;
-        if (portalSection) portalSection.style.borderColor = prof.auraColor;
-
-        if (isMoodAudioPlaying) {
-          homeAudio.playMoodAmbient(moodKey);
-        }
-      } else {
-        if (activeBanner) activeBanner.style.display = 'none';
-        if (resetBtn) resetBtn.style.display = 'none';
-        if (portalSection) portalSection.style.borderColor = '';
-        if (isMoodAudioPlaying) {
-          homeAudio.stopAmbient();
-          isMoodAudioPlaying = false;
-          if (soundToggle) soundToggle.classList.remove('playing');
-        }
-      }
-
-      renderProducts();
-    }
-
-    track.addEventListener('click', e => {
-      const card = e.target.closest('.mood-card');
-      if (!card) return;
-      const targetMood = card.dataset.mood;
-      if (activeMood === targetMood) {
-        applyMood(null);
-      } else {
-        applyMood(targetMood);
-      }
-    });
-
-    track.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const card = e.target.closest('.mood-card');
-        if (card) {
-          e.preventDefault();
-          const targetMood = card.dataset.mood;
-          applyMood(activeMood === targetMood ? null : targetMood);
-        }
-      }
-    });
-
-    resetBtn?.addEventListener('click', () => applyMood(null));
-    mabClose?.addEventListener('click', () => applyMood(null));
-
-    soundToggle?.addEventListener('click', () => {
-      isMoodAudioPlaying = !isMoodAudioPlaying;
-      const isAr = currentLang === 'ar';
-      if (isMoodAudioPlaying) {
-        soundToggle.classList.add('playing');
-        homeAudio.playMoodAmbient(activeMood || 'winter_cozy');
-        if (soundText) soundText.textContent = isAr ? 'همس الطبيعة: شغال 🍃' : 'Nature: Playing 🍃';
-      } else {
-        soundToggle.classList.remove('playing');
-        homeAudio.stopAmbient();
-        if (soundText) soundText.textContent = isAr ? 'همس الطبيعة' : 'Nature Sounds';
-      }
-    });
-  }
-
   function catalogBrands(catalog) {
     const brandMap = new Map();
     const byProduct = new Map();
@@ -3547,29 +2940,20 @@
       return true;
     });
 
-    // Sorting & Mood Matching
-    if (activeMood) {
-      visible.sort((a, b) => {
-        const scoreB = getProductMoodScore(b, activeMood);
-        const scoreA = getProductMoodScore(a, activeMood);
-        if (scoreB !== scoreA) return scoreB - scoreA;
-        return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0);
-      });
+    // Sorting
+    const sortMode = $('#collectionSort')?.value || 'featured';
+    if (sortMode === 'newest') {
+      visible.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+    } else if (sortMode === 'bestsellers') {
+      visible = getBestSellerProducts(visible);
+    } else if (sortMode === 'price-asc' || sortMode === 'price-desc') {
+      const prices = new Map(visible.map(product => [product, computeProductPrice(product).price]));
+      const direction = sortMode === 'price-asc' ? 1 : -1;
+      visible.sort((a, b) => direction * (prices.get(a) - prices.get(b)));
+    } else if (sortMode === 'name') {
+      visible.sort((a, b) => (a.name || '').localeCompare(b.name || '', currentLang === 'ar' ? 'ar' : 'en'));
     } else {
-      const sortMode = $('#collectionSort')?.value || 'featured';
-      if (sortMode === 'newest') {
-        visible.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
-      } else if (sortMode === 'bestsellers') {
-        visible = getBestSellerProducts(visible);
-      } else if (sortMode === 'price-asc' || sortMode === 'price-desc') {
-        const prices = new Map(visible.map(product => [product, computeProductPrice(product).price]));
-        const direction = sortMode === 'price-asc' ? 1 : -1;
-        visible.sort((a, b) => direction * (prices.get(a) - prices.get(b)));
-      } else if (sortMode === 'name') {
-        visible.sort((a, b) => (a.name || '').localeCompare(b.name || '', currentLang === 'ar' ? 'ar' : 'en'));
-      } else {
-        visible.sort((a, b) => (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0));
-      }
+      visible.sort((a, b) => (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0));
     }
 
     $('#productGrid').innerHTML = products.length
@@ -3614,13 +2998,6 @@
               ? `<a class="quick-add" href="product.html?id=${encodeURIComponent(product.id)}#pdpSizeSection">${d.is_box ? t.box_pieces_only : t.variant_choose_size}</a>`
               : `<button class="quick-add" data-add="${escapeHtml(product.id)}" type="button">${t.quick_add} <span>+</span></button>`;
 
-          // Mood match indicator
-          const moodScore = activeMood ? getProductMoodScore(product, activeMood) : 0;
-          const moodProfile = activeMood ? MOOD_PROFILES[activeMood] : null;
-          const moodMatchPillHtml = (moodProfile && moodScore > 0)
-            ? `<div class="card-mood-match-pill"><span class="cmm-icon">${moodProfile.icon}</span> ${currentLang === 'ar' ? moodProfile.badgeAr : moodProfile.badgeEn}</div>`
-            : '';
-
           const safeCardId = escapeHtml(product.id);
           const encodedCardId = encodeURIComponent(product.id);
           const safeCardImg = safeMediaUrl(product.image_url, '');
@@ -3642,7 +3019,6 @@
               ${isOutOfStock ? '' : `<button type="button" class="coupon-chip" data-coupon-price="${Number(pricing.price) || 0}" hidden></button>`}
               ${d.is_box ? `<span class="card-decant-pill card-box-pill">${t.box_pieces(formatDigits(d.box_items.length))}</span>` : decantKind(d.sizes) === 'only' ? `<span class="card-decant-pill">${t.decants_only}</span>` : ''}
               ${d.inspired_by ? `<div class="card-inspired-tag"><span class="ci-label">${currentLang === 'ar' ? 'مستوحى من' : 'Inspired by'}</span> <strong>${escapeHtml(d.inspired_by)}</strong></div>` : ''}
-              ${moodMatchPillHtml}
               <div class="card-action-links">
                 <a href="product.html?id=${encodedCardId}" class="btn-explore-notes">${currentLang === 'ar' ? 'تفاصيل وتحليل العطر' : 'Fragrance Profile & Notes'}</a>
                 <button type="button" class="btn-card-quickview" data-quickview="${safeCardId}" title="${currentLang === 'ar' ? 'نظرة سريعة على النوتات' : 'Quick View'}">
@@ -4232,370 +3608,6 @@
       addToCart(button.dataset.add, button);
     }
   });
-
-  // ── Scent Finder Interactive Quiz (Smart AI-powered Recommendation Engine) ──
-  const quizModal = $('#scentQuizModal');
-  const quizContainer = $('#quizContainer');
-  let quizStep = 0;
-  let quizAnswers = { category: '', mood: '', occasion: '', intensity: '', season: '' };
-
-  // ── Mood-to-Accords & Notes Mapping (Intelligent keyword matching) ──
-  const MOOD_KEYWORDS = {
-    sweet:   { accords: ['sweet','gourmand','vanilla','caramel','chocolate','candy','sugar','honey','praline','toffee','tonka'], notes: ['vanilla','vanille','فانيليا','حلو','سكر','كراميل','عسل','شوكولاتة','توفي','تونكا','بنزوين','praline','caramel','sugar','honey','chocolate','toffee','candy','tonka','benzoin','dulce'] },
-    woody:   { accords: ['woody','amber','oud','leather','earthy','smoky','tobacco','balsamic'], notes: ['oud','عود','wood','خشب','sandal','صندل','cedar','ارز','cashmere','كشمير','amber','عنبر','leather','جلد','vetiver','فتيفر','patchouli','باتشولي','agarwood','tobacco','تبغ','oakmoss','birch','guaiac'] },
-    fresh:   { accords: ['fresh','citrus','aquatic','marine','green','aromatic','ozonic','fougere'], notes: ['bergamot','برغموت','lemon','ليمون','grapefruit','جريب','lime','aqua','بحر','marine','مائي','cucumber','نعناع','mint','lavender','خزامي','tea','شاي','clean','منعش','green','أخضر','basil','thyme'] },
-    spicy:   { accords: ['spicy','oriental','arabian','oud','incense','bakhoor','musky','resinous','animalic'], notes: ['saffron','زعفران','cinnamon','قرفة','pepper','فلفل','clove','قرنفل','cardamom','هيل','ginger','زنجبيل','nutmeg','جوزة','incense','بخور','oud','عود','musk','مسك','frankincense','لبان','myrrh','مر','rose','ورد'] },
-    floral:  { accords: ['floral','rose','jasmine','powdery','romantic','white floral','muguet'], notes: ['rose','ورد','jasmine','ياسمين','tuberose','فل','lily','زنبق','iris','سوسن','peony','gardenia','violet','بنفسج','magnolia','neroli','نيرولي','orange blossom','زهر البرتقال','ylang','freesia','orchid'] },
-    musky:   { accords: ['musk','clean','skin','intimate','white musk','powdery'], notes: ['musk','مسك','white musk','مسك أبيض','powder','بودر','cashmere','كشمير','clean','نظيف','cotton','ambroxan','ambrette','cetalox'] }
-  };
-
-  // ── Occasion-to-Product Attribute Mapping ──
-  const OCCASION_PROFILE = {
-    daily:     { sillageMax: 3, longevityMin: 2, longevityMax: 4, seasonBoost: ['spring','summer','all'], moodBoost: ['fresh','floral','musky'] },
-    evening:   { sillageMin: 3, longevityMin: 4, seasonBoost: ['fall','winter','all'], moodBoost: ['spicy','woody','sweet'] },
-    winter:    { sillageMin: 3, longevityMin: 4, seasonBoost: ['fall','winter'], moodBoost: ['spicy','woody','sweet'] },
-    summer:    { sillageMax: 3, longevityMin: 2, seasonBoost: ['spring','summer'], moodBoost: ['fresh','floral','musky'] },
-    signature: { sillageMin: 2, longevityMin: 3, seasonBoost: ['all','spring','fall'], moodBoost: [] }
-  };
-
-  const quizQuestions = [
-    {
-      title_ar: '١. لمن تختار هذا العطر؟',
-      title_en: '1. Who is this fragrance for?',
-      desc_ar: 'حدد الفئة عشان نرشحلك الأنسب',
-      desc_en: 'Select the category for the best match',
-      key: 'category',
-      options: [
-        { val: 'men', icon: '👔', t_ar: 'عطر رجالي', t_en: 'For Men', s_ar: 'نفحات رجالية أنيقة وقوية', s_en: 'Bold & elegant masculine notes' },
-        { val: 'women', icon: '👗', t_ar: 'عطر نسائي', t_en: 'For Women', s_ar: 'أنوثة ناعمة وجاذبية ساحرة', s_en: 'Soft & alluring feminine aura' },
-        { val: 'unisex', icon: '✨', t_ar: 'للجنسين (Unisex)', t_en: 'Unisex Fragrance', s_ar: 'توازن فاخر يناسب كل الأذواق', s_en: 'Balanced luxury for everyone' },
-        { val: 'gift', icon: '🎁', t_ar: 'هدية لشخص مميز', t_en: 'A Luxury Gift', s_ar: 'عطر يترك ذكرى لا تُنسى', s_en: 'A memorable fragrance gift' }
-      ]
-    },
-    {
-      title_ar: '٢. إيه الطابع العطري اللي بتحبه؟',
-      title_en: '2. What scent family do you love?',
-      desc_ar: 'اختار الإحساس الأقرب لروحك',
-      desc_en: 'Pick the mood that resonates with you',
-      key: 'mood',
-      options: [
-        { val: 'sweet', icon: '🍦', t_ar: 'حلو ودافي (فانيليا وكراميل)', t_en: 'Sweet & Gourmand', s_ar: 'فانيليا، توفي، تونكا، شوكولاتة', s_en: 'Vanilla, toffee, tonka, chocolate' },
-        { val: 'woody', icon: '🪵', t_ar: 'خشبي وعنبري (فخم)', t_en: 'Woody & Amber', s_ar: 'عود، صندل، باتشولي، عنبر', s_en: 'Oud, sandalwood, patchouli, amber' },
-        { val: 'fresh', icon: '🍋', t_ar: 'منعش وحمضي (سبور)', t_en: 'Fresh & Citrus', s_ar: 'برغموت، ليمون، نعناع، شاي أخضر', s_en: 'Bergamot, lemon, mint, green tea' },
-        { val: 'spicy', icon: '🌙', t_ar: 'شرقي وتوابل (غامض)', t_en: 'Spicy & Oriental', s_ar: 'زعفران، قرفة، بخور، مسك', s_en: 'Saffron, cinnamon, incense, musk' },
-        { val: 'floral', icon: '🌹', t_ar: 'وردي وزهري (رومانسي)', t_en: 'Floral & Rose', s_ar: 'ورد، ياسمين، زنبق، نيرولي', s_en: 'Rose, jasmine, lily, neroli' },
-        { val: 'musky', icon: '🤍', t_ar: 'مسكي ونظيف (ناعم)', t_en: 'Musky & Clean', s_ar: 'مسك أبيض، بودرة، كشمير', s_en: 'White musk, powder, cashmere' }
-      ]
-    },
-    {
-      title_ar: '٣. إيه المناسبة اللي هتستخدمه فيها؟',
-      title_en: '3. When will you wear it most?',
-      desc_ar: 'ده بيأثر على الثبات والفوحان المثالي',
-      desc_en: 'This affects ideal longevity & projection',
-      key: 'occasion',
-      options: [
-        { val: 'daily', icon: '💼', t_ar: 'يومي (شغل / جامعة / خروج خفيف)', t_en: 'Daily & Casual', s_ar: 'فوحان هادي ومريح طول اليوم', s_en: 'Subtle projection & all-day comfort' },
-        { val: 'evening', icon: '🕯️', t_ar: 'سهرات ومناسبات خاصة', t_en: 'Evenings & Events', s_ar: 'حضور طاغي وثبات خيالي', s_en: 'Heavy sillage & captivating presence' },
-        { val: 'winter', icon: '🍂', t_ar: 'شتا وأجواء باردة', t_en: 'Fall & Winter', s_ar: 'دفء مغناطيسي يلفك بنعومة', s_en: 'Deep enveloping warmth' },
-        { val: 'summer', icon: '☀️', t_ar: 'صيف وأجواء حارة', t_en: 'Summer & Heat', s_ar: 'انتعاش وخفة تقاوم الحرارة', s_en: 'Fresh lightness that beats the heat' },
-        { val: 'signature', icon: '🔄', t_ar: 'عطر توقيع لكل الأوقات', t_en: 'Signature for All Times', s_ar: 'عطرك اللي الكل بيتذكرك بيه', s_en: 'Your trademark everywhere you go' }
-      ]
-    },
-    {
-      title_ar: '٤. بتحب الفوحان يبقى إزاي؟',
-      title_en: '4. How strong should the sillage be?',
-      desc_ar: 'قوة انتشار العطر حواليك',
-      desc_en: 'How far should your scent project?',
-      key: 'intensity',
-      options: [
-        { val: 'intimate', icon: '🤫', t_ar: 'قريب وهادي (Skin Scent)', t_en: 'Intimate & Close', s_ar: 'بيحسه اللي جنبك بس', s_en: 'Only those very close notice it' },
-        { val: 'moderate', icon: '🌊', t_ar: 'متوسط ومتوازن', t_en: 'Moderate & Balanced', s_ar: 'فوحان محترم مش مبالغ فيه', s_en: 'Pleasant projection without overwhelming' },
-        { val: 'strong', icon: '💥', t_ar: 'قوي ووحش (Beast Mode)', t_en: 'Strong & Powerful', s_ar: 'الكل هيحس بيك أول ما تدخل', s_en: 'Everyone notices when you enter' }
-      ]
-    },
-    {
-      title_ar: '٥. إيه الموسم اللي بتحب تلبسه فيه أكتر؟',
-      title_en: '5. Your favorite wearing season?',
-      desc_ar: 'عشان نختار التركيبة المناسبة للجو',
-      desc_en: 'So we pick the right composition for the weather',
-      key: 'season',
-      options: [
-        { val: 'summer', icon: '☀️', t_ar: 'الصيف (انتعاش وخفة)', t_en: 'Summer (Fresh & Light)', s_ar: 'تركيبات خفيفة تقاوم الحر', s_en: 'Light compositions that beat the heat' },
-        { val: 'winter', icon: '❄️', t_ar: 'الشتا (دفء وثبات)', t_en: 'Winter (Warm & Lasting)', s_ar: 'تركيبات دافية بتثبت أكتر في البرد', s_en: 'Warm compositions that last longer in cold' },
-        { val: 'spring', icon: '🌸', t_ar: 'الربيع والخريف (معتدل)', t_en: 'Spring & Fall (Moderate)', s_ar: 'تركيبات متوازنة لأجواء لطيفة', s_en: 'Balanced compositions for mild weather' },
-        { val: 'all', icon: '🌍', t_ar: 'كل المواسم (All Season)', t_en: 'All Seasons', s_ar: 'عطر يمشي معاك في أي وقت', s_en: 'A fragrance for any time of year' }
-      ]
-    }
-  ];
-
-  // ── Intelligent Scoring Engine ──
-  function computeQuizScore(product, answers) {
-    const d = unpackProduct(product);
-    let score = 0;
-    let maxPossible = 0;
-    const allText = `${product.category || ''} ${product.name || ''} ${product.latin || ''} ${d.notes || ''} ${d.top_notes || ''} ${d.middle_notes || ''} ${d.base_notes || ''} ${d.accords || ''} ${d.main_accord || ''} ${d.seasons || ''} ${d.inspired_by || ''}`.toLowerCase();
-
-    // ── 1. Category Match (Weight: 15) ──
-    maxPossible += 15;
-    if (answers.category && answers.category !== 'gift') {
-      if (product.category === answers.category) score += 15;
-      else if (product.category === 'unisex') score += 10;
-    } else if (answers.category === 'gift') {
-      score += 12; // Gifts match all, slight penalty
-    }
-
-    // ── 2. Mood / Scent Family Match (Weight: 30) ──
-    maxPossible += 30;
-    if (answers.mood && MOOD_KEYWORDS[answers.mood]) {
-      const moodData = MOOD_KEYWORDS[answers.mood];
-      let moodScore = 0;
-
-      // Check accords
-      const accordsLower = (d.accords || '').toLowerCase() + ' ' + (d.main_accord || '').toLowerCase();
-      moodData.accords.forEach(keyword => {
-        if (accordsLower.includes(keyword)) moodScore += 4;
-      });
-
-      // Check notes (top, middle, base)
-      moodData.notes.forEach(keyword => {
-        if (allText.includes(keyword)) moodScore += 2;
-      });
-
-      // Check main_accord direct match
-      if (d.main_accord && moodData.accords.some(a => d.main_accord.toLowerCase().includes(a))) {
-        moodScore += 6;
-      }
-
-      score += Math.min(30, moodScore);
-    }
-
-    // ── 3. Occasion Match (Weight: 20) ──
-    maxPossible += 20;
-    if (answers.occasion && OCCASION_PROFILE[answers.occasion]) {
-      const occ = OCCASION_PROFILE[answers.occasion];
-      let occScore = 0;
-
-      // Sillage match
-      const sillage = d.sillage || 3;
-      if (occ.sillageMin && sillage >= occ.sillageMin) occScore += 5;
-      else if (occ.sillageMax && sillage <= occ.sillageMax) occScore += 5;
-      else if (!occ.sillageMin && !occ.sillageMax) occScore += 3;
-
-      // Longevity match
-      const longevity = d.longevity || 3;
-      if (occ.longevityMin && longevity >= occ.longevityMin) occScore += 5;
-      if (occ.longevityMax && longevity <= occ.longevityMax) occScore += 3;
-      else if (!occ.longevityMax) occScore += 2;
-
-      // Mood synergy with occasion
-      if (answers.mood && occ.moodBoost.includes(answers.mood)) occScore += 5;
-
-      // Season synergy with occasion
-      const prodSeasons = (d.seasons || '').toLowerCase();
-      if (occ.seasonBoost.some(s => prodSeasons.includes(s) || s === 'all')) occScore += 5;
-
-      score += Math.min(20, occScore);
-    }
-
-    // ── 4. Intensity / Sillage Preference (Weight: 15) ──
-    maxPossible += 15;
-    if (answers.intensity) {
-      const sillage = d.sillage || 3;
-      if (answers.intensity === 'intimate' && sillage <= 2) score += 15;
-      else if (answers.intensity === 'intimate' && sillage === 3) score += 8;
-      else if (answers.intensity === 'moderate' && sillage >= 2 && sillage <= 4) score += 15;
-      else if (answers.intensity === 'moderate' && (sillage === 1 || sillage === 5)) score += 6;
-      else if (answers.intensity === 'strong' && sillage >= 4) score += 15;
-      else if (answers.intensity === 'strong' && sillage === 3) score += 8;
-      else score += 3;
-    }
-
-    // ── 5. Season Match (Weight: 15) ──
-    maxPossible += 15;
-    if (answers.season) {
-      const prodSeasons = (d.seasons || '').toLowerCase();
-      if (answers.season === 'all') {
-        if (prodSeasons.includes('all') || prodSeasons.includes('كل')) score += 15;
-        else score += 8;
-      } else {
-        const seasonMap = { summer: ['summer','صيف','spring'], winter: ['winter','شتاء','شتا','fall','خريف'], spring: ['spring','ربيع','fall','خريف','all'] };
-        const keywords = seasonMap[answers.season] || [answers.season];
-        if (keywords.some(k => prodSeasons.includes(k))) score += 15;
-        else if (prodSeasons.includes('all') || prodSeasons.includes('كل')) score += 10;
-        else score += 2;
-      }
-    }
-
-    // ── 6. Bonus: Featured / Best Seller (Weight: 5) ──
-    maxPossible += 5;
-    if (product.is_featured) score += 3;
-    if (product.is_best_seller) score += 2;
-
-    // Calculate real match percentage
-    const matchPercent = maxPossible > 0 ? Math.round((score / maxPossible) * 100) : 50;
-    return { score, maxPossible, matchPercent: Math.max(15, Math.min(99, matchPercent)) };
-  }
-
-  function openScentQuiz() {
-    quizStep = 0;
-    quizAnswers = { category: '', mood: '', occasion: '', intensity: '', season: '' };
-    renderQuizStep();
-    quizModal?.classList.add('open');
-  }
-
-  function closeScentQuiz() {
-    quizModal?.classList.remove('open');
-  }
-
-  function renderQuizStep() {
-    if (!quizContainer) return;
-    const isAr = currentLang === 'ar';
-
-    if (quizStep < quizQuestions.length) {
-      const q = quizQuestions[quizStep];
-      const totalSteps = quizQuestions.length;
-      const dotsHtml = quizQuestions.map((_, i) => `<span class="quiz-dot ${i <= quizStep ? 'active' : ''}"></span>`).join('');
-      const progressPct = Math.round(((quizStep + 1) / totalSteps) * 100);
-
-      quizContainer.innerHTML = `
-        <div class="quiz-header">
-          <div class="quiz-progress-bar"><div class="quiz-progress-fill" style="width:${progressPct}%"></div></div>
-          <div class="quiz-step-info">${isAr ? `سؤال ${arabicDigits(quizStep + 1)} من ${arabicDigits(totalSteps)}` : `Question ${quizStep + 1} of ${totalSteps}`}</div>
-          <div class="quiz-step-dots">${dotsHtml}</div>
-          <h3 class="quiz-question-title">${isAr ? q.title_ar : q.title_en}</h3>
-          <p class="quiz-question-desc">${isAr ? q.desc_ar : q.desc_en}</p>
-        </div>
-        <div class="quiz-options-grid${q.options.length > 4 ? ' quiz-grid-compact' : ''}">
-          ${q.options.map(opt => `
-            <button type="button" class="quiz-opt-btn" data-quiz-val="${opt.val}" data-quiz-key="${q.key}">
-              <span class="quiz-opt-icon">${opt.icon}</span>
-              <div class="quiz-opt-text">
-                <strong>${isAr ? opt.t_ar : opt.t_en}</strong>
-                <small>${isAr ? opt.s_ar : opt.s_en}</small>
-              </div>
-            </button>
-          `).join('')}
-        </div>
-        ${quizStep > 0 ? `<button type="button" class="btn-quiz-back" id="quizBackBtn">${isAr ? '← رجوع' : '← Back'}</button>` : ''}
-      `;
-    } else {
-      // ── Intelligent Results Engine ──
-      const available = products.filter(p =>
-        p.name !== '__system_announcements__' &&
-        p.name !== '__system_brands__' &&
-        p.name !== '__system_orders_meta__' &&
-        p.in_stock !== false
-      );
-
-      // Score every product
-      const scored = available.map(p => ({ product: p, ...computeQuizScore(p, quizAnswers) }));
-      scored.sort((a, b) => b.score - a.score || b.matchPercent - a.matchPercent);
-
-      // Get top 3 unique results
-      const topResults = scored.slice(0, 3);
-
-      if (!topResults.length) {
-        quizContainer.innerHTML = `<div class="quiz-result-card"><p>${isAr ? 'لم نجد عطور مطابقة. جرب إعادة الاستشارة.' : 'No matching fragrances found. Try retaking the quiz.'}</p><button type="button" class="btn-quiz-retry" id="quizRetryBtn"><span>${isAr ? 'إعادة الاستشارة ↺' : 'Retake Quiz ↺'}</span></button></div>`;
-        return;
-      }
-
-      // Build results HTML
-      const resultsHtml = topResults.map((item, rank) => {
-        const p = item.product;
-        const d = unpackProduct(p);
-        const localized = window.PerfumeI18n ? window.PerfumeI18n.getLocalizedProduct(p, currentLang) : null;
-        const prodName = localized ? localized.name : (isAr ? p.name : (p.latin || p.name));
-        const pricing = computeProductPrice(p);
-        const matchPct = item.matchPercent;
-
-        // Build reasons
-        const reasons = [];
-        if (quizAnswers.mood) {
-          const moodLabels = { sweet: isAr ? 'حلو ودافي' : 'Sweet', woody: isAr ? 'خشبي' : 'Woody', fresh: isAr ? 'منعش' : 'Fresh', spicy: isAr ? 'شرقي' : 'Oriental', floral: isAr ? 'زهري' : 'Floral', musky: isAr ? 'مسكي' : 'Musky' };
-          if (moodLabels[quizAnswers.mood]) reasons.push(moodLabels[quizAnswers.mood]);
-        }
-        if (d.main_accord) reasons.push(d.main_accord);
-        if (d.longevity >= 4) reasons.push(isAr ? 'ثبات عالي' : 'Long lasting');
-        if (d.sillage >= 4) reasons.push(isAr ? 'فوحان قوي' : 'Strong sillage');
-
-        const rankBadge = rank === 0 ? (isAr ? '🥇 الأفضل لك' : '🥇 Best Match') : rank === 1 ? (isAr ? '🥈 بديل ممتاز' : '🥈 Great Alternative') : (isAr ? '🥉 اختيار رائع' : '🥉 Excellent Choice');
-
-        return `
-          <div class="quiz-result-item${rank === 0 ? ' quiz-result-hero' : ''}">
-            <div class="quiz-result-rank-badge">${rankBadge}</div>
-            <div class="quiz-result-match-ring">
-              <svg viewBox="0 0 36 36" class="quiz-match-svg">
-                <path class="quiz-ring-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-                <path class="quiz-ring-fill" stroke-dasharray="${matchPct}, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
-              </svg>
-              <span class="quiz-match-num">${isAr ? `${arabicDigits(matchPct)}٪` : `${matchPct}%`}</span>
-            </div>
-            <div class="quiz-result-body">
-              ${safeMediaUrl(p.image_url, '') ? `<a href="product.html?id=${encodeURIComponent(p.id)}" class="quiz-result-img-wrap"><img src="${escapeHtml(safeMediaUrl(p.image_url, ''))}" alt="${escapeHtml(prodName)}" class="quiz-result-bottle"></a>` : ''}
-              <h4 class="quiz-result-name"><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(prodName)}</a></h4>
-              ${d.inspired_by ? `<span class="quiz-result-inspired">${isAr ? 'مستوحى من' : 'Inspired by'}: ${escapeHtml(d.inspired_by)}</span>` : ''}
-              ${reasons.length ? `<div class="quiz-result-reasons">${reasons.slice(0, 3).map(r => `<span class="quiz-reason-chip">${escapeHtml(r)}</span>`).join('')}</div>` : ''}
-              <div class="quiz-result-price">
-                <span class="quiz-price-current">${money(pricing.price)}</span>
-                ${pricing.hasDiscount ? `<del class="quiz-price-orig">${money(pricing.originalPrice)}</del><span class="quiz-price-save">${escapeHtml(pricing.discountBadge)}</span>` : ''}
-              </div>
-            </div>
-            <div class="quiz-result-cta">
-              <a href="product.html?id=${encodeURIComponent(p.id)}" class="btn-quiz-explore">${isAr ? 'استكشف العطر' : 'Explore'}</a>
-              <button type="button" class="btn-quiz-add" data-add="${escapeHtml(p.id)}">＋ ${isAr ? 'أضف إلى السلة' : 'Add to Bag'}</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      quizContainer.innerHTML = `
-        <div class="quiz-results-wrap">
-          <div class="quiz-results-header">
-            <h3 class="quiz-results-title">${isAr ? '✨ ترشيحات رُوح الذكية' : '✨ Smart Rou7 Recommendations'}</h3>
-            <p class="quiz-results-subtitle">${isAr ? 'بناءً على إجاباتك، اخترنالك أفضل ٣ عطور مطابقة لذوقك وشخصيتك' : 'Based on your answers, here are the top 3 fragrances matched to your taste'}</p>
-          </div>
-          <div class="quiz-results-list">
-            ${resultsHtml}
-          </div>
-          <div class="quiz-results-footer">
-            <button type="button" class="btn-quiz-retry" id="quizRetryBtn">
-              <span>${isAr ? '↺ إعادة الاستشارة' : '↺ Retake Quiz'}</span>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-  }
-
-  quizContainer?.addEventListener('click', e => {
-    const optBtn = e.target.closest('.quiz-opt-btn');
-    if (optBtn) {
-      const key = optBtn.dataset.quizKey;
-      const val = optBtn.dataset.quizVal;
-      quizAnswers[key] = val;
-      // Animate selection
-      optBtn.classList.add('quiz-opt-selected');
-      setTimeout(() => { quizStep++; renderQuizStep(); }, 250);
-      return;
-    }
-    const backBtn = e.target.closest('#quizBackBtn');
-    if (backBtn) {
-      if (quizStep > 0) { quizStep--; renderQuizStep(); }
-      return;
-    }
-    const retryBtn = e.target.closest('#quizRetryBtn');
-    if (retryBtn) {
-      openScentQuiz();
-      return;
-    }
-    const addBtn = e.target.closest('[data-add]');
-    if (addBtn) {
-      addToCart(addBtn.dataset.add, addBtn);
-    }
-  });
-
-  $('#openQuizBtn')?.addEventListener('click', openScentQuiz);
-  $('#quizModalClose')?.addEventListener('click', closeScentQuiz);
 
   function canIncrementCartQty(row, step) {
     if (!row || step <= 0) return true;
@@ -5321,7 +4333,6 @@
       closeTrackingDialog();
       closeHeaderSearch();
         if (typeof closeProductDetailModal === 'function') closeProductDetailModal();
-      if (typeof closeScentQuiz === 'function') closeScentQuiz();
     }
   });
 })();

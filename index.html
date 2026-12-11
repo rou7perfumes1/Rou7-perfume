@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://qnqawxaktgbxewhwiikr.supabase.co" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Lalezar&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=BBH+Bogle&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Lalezar&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="scent-pyramid.css">
   <link rel="stylesheet" href="luxury-glass.css?v=more">
@@ -38,7 +38,7 @@
   <link rel="stylesheet" href="store-reviews.css?v=4">
 </head>
 <body class="light">
-  <div class="loader" id="loader" aria-label="جاري تحميل رُوح"><img src="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"><span class="loader-line"></span></div>
+  <div class="loader" id="loader" aria-label="جاري تحميل رُوح"><img src="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"><span class="loader-line"></span></div>
   <script src="loader.js"></script>
 
   <header class="site-header">
@@ -126,7 +126,7 @@
         <div class="brand-logo-wrap" id="brandLogoWrap">
           <picture>
             <source media="(max-width: 760px)" srcset="assets/branding/logo-light.png">
-            <img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume">
+            <img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume">
           </picture>
           <!-- Calligraphic rewrite overlay tracing right-to-left over the logo -->
           <svg class="brand-rewrite-svg" viewBox="0 0 120 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -445,7 +445,7 @@
 
   <footer class="site-footer">
     <div class="footer-top">
-      <a class="footer-brand" href="index.html"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></a>
+      <a class="footer-brand" href="index.html"><img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"></a>
       <p data-i18n-html="footer_tagline">عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.</p>
       <div class="footer-links">
         <a href="index.html?page=shop" data-store-nav="shop" data-i18n="nav_collection">تسوق العطور</a>
@@ -495,7 +495,7 @@
   <div class="modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
     <div class="modal-card">
       <button class="modal-close" id="checkoutClose" aria-label="إغلاق">×</button>
-      <div class="modal-brand"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></div>
+      <div class="modal-brand"><img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"></div>
       <div class="checkout-form-view" id="checkoutFormView">
         <h2 id="checkoutTitle" data-i18n-html="checkout_title">بيانات <em>التوصيل</em></h2>
         <p class="checkout-total"><span data-i18n="checkout_order_total">إجمالي طلبك:</span> <strong id="checkoutTotal"></strong></p>
@@ -560,7 +560,7 @@
   <div class="modal" id="trackingModal" role="dialog" aria-modal="true" aria-labelledby="trackingTitle">
     <div class="modal-card">
       <button class="modal-close" id="trackingClose" aria-label="إغلاق">×</button>
-      <div class="modal-brand"><img class="brand-logo" src="assets/branding/1.svg" data-dark="assets/branding/1.svg" data-light="assets/branding/1.svg" alt="رُوح | Rou7 Perfume"></div>
+      <div class="modal-brand"><img class="brand-logo" src="assets/branding/logo.webp" data-dark="assets/branding/logo.webp" data-light="assets/branding/logo.webp" alt="رُوح | Rou7 Perfume"></div>
       <div>
         <h2 id="trackingTitle" data-i18n-html="track_title">تتبع <em>طلبك</em></h2>
         <p class="checkout-total" data-i18n="track_subtext">أدخل رقم الطلب الذي وصلك بعد إتمام الشراء.</p>
@@ -579,16 +579,6 @@
     <div class="modal-card detail-modal-card">
       <button class="modal-close" id="detailModalClose" aria-label="إغلاق">×</button>
       <div id="productDetailBody"></div>
-    </div>
-  </div>
-
-  <!-- Modal مستشار رُوح الذكي -->
-  <div class="modal" id="scentQuizModal" role="dialog" aria-modal="true" aria-labelledby="quizModalTitle">
-    <div class="modal-card quiz-modal-card">
-      <button class="modal-close" id="quizModalClose" aria-label="إغلاق">×</button>
-      <div class="quiz-container" id="quizContainer">
-        <!-- Dynamically injected via JavaScript -->
-      </div>
     </div>
   </div>
 
@@ -619,7 +609,7 @@
   <script src="store-layout.js?v=reviews" defer></script>
   <script src="store-navigation.js" defer></script>
   <script src="location-search.js" defer></script>
-  <script src="app.js?v=boxes2" defer></script>
+  <script src="app.js?v=lean" defer></script>
   <script src="visual-editor.js" defer></script>
   <script src="luxury-motion.js" defer></script>
   <script src="liquid-glass.js" defer></script>
