@@ -254,3 +254,26 @@ test('without a single-area lookup the zones come from the city area lists', asy
   assert.equal(asked.get('from_zone'), '1');
   assert.equal(asked.get('to_zone'), '2');
 });
+
+test('zones are read from the live area shape (zone object) and wrapped address lists', async () => {
+  const calls = [];
+  const fetchImpl = async (rawUrl, init) => {
+    const url = new URL(rawUrl);
+    calls.push(url);
+    if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(true);
+    if (url.pathname === '/rest/v1/orders') return Response.json([{ id: 'order-1', order_number: 'RO-1', status: 'confirmed', total: 100, customer_name: 'Test Customer', phone: '01000000000', address: '12 Example Street', items: [{ name: 'x', qty: 1 }] }]);
+    if (url.host === 'identity-service.sideup.co') return Response.json({ access_token: 'p', expires_in: 1296000 });
+    if (url.host === 'pricing-service.sideup.co') return Response.json({ data: [{ name: 'Bosta', prices: [{ to_zone_id: 7, total_due: 60 }] }] });
+    const path = url.pathname.replace(base.pathname, '');
+    if (path === '/login') return Response.json({ data: { access_token: 't', expires_in: 3600 } });
+    if (path === '/myaddressess') return Response.json({ status: 200, data: { addresses: [{ id: 5, is_default: 1, area: { id: 40, zone: { id: 3 } } }] } });
+    if (path === '/city/9/areas') return Response.json({ status: 200, data: [{ id: 77, name: 'Tanta', zone: { id: 7, name: 'Delta' }, zones: [] }] });
+    throw new Error(`Unexpected ${path}`);
+  };
+  const handler = createSideupHandler({ fetchImpl, env: { SIDEUP_EMAIL: 'a@b.c', SIDEUP_PASSWORD: 'x', SIDEUP_CLIENT_ID: '1', SIDEUP_CLIENT_SECRET: 's' } });
+  const res = await call(handler, { action: 'quote', orderId: 'order-1', cityId: '9', areaId: '77', payment: 'prepaid' });
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  const asked = calls.find(u => u.host === 'pricing-service.sideup.co').searchParams;
+  assert.deepEqual([asked.get('from_zone'), asked.get('to_zone')], ['3', '7']);
+  assert.equal(res.body.quotes[0].total, 60);
+});

@@ -181,10 +181,32 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
     return result;
   }
 
+  // SideUp's list answers are not uniform: data may be the array, or an object holding it (data.data, items, addresses…).
   async function list(path) {
     const result = await sideup(path);
-    if (!result.ok || !Array.isArray(result.data?.data)) throw new RequestError(502, 'SIDEUP_UNAVAILABLE');
-    return result.data.data;
+    const data = result.data?.data ?? result.data;
+    const rows = Array.isArray(data) ? data
+      : Array.isArray(data?.data) ? data.data
+      : Array.isArray(data?.items) ? data.items
+      : data && typeof data === 'object' ? Object.values(data).find(Array.isArray) : null;
+    if (!result.ok || !Array.isArray(rows)) {
+      if (result.ok) console.warn(`[sideup] GET ${path.replace(/\/\d+(?=\/|$)/g, '/:id')} unexpected shape: ${describe(result.data)}`);
+      throw new RequestError(502, 'SIDEUP_UNAVAILABLE');
+    }
+    return rows;
+  }
+  // Field names and types only, for the log: never values.
+  function describe(value, depth = 0) {
+    if (Array.isArray(value)) return `[${value.length ? describe(value[0], depth + 1) : ''}]`;
+    if (!value || typeof value !== 'object') return typeof value;
+    if (depth > 1) return '{…}';
+    return `{${Object.keys(value).slice(0, 12).map(key => `${key}:${describe(value[key], depth + 1)}`).join(',')}}`.slice(0, 300);
+  }
+  // An area row's pricing zone: zone_id in the docs; the live API sends zone (object or id) and zones.
+  function zoneOf(row) {
+    const candidates = [row?.zone_id, row?.zone?.id, typeof row?.zone !== 'object' ? row?.zone : undefined, row?.zones?.[0]?.id, row?.zones?.[0]];
+    const found = candidates.find(value => value !== null && value !== undefined && typeof value !== 'object' && NUMERIC_ID.test(String(value)));
+    return found === undefined ? null : String(found);
   }
 
   const cities = () => list('/city').then(rows => rows
@@ -193,7 +215,7 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
   const areas = cityId => list(`/city/${id(cityId, NUMERIC_ID)}/areas`).then(rows => rows
     .filter(row => NUMERIC_ID.test(String(row?.id)) && text(row?.name))
     .map(row => ({ id: String(row.id), name: row.name, nameAr: text(row.name_ar) || row.name,
-      ...(NUMERIC_ID.test(String(row.zone_id)) ? { zoneId: String(row.zone_id) } : {}) })));
+      ...(zoneOf(row) ? { zoneId: zoneOf(row) } : {}) })));
 
   // An area's pricing zone. The Egyptian API has no single-area lookup (GET /area/:id answers 404), so the zone is read
   // from the city's area list; when the city is unknown (the pickup address), every city is scanned once per warm instance.
@@ -202,11 +224,10 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
   async function cityZones(cityId) {
     const rows = await list(`/city/${id(cityId, NUMERIC_ID)}/areas`);
     for (const row of rows) {
-      if (NUMERIC_ID.test(String(row?.id)) && NUMERIC_ID.test(String(row?.zone_id))) zones.set(String(row.id), String(row.zone_id));
+      const zone = zoneOf(row);
+      if (NUMERIC_ID.test(String(row?.id)) && zone) zones.set(String(row.id), zone);
     }
-    if (rows.length && !rows.some(row => row?.zone_id !== undefined)) {
-      console.warn(`[sideup] areas carry no zone_id; fields: ${Object.keys(rows[0] || {}).join(',').slice(0, 160)}`);
-    }
+    if (rows.length && !rows.some(zoneOf)) console.warn(`[sideup] areas carry no zone; shape: ${describe(rows[0])}`);
   }
   async function areaZone(areaId, cityId) {
     const key = id(String(areaId), NUMERIC_ID);
@@ -231,11 +252,13 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
     if (pickupZone) return pickupZone;
     const addresses = await list('/myaddressess');
     const pickup = addresses.find(row => row?.is_default) || addresses[0];
-    if (!NUMERIC_ID.test(String(pickup?.area_id))) {
-      console.warn(`[sideup] pickup address has no area_id; fields: ${Object.keys(pickup || {}).join(',').slice(0, 160)}`);
+    const own = zoneOf(pickup) || zoneOf(pickup?.area);
+    const areaId = pickup?.area_id ?? pickup?.area?.id;
+    if (!own && !NUMERIC_ID.test(String(areaId))) {
+      console.warn(`[sideup] pickup address has no area or zone; shape: ${describe(pickup)}`);
       throw new RequestError(422, 'SIDEUP_PICKUP_REQUIRED');
     }
-    pickupZone = NUMERIC_ID.test(String(pickup.zone_id)) ? String(pickup.zone_id) : await areaZone(pickup.area_id, pickup.city_id);
+    pickupZone = own || await areaZone(areaId, pickup.city_id ?? pickup.city?.id ?? pickup.area?.city_id);
     return pickupZone;
   }
 
