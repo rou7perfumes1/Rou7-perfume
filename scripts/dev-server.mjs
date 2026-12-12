@@ -58,6 +58,18 @@ async function localFetch(url, options = {}) {
     const headers = Object.fromEntries(Object.entries(options.headers || {}).map(([k, v]) => [k, toLocal(String(v))]));
     return fetch(`http://127.0.0.1:54321${target.pathname}${target.search}`, { ...options, headers });
   }
+  if (target.hostname === 'identity-service.sideup.co') {
+    return new Response(JSON.stringify({ token_type: 'Bearer', expires_in: 1296000, access_token: 'local-pricing-token' }), { headers: { 'Content-Type': 'application/json' } });
+  }
+  if (target.hostname === 'pricing-service.sideup.co') {
+    const cod = Number(target.searchParams.get('cod')) || 0;
+    const fee = base => ({ to_zone_id: Number(target.searchParams.get('to_zone')), summary: { basic_price: base, extra_weight_fees: 0, COD_fees: cod ? 10 : 0 }, total_due: base + (cod ? 10 : 0) });
+    return new Response(JSON.stringify({ data: [
+      { id: 28, name: 'Aramex', delivery_time: '2-3 days', blocked: false, prices: [fee(70)] },
+      { id: 31, name: 'J&T', delivery_time: '3-4 days', blocked: false, prices: [fee(55)] },
+      { id: 35, name: 'FedEx', delivery_time: '1-2 days', blocked: true, prices: [fee(90)] },
+    ] }), { headers: { 'Content-Type': 'application/json' } });
+  }
   if (target.hostname.endsWith('sideup.co')) return fakeSideup(target, options);
   if (target.hostname !== 'app.bosta.co') throw new Error(`dev server blocks ${target.hostname}`);
   const path = target.pathname.replace('/api/v2', '');
@@ -82,7 +94,8 @@ function fakeSideup(target, options) {
   if (path === '/login') return json({ status: 200, data: { access_token: 'local-sideup-token', expires_in: 3600 } });
   if (path === '/city') return json({ status: 200, data: FAKE_CITIES.map(([name, name_ar], i) => ({ id: i + 1, name, name_ar })) });
   if (/^\/city\/\d+\/areas$/.test(path)) return json({ status: 200, data: [{ id: 298, name: 'Nasr City', name_ar: 'مدينة نصر' }, { id: 299, name: 'Maadi', name_ar: 'المعادي' }] });
-  if (path === '/myaddressess') return json({ status: 200, data: [{ id: 55, area_id: 298, is_default: true }] });
+  if (/^\/area\/\d+$/.test(path)) return json({ status: 200, data: { id: Number(path.split('/')[2]), zone_id: path.endsWith('/95') ? 1 : 2 } });
+  if (path === '/myaddressess') return json({ status: 200, data: [{ id: 55, area_id: 95, is_default: true }] });
   if (path === '/order/store' && options.method === 'POST') {
     fakeSideupOrders += 1;
     console.log('[fake sideup] shipment payload:', options.body);
@@ -102,7 +115,7 @@ function fakeSideup(target, options) {
 }
 let sideupHandler;
 async function localSideup(req, res) {
-  sideupHandler ||= (await import('../api/sideup.mjs')).createSideupHandler({ fetchImpl: localFetch, env: { SIDEUP_EMAIL: 'local@rou7.test', SIDEUP_PASSWORD: 'local-fake' } });
+  sideupHandler ||= (await import('../api/sideup.mjs')).createSideupHandler({ fetchImpl: localFetch, env: { SIDEUP_EMAIL: 'local@rou7.test', SIDEUP_PASSWORD: 'local-fake', SIDEUP_CLIENT_ID: '1', SIDEUP_CLIENT_SECRET: 'local-fake' } });
   let body = '';
   for await (const chunk of req) body += chunk;
   req.body = body || undefined;

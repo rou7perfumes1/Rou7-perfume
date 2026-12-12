@@ -1,11 +1,14 @@
 // SideUp shipping, beside Bosta: admin-only. The admin books a confirmed order with SideUp from the order page,
 // prints its airway bill, cancels it before pickup, and syncs statuses (SideUp has no webhook).
 // Credentials live in Vercel env only: SIDEUP_EMAIL, SIDEUP_PASSWORD, and optionally SIDEUP_API_BASE (production host).
+// Prices come from SideUp's separate Pricing Service, which also needs SIDEUP_CLIENT_ID and SIDEUP_CLIENT_SECRET.
 import constants from '../constants.js';
 import orderSecurity from '../order-security.js';
 import { BEARER_TOKEN } from '../server/notification-config.mjs';
 
 export const DEFAULT_SIDEUP_API = 'https://portal.beta.eg.sideup.co/api/merchants';
+const PRICING_API = 'https://pricing-service.sideup.co/api';
+const IDENTITY_TOKEN = 'https://identity-service.sideup.co/oauth/token';
 const ORDER_COLUMNS = 'id,order_number,status,customer_name,phone,address,items,total,notes,bosta_state,sideup_state,sideup_order_id,sideup_tracking_code,sideup_status';
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const NUMERIC_ID = /^[0-9]{1,12}$/;
@@ -89,6 +92,8 @@ export function orderPayload(order, input) {
     if (cod > 30000) throw new RequestError(422, 'INVALID_COD');
   }
   const notes = text(input.notes).slice(0, 250);
+  const courier = text(input.courier);
+  if (courier && !/^[\p{L}\p{N} &._-]{2,60}$/u.test(courier)) throw new RequestError(422, 'INVALID_SHIPMENT');
   return {
     shipment_code: text(order.order_number) || `ROU7-${order.id}`,
     name: name.slice(0, 120),
@@ -100,6 +105,7 @@ export function orderPayload(order, input) {
     zero_cash_collection: cod === 0,
     item_description: itemDescription(order.items),
     ...(notes ? { order_notes: notes } : {}),
+    ...(courier ? { courier } : {}),
   };
 }
 
@@ -171,7 +177,76 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
     .map(row => ({ id: String(row.id), name: row.name, nameAr: text(row.name_ar) || row.name })));
   const areas = cityId => list(`/city/${id(cityId, NUMERIC_ID)}/areas`).then(rows => rows
     .filter(row => NUMERIC_ID.test(String(row?.id)) && text(row?.name))
-    .map(row => ({ id: String(row.id), name: row.name, nameAr: text(row.name_ar) || row.name })));
+    .map(row => ({ id: String(row.id), name: row.name, nameAr: text(row.name_ar) || row.name,
+      ...(NUMERIC_ID.test(String(row.zone_id)) ? { zoneId: String(row.zone_id) } : {}) })));
+
+  async function areaZone(areaId) {
+    const result = await sideup(`/area/${id(areaId, NUMERIC_ID)}`);
+    const zone = String(result.data?.data?.zone_id ?? '');
+    if (!result.ok || !NUMERIC_ID.test(zone)) throw new RequestError(502, 'SIDEUP_UNAVAILABLE');
+    return zone;
+  }
+
+  // The zone parcels leave from: the default pickup address's area.
+  let pickupZone = null;
+  async function fromZone() {
+    if (pickupZone) return pickupZone;
+    const addresses = await list('/myaddressess');
+    const pickup = addresses.find(row => row?.is_default) || addresses[0];
+    if (!NUMERIC_ID.test(String(pickup?.area_id))) throw new RequestError(422, 'SIDEUP_PICKUP_REQUIRED');
+    pickupZone = await areaZone(pickup.area_id);
+    return pickupZone;
+  }
+
+  // Pricing Service token (Identity Service password grant, lasts 15 days), kept per warm instance.
+  let pricing = null;
+  async function pricingToken(fresh = false) {
+    const clientId = text(env.SIDEUP_CLIENT_ID);
+    const clientSecret = text(env.SIDEUP_CLIENT_SECRET);
+    if (!clientId || !clientSecret) throw new RequestError(503, 'SIDEUP_PRICING_NOT_CONFIGURED');
+    const { email, password } = credentials();
+    if (!fresh && pricing?.until > Date.now()) return pricing.token;
+    const form = new URLSearchParams({ grant_type: 'password', client_id: clientId, client_secret: clientSecret, username: email, password });
+    const response = await fetchImpl(IDENTITY_TOKEN, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'x-tenant': 'eg' }, body: form.toString(),
+    });
+    const data = await response.json().catch(() => null);
+    if ([400, 401, 403].includes(response.status)) throw new RequestError(503, 'SIDEUP_PRICING_REJECTED');
+    if (!response.ok || typeof data?.access_token !== 'string' || !data.access_token) throw new RequestError(502, 'SIDEUP_QUOTE_UNAVAILABLE');
+    const seconds = Number(data.expires_in) || 86400;
+    pricing = { token: data.access_token, until: Date.now() + Math.max(60, seconds - 3600) * 1000 };
+    return pricing.token;
+  }
+
+  // What each courier would charge for this parcel: delivery, extra weight and the COD fee, from the merchant's own rate card.
+  async function quotes({ areaId, weight, cod }) {
+    const [from, to] = await Promise.all([fromZone(), areaZone(areaId)]);
+    const query = new URLSearchParams({ from_zone: from, to_zone: to, weight: String(weight), cod: String(cod), payment_method: cod > 0 ? 'COD' : 'PREPAID' });
+    let result;
+    for (const fresh of [false, true]) {
+      result = await request(`${PRICING_API}/domestic-prices?${query}`, {
+        headers: { Accept: 'application/json', 'x-tenant': 'eg', Authorization: `Bearer ${await pricingToken(fresh)}` },
+      });
+      if (result.status !== 401) break;
+      pricing = null;
+    }
+    if (result.status === 401) throw new RequestError(503, 'SIDEUP_PRICING_REJECTED');
+    if (!result.ok || !Array.isArray(result.data?.data)) throw new RequestError(502, 'SIDEUP_QUOTE_UNAVAILABLE');
+    return result.data.data.flatMap(courier => {
+      const price = (Array.isArray(courier?.prices) ? courier.prices : []).find(row => String(row?.to_zone_id) === to) || courier?.prices?.[0];
+      const total = Number(price?.total_due);
+      if (courier?.blocked || !text(courier?.name) || !Number.isFinite(total) || total < 0) return [];
+      return [{
+        courier: text(courier.name).slice(0, 60),
+        deliveryTime: text(courier.delivery_time).slice(0, 40) || null,
+        total,
+        delivery: Number(price.summary?.basic_price ?? price.delivery_fees) || 0,
+        weightFee: Number(price.summary?.extra_weight_fees) || 0,
+        codFee: Number(price.summary?.COD_fees) || 0,
+      }];
+    }).sort((a, b) => a.total - b.total);
+  }
 
   // The SideUp order matching our shipment code, read through the keyword search.
   async function findShipment(code) {
@@ -247,7 +322,7 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
         return output(res, 200, { checked: open.data.length, updated, moved });
       }
 
-      if (!['create', 'cancel', 'label'].includes(input.action)) throw new RequestError(400, 'INVALID_REQUEST');
+      if (!['create', 'cancel', 'label', 'quote'].includes(input.action)) throw new RequestError(400, 'INVALID_REQUEST');
       const orderId = id(input.orderId);
       const orderPath = `orders?id=eq.${orderId}&select=${ORDER_COLUMNS}`;
       const existing = await db(orderPath);
@@ -282,6 +357,12 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
         });
         if (!cleared.ok || !cleared.data?.[0]) throw new RequestError(409, 'SIDEUP_REVIEW');
         return output(res, 200, { cancelled: true });
+      }
+
+      if (input.action === 'quote') {
+        // Read-only: the same parcel the create button would send, priced by every courier on the account.
+        const payload = orderPayload(order, input);
+        return output(res, 200, { quotes: await quotes({ areaId: payload.area_id, weight: payload.weight, cod: payload.total_cash_collection }) });
       }
 
       // create

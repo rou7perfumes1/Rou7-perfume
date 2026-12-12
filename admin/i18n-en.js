@@ -1290,4 +1290,13 @@ window.RoohAdminEN = {
  "اتسلمت": "Delivered",
  "اتلغت": "Cancelled",
  "محتاجة تدخل": "Needs action",
+ "(منها تحصيل {0})": "(incl. {0} collection fee)",
+ "SideUp رفض بيانات الأسعار. راجع الـ client id والـ secret في Vercel.": "SideUp rejected the pricing credentials. Check the client id and secret in Vercel.",
+ "SideUp يختار شركة الشحن": "Let SideUp pick the courier",
+ "أسعار SideUp محتاجة SIDEUP_CLIENT_ID و SIDEUP_CLIENT_SECRET على السيرفر.": "SideUp prices need SIDEUP_CLIENT_ID and SIDEUP_CLIENT_SECRET on the server.",
+ "أسعار الشحن من SideUp": "SideUp shipping prices",
+ "بنجيب أسعار SideUp…": "Getting SideUp prices…",
+ "ضيف عنوان استلام أساسي في حساب SideUp.": "Add a default pickup address in your SideUp account.",
+ "مش قادرين نجيب أسعار SideUp دلوقتي.": "Cannot get SideUp prices right now.",
+ "مفيش شركة شحن متاحة للمنطقة دي.": "No courier serves this area.",
 };

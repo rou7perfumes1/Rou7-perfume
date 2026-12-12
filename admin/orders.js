@@ -209,6 +209,10 @@
     INVALID_SHIPMENT: 'راجع الوزن وطريقة الدفع.',
     INVALID_COD: 'راجع مبلغ التحصيل.',
     INVALID_DESTINATION: 'المنطقة دي مش مقبولة عند SideUp. اختار منطقة تانية.',
+    SIDEUP_PRICING_NOT_CONFIGURED: 'أسعار SideUp محتاجة SIDEUP_CLIENT_ID و SIDEUP_CLIENT_SECRET على السيرفر.',
+    SIDEUP_PRICING_REJECTED: 'SideUp رفض بيانات الأسعار. راجع الـ client id والـ secret في Vercel.',
+    SIDEUP_QUOTE_UNAVAILABLE: 'مش قادرين نجيب أسعار SideUp دلوقتي.',
+    SIDEUP_PICKUP_REQUIRED: 'ضيف عنوان استلام أساسي في حساب SideUp.',
   };
 
   const SIDEUP_STATUS = {
@@ -442,13 +446,43 @@
     const shipping = h('input', { type: 'number', min: '0', max: '30000', step: '0.01', value: order.bosta_checkout_fee ?? '' });
     const weight = h('input', { type: 'number', min: '0.1', max: '30', step: '0.1', value: '0.5' });
     const collect = h('p', { class: 'muted' });
+    const prices = h('div', { class: 'stack sideup-prices', 'aria-live': 'polite' });
     const send = h('button', { class: 'btn small primary', type: 'submit' }, 'ابعت الشحنة لـ SideUp');
     const form = h('form', { class: 'stack' },
       h('div', { class: 'form-grid' },
         h('label', {}, 'المحافظة', city), h('label', {}, 'المنطقة', area),
         h('label', {}, 'الدفع', payment), h('label', {}, 'الشحن المتفق عليه (ج.م)', shipping),
         h('label', {}, 'الوزن (كجم)', weight)),
-      collect, h('div', { class: 'size-actions' }, send));
+      collect, prices, h('div', { class: 'size-actions' }, send));
+    // Prices of every courier for this parcel, refreshed when the area, payment, shipping or weight changes.
+    let asked = 0;
+    let timer = null;
+    const chosenCourier = () => form.querySelector('input[name=sideup-courier]:checked')?.value || '';
+    const loadPrices = () => {
+      clearTimeout(timer);
+      if (!area.value || (payment.value === 'cod' && shipping.value === '')) { prices.replaceChildren(); return; }
+      timer = setTimeout(async () => {
+        const mine = ++asked;
+        const keep = chosenCourier();
+        prices.replaceChildren(h('p', { class: 'muted small' }, 'بنجيب أسعار SideUp…'));
+        try {
+          const { quotes } = await sideup({ action: 'quote', orderId: order.id, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value });
+          if (mine !== asked) return;
+          const option = (value, title, note, checked) => h('label', { class: 'check sideup-price' },
+            h('input', { type: 'radio', name: 'sideup-courier', value, checked }), h('span', { class: 'grow' }, title), note);
+          prices.replaceChildren(h('strong', {}, 'أسعار الشحن من SideUp'),
+            ...(quotes.length ? [] : [h('p', { class: 'muted small' }, 'مفيش شركة شحن متاحة للمنطقة دي.')]),
+            option('', 'SideUp يختار شركة الشحن', h('span', { class: 'muted small' }, quotes.length ? `من ${money(quotes[0].total)}` : ''), !keep),
+            ...quotes.map(q => option(q.courier, [q.courier, q.deliveryTime].filter(Boolean).join(' · '),
+              h('span', { class: 'num' }, h('strong', {}, money(q.total)), q.codFee ? h('span', { class: 'muted small' }, ` (منها تحصيل ${money(q.codFee)})`) : null),
+              keep === q.courier)));
+        } catch (e) {
+          if (mine === asked) prices.replaceChildren(h('p', { class: 'form-error' }, e.message));
+        }
+      }, 400);
+    };
+    [area, payment].forEach(el => el.addEventListener('change', loadPrices));
+    [shipping, weight].forEach(el => el.addEventListener('input', loadPrices));
     const drawCollect = () => {
       shipping.disabled = payment.value !== 'cod';
       collect.textContent = payment.value === 'cod'
@@ -474,7 +508,7 @@
       if (!root.confirm('الشحنة هتتبعت لـ SideUp فعلًا. متأكد؟')) return;
       send.disabled = true;
       try {
-        await sideup({ action: 'create', orderId: order.id, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value });
+        await sideup({ action: 'create', orderId: order.id, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value, courier: chosenCourier() });
         toast('الشحنة اتعملت في SideUp.'); route();
       } catch (e) { toast(e.message, 'error'); send.disabled = false; }
     });

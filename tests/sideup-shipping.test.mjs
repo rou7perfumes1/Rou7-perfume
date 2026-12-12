@@ -5,7 +5,7 @@ import { createSideupHandler, nextOrderStatus, sideupBase, DEFAULT_SIDEUP_API } 
 const authorization = 'Bearer integration-test-session-token';
 const base = new URL(DEFAULT_SIDEUP_API);
 
-function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEUP_PASSWORD: 'secret' }, order: extra = {}, store, list = [], cancel = 200, expireOnce = false } = {}) {
+function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEUP_PASSWORD: 'secret', SIDEUP_CLIENT_ID: '7', SIDEUP_CLIENT_SECRET: 'client-secret' }, order: extra = {}, store, list = [], cancel = 200, expireOnce = false } = {}) {
   const calls = [];
   let logins = 0;
   let expired = expireOnce;
@@ -16,7 +16,7 @@ function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEU
   };
   const fetchImpl = async (rawUrl, init) => {
     const url = new URL(rawUrl);
-    const body = init.body && JSON.parse(init.body);
+    const body = init.body && init.headers?.['Content-Type'] === 'application/json' ? JSON.parse(init.body) : undefined;
     calls.push({ url, method: init.method, body, headers: init.headers });
     if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(admin);
     if (url.pathname === '/rest/v1/orders') {
@@ -31,6 +31,22 @@ function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEU
       }
       return Response.json([{ ...order }]);
     }
+    if (url.host === 'identity-service.sideup.co') {
+      const form = new URLSearchParams(init.body);
+      assert.equal(init.headers['x-tenant'], 'eg');
+      assert.deepEqual([form.get('grant_type'), form.get('client_id'), form.get('client_secret'), form.get('username')], ['password', '7', 'client-secret', 'shop@example.com']);
+      return Response.json({ token_type: 'Bearer', expires_in: 1296000, access_token: 'pricing-token' });
+    }
+    if (url.host === 'pricing-service.sideup.co') {
+      assert.equal(init.headers.Authorization, 'Bearer pricing-token');
+      assert.equal(init.headers['x-tenant'], 'eg');
+      const price = (base, cod) => ({ to_zone_id: 2, summary: { basic_price: base, extra_weight_fees: 0, COD_fees: cod }, total_due: base + cod });
+      return Response.json({ data: [
+        { id: 28, name: 'Aramex', delivery_time: '2-3 days', blocked: false, prices: [price(70, 10)] },
+        { id: 31, name: 'J&T', delivery_time: '3-4 days', blocked: false, prices: [price(55, 10)] },
+        { id: 35, name: 'FedEx', blocked: true, prices: [price(90, 10)] },
+      ] });
+    }
     assert.equal(url.host, base.host);
     const path = url.pathname.slice(base.pathname.length);
     if (path === '/login') {
@@ -41,6 +57,8 @@ function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEU
     assert.match(init.headers.Authorization, /^Bearer token-\d+$/);
     if (path === '/city') return Response.json({ status: 200, data: [{ id: 1, name: 'Cairo', name_ar: 'القاهرة' }] });
     if (path === '/city/1/areas') return Response.json({ status: 200, data: [{ id: 298, name: 'Nasr City', name_ar: 'مدينة نصر', zone_id: 1 }] });
+    if (path === '/area/95') return Response.json({ status: 200, data: { id: 95, zone_id: 1 } });
+    if (path === '/area/298') return Response.json({ status: 200, data: { id: 298, zone_id: 2 } });
     if (path === '/myaddressess') return Response.json({ status: 200, data: [{ id: 55, area_id: 95, is_default: true }] });
     if (path === '/order/store') {
       if (store) return store(body);
@@ -91,7 +109,7 @@ test('cities and areas are read with one cached login', async () => {
   const cities = await call(handler, { action: 'cities' });
   assert.deepEqual(cities.body.cities, [{ id: '1', name: 'Cairo', nameAr: 'القاهرة' }]);
   const areas = await call(handler, { action: 'areas', cityId: '1' });
-  assert.deepEqual(areas.body.areas, [{ id: '298', name: 'Nasr City', nameAr: 'مدينة نصر' }]);
+  assert.deepEqual(areas.body.areas, [{ id: '298', name: 'Nasr City', nameAr: 'مدينة نصر', zoneId: '1' }]);
   assert.equal(logins(), 1);
 });
 
@@ -200,4 +218,28 @@ test('order status follows SideUp forward and never backward', () => {
   assert.equal(nextOrderStatus('shipped', 'returned'), 'returned');
   assert.equal(nextOrderStatus('delivered', 'to_be_delivered'), null);
   assert.equal(nextOrderStatus('cancelled', 'delivered'), null);
+});
+
+test('the quote prices this parcel per courier, cheapest first, from the pickup zone to the chosen area', async () => {
+  const { handler, calls, order } = fixture();
+  const res = await call(handler, { action: 'quote', orderId: 'order-1', areaId: '298', payment: 'cod', shipping: '100', weight: '1' });
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.quotes.map(q => [q.courier, q.total, q.codFee]), [['J&T', 65, 10], ['Aramex', 80, 10]]);
+  const asked = calls.find(c => c.url.host === 'pricing-service.sideup.co').url.searchParams;
+  assert.deepEqual(Object.fromEntries(asked), { from_zone: '1', to_zone: '2', weight: '1', cod: '1100', payment_method: 'COD' });
+  assert.equal(calls.some(c => c.url.pathname.endsWith('/order/store')), false);
+  assert.equal(order.sideup_state, null);
+});
+
+test('without the pricing client the quote says what is missing', async () => {
+  const { handler } = fixture({ env: { SIDEUP_EMAIL: 'shop@example.com', SIDEUP_PASSWORD: 'secret' } });
+  const res = await call(handler, { action: 'quote', orderId: 'order-1', areaId: '298', payment: 'prepaid' });
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.code, 'SIDEUP_PRICING_NOT_CONFIGURED');
+});
+
+test('the chosen courier goes with the shipment', async () => {
+  const { handler, calls } = fixture();
+  await call(handler, { action: 'create', orderId: 'order-1', areaId: '298', payment: 'prepaid', courier: 'J&T' });
+  assert.equal(calls.find(c => c.url.pathname.endsWith('/order/store')).body.courier, 'J&T');
 });
