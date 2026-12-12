@@ -86,6 +86,17 @@
     return panel;
   }
 
+  // SideUp sits beside Bosta: the admin picks it per order. Only a connection check here; no shipment is sent.
+  function sideupPanel() {
+    const status = h('p', { class: 'muted' }, 'بنتأكد من الاتصال…');
+    const panel = h('section', { class: 'panel glass stack', 'data-node': 'sideup' }, h('h2', {}, 'SideUp'), status,
+      h('p', { class: 'muted small' }, 'شحن تاني جنب بوسطة: من صفحة أي طلب مؤكد تختار تشحنه مع بوسطة أو SideUp. الدخول بإيميل وباسورد حساب SideUp في Vercel (SIDEUP_EMAIL و SIDEUP_PASSWORD).'));
+    root.RoohAdmin.sideup({ action: 'connection' })
+      .then(() => status.replaceChildren(h('span', { class: 'pill delivered' }, 'متصل'), ' بيانات الدخول شغالة.'))
+      .catch(e => status.replaceChildren(h('span', { class: 'pill off' }, 'مش متصل'), ` ${e.message}`));
+    return panel;
+  }
+
   function alertsPanel(report) {
     const status = h('p', { class: 'muted' }, 'بنشوف الإشعارات…');
     const button = h('button', { class: 'btn small', type: 'button', disabled: true }, 'فعّل الإشعارات على الجهاز ده');
@@ -180,6 +191,7 @@
     const json = async url => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(`السيرفر رد بـ ${r.status}`); await r.json(); return 'السيرفر رد'; };
     const checks = [
       ['بوسطة', async () => { await bosta({ action: 'connection' }); return 'المفتاح وموقع الاستلام شغالين'; }],
+      ['SideUp', async () => { await root.RoohAdmin.sideup({ action: 'connection' }); return 'بيانات الدخول شغالة'; }],
       ['كتالوج ميتا', async () => {
         const r = await fetch('/catalog.xml', { cache: 'no-store' });
         if (!r.ok) throw new Error(`مش متاح هنا (${r.status})`);
@@ -235,6 +247,7 @@
         h('div', { class: 'page-head' }, h('h1', {}, 'الإعدادات'), h('button', { class: 'btn ghost small', type: 'button', onclick: () => route() }, 'حدّث')),
         overview, missingBox, checkPanel(),
         bostaPanel((state, note) => set(bostaRow(state, note))),
+        sideupPanel(),
         h('section', { class: 'panel glass stack' }, h('h2', {}, 'ميتا والربط'),
           h('div', { class: 'rows' }, integrationRows({ meta, whatsapp, accounts }).map(r => h('div', { class: 'row', 'data-node': r.key },
             h('div', { class: 'grow' }, h('strong', {}, r.name), h('div', { class: 'muted small', dir: 'auto' }, r.note)),

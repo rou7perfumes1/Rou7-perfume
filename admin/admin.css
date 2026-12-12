@@ -125,7 +125,7 @@ html.cool-liquid :is(.topbar, .nav) {
 .stack { display: grid; gap: 16px; }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.panel { border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; }
+.panel { border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; align-content: start; }
 .panel p { margin: 0; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
 .toolbar input[type="search"] { flex: 1 1 220px; width: auto; }
