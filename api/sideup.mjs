@@ -125,7 +125,22 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const data = raw ? await response.text().catch(() => '') : await response.json().catch(() => null);
+    if (!response.ok) note(url, method, response.status, data);
     return { ok: response.ok, status: response.status, data };
+  }
+
+  // The last SideUp refusal of this request, for the Vercel log and the admin's error line. Never holds a token or password.
+  let upstream = null;
+  function note(url, method, status, data) {
+    let host;
+    let path;
+    try { ({ host, pathname: path } = new URL(url)); } catch { return; }
+    if (!/(^|\.)sideup\.co$/.test(host)) return;
+    const raw = typeof data === 'string' ? data : data?.message || data?.error_description || data?.error
+      || (data?.errors && Object.values(data.errors).flat().join(' ')) || '';
+    const message = String(raw).replace(/\s+/g, ' ').slice(0, 160);
+    upstream = { status, path: `${host}${path}`.replace(/\/\d+(?=\/|$)/g, '/:id'), message };
+    console.warn(`[sideup] ${method} ${upstream.path} -> ${status}${message ? ` ${message}` : ''}`);
   }
 
   function credentials() {
@@ -212,6 +227,7 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
       headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'x-tenant': 'eg' }, body: form.toString(),
     });
     const data = await response.json().catch(() => null);
+    if (!response.ok) note(IDENTITY_TOKEN, 'POST', response.status, data);
     if ([400, 401, 403].includes(response.status)) throw new RequestError(503, 'SIDEUP_PRICING_REJECTED');
     if (!response.ok || typeof data?.access_token !== 'string' || !data.access_token) throw new RequestError(502, 'SIDEUP_QUOTE_UNAVAILABLE');
     const seconds = Number(data.expires_in) || 86400;
@@ -266,6 +282,7 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
   }
 
   return async function handle(req, res) {
+    upstream = null;
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
       return output(res, 405, { code: 'METHOD_NOT_ALLOWED' });
@@ -408,8 +425,9 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
       if (!saved?.ok || !saved.data?.[0]) throw new RequestError(409, 'SIDEUP_REVIEW', { shipment: { state: 'needs_review', trackingCode: tracking } });
       return output(res, 201, { shipment: shipment(saved.data[0]) });
     } catch (error) {
+      if (!(error instanceof RequestError)) console.warn(`[sideup] ${input?.action || 'request'} failed: ${String(error?.message || error).slice(0, 160)}`);
       return output(res, error instanceof RequestError ? error.status : 502,
-        { code: error instanceof RequestError ? error.code : 'SIDEUP_UNAVAILABLE', ...error.details });
+        { code: error instanceof RequestError ? error.code : 'SIDEUP_UNAVAILABLE', ...error.details, ...(upstream ? { upstream } : {}) });
     }
   };
 }

@@ -224,7 +224,11 @@
     const headers = await auth.getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/sideup', { method: 'POST', cache: 'no-store', headers, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(SIDEUP_ERRORS[data.code] || BOSTA_ERRORS[data.code] || `SideUp: حصل خطأ (${data.code || res.status})`);
+    if (!res.ok) {
+      // What SideUp itself answered, so the admin can pass it to SideUp support.
+      const said = data.upstream ? ` [SideUp ${data.upstream.status}${data.upstream.message ? `: ${data.upstream.message}` : ''}]` : '';
+      throw new Error((SIDEUP_ERRORS[data.code] || BOSTA_ERRORS[data.code] || `SideUp: حصل خطأ (${data.code || res.status})`) + said);
+    }
     return data;
   }
   root.RoohAdmin.sideup = sideup; // settings checks the connection with it
