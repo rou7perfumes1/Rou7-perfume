@@ -266,7 +266,7 @@ test('zones are read from the live area shape (zone object) and wrapped address 
     if (url.host === 'pricing-service.sideup.co') return Response.json({ data: [{ name: 'Bosta', prices: [{ to_zone_id: 7, total_due: 60 }] }] });
     const path = url.pathname.replace(base.pathname, '');
     if (path === '/login') return Response.json({ data: { access_token: 't', expires_in: 3600 } });
-    if (path === '/myaddressess') return Response.json({ status: 200, data: { addresses: [{ id: 5, is_default: 1, area: { id: 40, zone: { id: 3 } } }] } });
+    if (path === '/myaddressess') return Response.json({ status: { code: 200, message: {} }, data: { 0: { id: 9, area: { id: 41, zone: { id: 4 } } }, 424: { id: 5, is_default: 1, area: { id: 40, zone: { id: 3 } } } } });
     if (path === '/city/9/areas') return Response.json({ status: 200, data: [{ id: 77, name: 'Tanta', zone: { id: 7, name: 'Delta' }, zones: [] }] });
     throw new Error(`Unexpected ${path}`);
   };

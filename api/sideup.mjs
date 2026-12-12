@@ -188,7 +188,10 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
     const rows = Array.isArray(data) ? data
       : Array.isArray(data?.data) ? data.data
       : Array.isArray(data?.items) ? data.items
-      : data && typeof data === 'object' ? Object.values(data).find(Array.isArray) : null;
+      : data && typeof data === 'object' ? (Object.values(data).find(Array.isArray)
+        // an object keyed by id ({ "0": {...}, "424": {...} }) is a list too
+        ?? (Object.keys(data).length && Object.values(data).every(row => row && typeof row === 'object') ? Object.values(data) : null))
+      : null;
     if (!result.ok || !Array.isArray(rows)) {
       if (result.ok) console.warn(`[sideup] GET ${path.replace(/\/\d+(?=\/|$)/g, '/:id')} unexpected shape: ${describe(result.data)}`);
       throw new RequestError(502, 'SIDEUP_UNAVAILABLE');
