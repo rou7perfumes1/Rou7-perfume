@@ -195,11 +195,34 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
     .map(row => ({ id: String(row.id), name: row.name, nameAr: text(row.name_ar) || row.name,
       ...(NUMERIC_ID.test(String(row.zone_id)) ? { zoneId: String(row.zone_id) } : {}) })));
 
-  async function areaZone(areaId) {
-    const result = await sideup(`/area/${id(areaId, NUMERIC_ID)}`);
-    const zone = String(result.data?.data?.zone_id ?? '');
-    if (!result.ok || !NUMERIC_ID.test(zone)) throw new RequestError(502, 'SIDEUP_UNAVAILABLE');
-    return zone;
+  // An area's pricing zone. The Egyptian API has no single-area lookup (GET /area/:id answers 404), so the zone is read
+  // from the city's area list; when the city is unknown (the pickup address), every city is scanned once per warm instance.
+  const zones = new Map();
+  let scanned = false;
+  async function cityZones(cityId) {
+    const rows = await list(`/city/${id(cityId, NUMERIC_ID)}/areas`);
+    for (const row of rows) {
+      if (NUMERIC_ID.test(String(row?.id)) && NUMERIC_ID.test(String(row?.zone_id))) zones.set(String(row.id), String(row.zone_id));
+    }
+    if (rows.length && !rows.some(row => row?.zone_id !== undefined)) {
+      console.warn(`[sideup] areas carry no zone_id; fields: ${Object.keys(rows[0] || {}).join(',').slice(0, 160)}`);
+    }
+  }
+  async function areaZone(areaId, cityId) {
+    const key = id(String(areaId), NUMERIC_ID);
+    if (!zones.has(key) && cityId) await cityZones(cityId);
+    if (!zones.has(key) && !scanned) {
+      const direct = await sideup(`/area/${key}`);
+      const zone = String(direct.data?.data?.zone_id ?? '');
+      if (direct.ok && NUMERIC_ID.test(zone)) zones.set(key, zone);
+      else {
+        scanned = true;
+        const all = await cities();
+        for (let i = 0; i < all.length; i += 5) await Promise.all(all.slice(i, i + 5).map(city => cityZones(city.id).catch(() => null)));
+      }
+    }
+    if (!zones.has(key)) throw new RequestError(502, 'SIDEUP_ZONE_UNKNOWN');
+    return zones.get(key);
   }
 
   // The zone parcels leave from: the default pickup address's area.
@@ -208,8 +231,11 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
     if (pickupZone) return pickupZone;
     const addresses = await list('/myaddressess');
     const pickup = addresses.find(row => row?.is_default) || addresses[0];
-    if (!NUMERIC_ID.test(String(pickup?.area_id))) throw new RequestError(422, 'SIDEUP_PICKUP_REQUIRED');
-    pickupZone = await areaZone(pickup.area_id);
+    if (!NUMERIC_ID.test(String(pickup?.area_id))) {
+      console.warn(`[sideup] pickup address has no area_id; fields: ${Object.keys(pickup || {}).join(',').slice(0, 160)}`);
+      throw new RequestError(422, 'SIDEUP_PICKUP_REQUIRED');
+    }
+    pickupZone = NUMERIC_ID.test(String(pickup.zone_id)) ? String(pickup.zone_id) : await areaZone(pickup.area_id, pickup.city_id);
     return pickupZone;
   }
 
@@ -236,8 +262,8 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
   }
 
   // What each courier would charge for this parcel: delivery, extra weight and the COD fee, from the merchant's own rate card.
-  async function quotes({ areaId, weight, cod }) {
-    const [from, to] = await Promise.all([fromZone(), areaZone(areaId)]);
+  async function quotes({ areaId, cityId, weight, cod }) {
+    const [from, to] = await Promise.all([fromZone(), areaZone(areaId, cityId)]);
     const query = new URLSearchParams({ from_zone: from, to_zone: to, weight: String(weight), cod: String(cod), payment_method: cod > 0 ? 'COD' : 'PREPAID' });
     let result;
     for (const fresh of [false, true]) {
@@ -379,7 +405,7 @@ export function createSideupHandler({ fetchImpl = globalThis.fetch, env = proces
       if (input.action === 'quote') {
         // Read-only: the same parcel the create button would send, priced by every courier on the account.
         const payload = orderPayload(order, input);
-        return output(res, 200, { quotes: await quotes({ areaId: payload.area_id, weight: payload.weight, cod: payload.total_cash_collection }) });
+        return output(res, 200, { quotes: await quotes({ areaId: payload.area_id, cityId: NUMERIC_ID.test(String(input.cityId)) ? String(input.cityId) : undefined, weight: payload.weight, cod: payload.total_cash_collection }) });
       }
 
       // create

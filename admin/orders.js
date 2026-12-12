@@ -213,6 +213,7 @@
     SIDEUP_PRICING_REJECTED: 'SideUp رفض بيانات الأسعار. راجع الـ client id والـ secret في Vercel.',
     SIDEUP_QUOTE_UNAVAILABLE: 'مش قادرين نجيب أسعار SideUp دلوقتي.',
     SIDEUP_PICKUP_REQUIRED: 'ضيف عنوان استلام أساسي في حساب SideUp.',
+    SIDEUP_ZONE_UNKNOWN: 'مش لاقيين منطقة التسعير بتاعة العنوان ده عند SideUp.',
   };
 
   const SIDEUP_STATUS = {
@@ -470,7 +471,7 @@
         const keep = chosenCourier();
         prices.replaceChildren(h('p', { class: 'muted small' }, 'بنجيب أسعار SideUp…'));
         try {
-          const { quotes } = await sideup({ action: 'quote', orderId: order.id, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value });
+          const { quotes } = await sideup({ action: 'quote', orderId: order.id, cityId: city.value, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value });
           if (mine !== asked) return;
           const option = (value, title, note, checked) => h('label', { class: 'check sideup-price' },
             h('input', { type: 'radio', name: 'sideup-courier', value, checked }), h('span', { class: 'grow' }, title), note);

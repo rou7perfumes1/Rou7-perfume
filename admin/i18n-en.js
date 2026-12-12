@@ -1299,4 +1299,5 @@ window.RoohAdminEN = {
  "ضيف عنوان استلام أساسي في حساب SideUp.": "Add a default pickup address in your SideUp account.",
  "مش قادرين نجيب أسعار SideUp دلوقتي.": "Cannot get SideUp prices right now.",
  "مفيش شركة شحن متاحة للمنطقة دي.": "No courier serves this area.",
+ "مش لاقيين منطقة التسعير بتاعة العنوان ده عند SideUp.": "Cannot find SideUp's pricing zone for this address.",
 };

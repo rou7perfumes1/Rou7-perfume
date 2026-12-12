@@ -5,7 +5,7 @@ import { createSideupHandler, nextOrderStatus, sideupBase, DEFAULT_SIDEUP_API } 
 const authorization = 'Bearer integration-test-session-token';
 const base = new URL(DEFAULT_SIDEUP_API);
 
-function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEUP_PASSWORD: 'secret', SIDEUP_CLIENT_ID: '7', SIDEUP_CLIENT_SECRET: 'client-secret' }, order: extra = {}, store, list = [], cancel = 200, expireOnce = false } = {}) {
+function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEUP_PASSWORD: 'secret', SIDEUP_CLIENT_ID: '7', SIDEUP_CLIENT_SECRET: 'client-secret' }, order: extra = {}, store, list = [], cancel = 200, expireOnce = false, noAreaLookup = false } = {}) {
   const calls = [];
   let logins = 0;
   let expired = expireOnce;
@@ -55,8 +55,10 @@ function fixture({ admin = true, env = { SIDEUP_EMAIL: 'shop@example.com', SIDEU
     }
     if (expired) { expired = false; return Response.json({ message: 'Unauthenticated' }, { status: 401 }); }
     assert.match(init.headers.Authorization, /^Bearer token-\d+$/);
+    if (path === '/city/1/areas' && noAreaLookup) return Response.json({ status: 200, data: [{ id: 298, name: 'Nasr City', zone_id: 2 }, { id: 95, name: 'Maadi', zone_id: 1 }] });
     if (path === '/city') return Response.json({ status: 200, data: [{ id: 1, name: 'Cairo', name_ar: 'القاهرة' }] });
     if (path === '/city/1/areas') return Response.json({ status: 200, data: [{ id: 298, name: 'Nasr City', name_ar: 'مدينة نصر', zone_id: 1 }] });
+    if (noAreaLookup && path.startsWith('/area/')) return Response.json({ message: 'Not found' }, { status: 404 });
     if (path === '/area/95') return Response.json({ status: 200, data: { id: 95, zone_id: 1 } });
     if (path === '/area/298') return Response.json({ status: 200, data: { id: 298, zone_id: 2 } });
     if (path === '/myaddressess') return Response.json({ status: 200, data: [{ id: 55, area_id: 95, is_default: true }] });
@@ -242,4 +244,13 @@ test('the chosen courier goes with the shipment', async () => {
   const { handler, calls } = fixture();
   await call(handler, { action: 'create', orderId: 'order-1', areaId: '298', payment: 'prepaid', courier: 'J&T' });
   assert.equal(calls.find(c => c.url.pathname.endsWith('/order/store')).body.courier, 'J&T');
+});
+
+test('without a single-area lookup the zones come from the city area lists', async () => {
+  const { handler, calls } = fixture({ noAreaLookup: true });
+  const res = await call(handler, { action: 'quote', orderId: 'order-1', cityId: '1', areaId: '298', payment: 'prepaid' });
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  const asked = calls.find(c => c.url.host === 'pricing-service.sideup.co').url.searchParams;
+  assert.equal(asked.get('from_zone'), '1');
+  assert.equal(asked.get('to_zone'), '2');
 });
