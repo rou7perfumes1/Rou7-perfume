@@ -58,6 +58,19 @@ async function localFetch(url, options = {}) {
     const headers = Object.fromEntries(Object.entries(options.headers || {}).map(([k, v]) => [k, toLocal(String(v))]));
     return fetch(`http://127.0.0.1:54321${target.pathname}${target.search}`, { ...options, headers });
   }
+  if (target.hostname === 'identity-service.sideup.co') {
+    return new Response(JSON.stringify({ token_type: 'Bearer', expires_in: 1296000, access_token: 'local-pricing-token' }), { headers: { 'Content-Type': 'application/json' } });
+  }
+  if (target.hostname === 'pricing-service.sideup.co') {
+    const cod = Number(target.searchParams.get('cod')) || 0;
+    const fee = base => ({ to_zone_id: Number(target.searchParams.get('to_zone')), summary: { basic_price: base, extra_weight_fees: 0, COD_fees: cod ? 10 : 0 }, total_due: base + (cod ? 10 : 0) });
+    return new Response(JSON.stringify({ data: [
+      { id: 28, name: 'Aramex', delivery_time: '2-3 days', blocked: false, prices: [fee(70)] },
+      { id: 31, name: 'J&T', delivery_time: '3-4 days', blocked: false, prices: [fee(55)] },
+      { id: 35, name: 'FedEx', delivery_time: '1-2 days', blocked: true, prices: [fee(90)] },
+    ] }), { headers: { 'Content-Type': 'application/json' } });
+  }
+  if (target.hostname.endsWith('sideup.co')) return fakeSideup(target, options);
   if (target.hostname !== 'app.bosta.co') throw new Error(`dev server blocks ${target.hostname}`);
   const path = target.pathname.replace('/api/v2', '');
   let data = FAKE_BOSTA[path.endsWith('/districts') ? '/districts' : path];
@@ -71,6 +84,42 @@ async function localFetch(url, options = {}) {
     data = { success: true, data: { _id: `localDelivery${fakeDeliveries}`, trackingNumber: String(90000000 + fakeDeliveries) } };
   }
   return new Response(JSON.stringify(data || { success: false }), { status: data ? 200 : 404, headers: { 'Content-Type': 'application/json' } });
+}
+// Local stand-in for SideUp's Merchant API: shipments are only printed to this console.
+let fakeSideupOrders = 0;
+const sideupStatus = new Map();
+function fakeSideup(target, options) {
+  const path = target.pathname.replace(/^\/api\/merchants/, '');
+  const json = data => new Response(JSON.stringify(data), { status: data ? 200 : 404, headers: { 'Content-Type': 'application/json' } });
+  if (path === '/login') return json({ status: 200, data: { access_token: 'local-sideup-token', expires_in: 3600 } });
+  if (path === '/city') return json({ status: 200, data: FAKE_CITIES.map(([name, name_ar], i) => ({ id: i + 1, name, name_ar })) });
+  if (/^\/city\/\d+\/areas$/.test(path)) return json({ status: 200, data: [{ id: 298, name: 'Nasr City', name_ar: 'مدينة نصر' }, { id: 299, name: 'Maadi', name_ar: 'المعادي' }] });
+  if (/^\/area\/\d+$/.test(path)) return json({ status: 200, data: { id: Number(path.split('/')[2]), zone_id: path.endsWith('/95') ? 1 : 2 } });
+  if (path === '/myaddressess') return json({ status: 200, data: [{ id: 55, area_id: 95, is_default: true }] });
+  if (path === '/order/store' && options.method === 'POST') {
+    fakeSideupOrders += 1;
+    console.log('[fake sideup] shipment payload:', options.body);
+    const code = JSON.parse(options.body).shipment_code;
+    sideupStatus.set(code, 'to_be_delivered');
+    return json({ status: 200, data: { id: 70000 + fakeSideupOrders, shipment_code: code, tracking_code: String(5500000000 + fakeSideupOrders), shipment_status: 'to_be_assigned' } });
+  }
+  if (path === '/order') {
+    const code = target.searchParams.get('keyword');
+    return json({ status: 200, data: { items: sideupStatus.has(code) ? [{ shipment_code: code, shipment_status: sideupStatus.get(code) }] : [] } });
+  }
+  if (/^\/orders\/\d+\/cancelNormalOrder$/.test(path)) return json({ status: 200, data: {} });
+  if (/^\/orders\/\d+\/printSingleBillIframe$/.test(path)) {
+    return new Response('<!DOCTYPE html><html><body style="font:16px sans-serif"><h1>SideUp AWB (local fake)</h1></body></html>', { headers: { 'Content-Type': 'text/html' } });
+  }
+  return json(null);
+}
+let sideupHandler;
+async function localSideup(req, res) {
+  sideupHandler ||= (await import('../api/sideup.mjs')).createSideupHandler({ fetchImpl: localFetch, env: { SIDEUP_EMAIL: 'local@rou7.test', SIDEUP_PASSWORD: 'local-fake', SIDEUP_CLIENT_ID: '1', SIDEUP_CLIENT_SECRET: 'local-fake' } });
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  req.body = body || undefined;
+  return sideupHandler(req, res);
 }
 let bostaHandler;
 async function localBosta(req, res) {
@@ -92,6 +141,7 @@ function mockApi(req, res) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/bosta') return localBosta(req, res);
+  if (url.pathname === '/api/sideup') return localSideup(req, res);
   // Env-only settings handler: email sign-in on, so the local test customer (supabase/seed-customer.sql) can sign in.
   if (url.pathname === '/api/customer-accounts') {
     const { createCustomerAccountsHandler } = await import('../api/customer-accounts.mjs');

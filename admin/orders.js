@@ -1,4 +1,4 @@
-// Orders, the packing list, and Bosta shipping. Status changes are conditional on the status the page saw,
+// Orders, the packing list, and shipping (Bosta or SideUp, one per order). Status changes are conditional on the status the page saw,
 // so two people working at once never overwrite each other. Stock moves in the database trigger, not here.
 (function (root) {
   'use strict';
@@ -154,7 +154,9 @@
     if (order.notes) steps.push({ key: 'notes', label: 'ملاحظات الطلب', note: order.notes });
     steps.push(order.bosta_tracking_number
       ? { key: 'label', label: 'لزق بوليصة بوسطة', note: order.bosta_tracking_number }
-      : { key: 'label', label: 'اكتب العنوان على الطرد', note: order.address || '' });
+      : order.sideup_tracking_code
+        ? { key: 'label', label: 'لزق بوليصة SideUp', note: order.sideup_tracking_code }
+        : { key: 'label', label: 'اكتب العنوان على الطرد', note: order.address || '' });
     return steps;
   }
 
@@ -163,7 +165,7 @@
   if (!root?.RoohAdmin) return;
 
   const { h, api, toast, money, dateTime, statusPill, register, route, auth, ORDER_STATUS, roles, isAdmin, imageUrl } = root.RoohAdmin;
-  const LIST = 'id,order_number,customer_name,phone,total,status,created_at,bosta_state,items';
+  const LIST = 'id,order_number,customer_name,phone,total,status,created_at,bosta_state,sideup_state,items';
   const BOSTA_ERRORS = {
     BOSTA_NOT_CONFIGURED: 'مفتاح بوسطة مش متفعّل على السيرفر.',
     BOSTA_KEY_REJECTED: 'بوسطة رفضت المفتاح. راجع إنه شغال وصلاحيته قراءة وكتابة.',
@@ -192,6 +194,46 @@
   }
   root.RoohAdmin.bosta = bosta; // the shipping section lists Bosta's cities with it
 
+  const SIDEUP_ERRORS = {
+    SIDEUP_NOT_CONFIGURED: 'بيانات دخول SideUp مش متحطة على السيرفر (SIDEUP_EMAIL و SIDEUP_PASSWORD).',
+    SIDEUP_LOGIN_REJECTED: 'SideUp رفض الإيميل أو الباسورد. راجعهم في Vercel.',
+    SIDEUP_NOT_ALLOWED: 'الخاصية دي مش مفعلة على حسابك في SideUp.',
+    SIDEUP_UNAVAILABLE: 'SideUp مش بيرد دلوقتي. جرب تاني كمان شوية.',
+    SIDEUP_REJECTED: 'SideUp رفض الشحنة. راجع البيانات.',
+    SIDEUP_DUPLICATE: 'فيه شحنة بنفس رقم الطلب في SideUp. راجع حسابك هناك.',
+    SIDEUP_REVIEW: 'راجع الشحنة في حساب SideUp برقم الطلب قبل ما تبعت تاني.',
+    SIDEUP_CANCEL_TOO_LATE: 'الشحنة اتشالت خلاص ومينفعش تتلغي. اعمل مرتجع من SideUp.',
+    SIDEUP_LABEL_UNAVAILABLE: 'مش قادرين نجيب البوليصة دلوقتي. اطبعها من لوحة SideUp.',
+    NO_SIDEUP_SHIPMENT: 'الطلب ده ملوش شحنة SideUp.',
+    SHIPPED_WITH_BOSTA: 'الطلب ده اتشحن مع بوسطة.',
+    INVALID_SHIPMENT: 'راجع الوزن وطريقة الدفع.',
+    INVALID_COD: 'راجع مبلغ التحصيل.',
+    INVALID_DESTINATION: 'المنطقة دي مش مقبولة عند SideUp. اختار منطقة تانية.',
+    SIDEUP_PRICING_NOT_CONFIGURED: 'أسعار SideUp محتاجة SIDEUP_CLIENT_ID و SIDEUP_CLIENT_SECRET على السيرفر.',
+    SIDEUP_PRICING_REJECTED: 'SideUp رفض بيانات الأسعار. راجع الـ client id والـ secret في Vercel.',
+    SIDEUP_QUOTE_UNAVAILABLE: 'مش قادرين نجيب أسعار SideUp دلوقتي.',
+    SIDEUP_PICKUP_REQUIRED: 'ضيف عنوان استلام أساسي في حساب SideUp.',
+    SIDEUP_ZONE_UNKNOWN: 'مش لاقيين منطقة التسعير بتاعة العنوان ده عند SideUp.',
+  };
+
+  const SIDEUP_STATUS = {
+    to_be_assigned: 'مستنية مندوب', courier_pending: 'مستنية مندوب', to_be_picked: 'مستنية الاستلام', ready_to_be_picked: 'مستنية الاستلام',
+    to_be_delivered: 'مع المندوب', delivered: 'اتسلمت', returned: 'مرتجع', cancelled: 'اتلغت', needs_Action: 'محتاجة تدخل',
+  };
+
+  async function sideup(body) {
+    const headers = await auth.getAuthHeaders({ 'Content-Type': 'application/json' });
+    const res = await fetch('/api/sideup', { method: 'POST', cache: 'no-store', headers, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      // What SideUp itself answered, so the admin can pass it to SideUp support.
+      const said = data.upstream ? ` [SideUp ${data.upstream.status}${data.upstream.message ? `: ${data.upstream.message}` : ''}]` : '';
+      throw new Error((SIDEUP_ERRORS[data.code] || BOSTA_ERRORS[data.code] || `SideUp: حصل خطأ (${data.code || res.status})`) + said);
+    }
+    return data;
+  }
+  root.RoohAdmin.sideup = sideup; // settings checks the connection with it
+
   // Conditional on the old status: if someone else changed it first, nothing is written.
   async function setStatus(order, status) {
     if (CONFIRM[status] && !root.confirm(CONFIRM[status])) return false;
@@ -219,7 +261,9 @@
   const preorderPill = order => (Array.isArray(order.items) && order.items.some(item => item?.preorder) ? h('span', { class: 'pill warn' }, 'طلب مسبق') : null);
   const itemLabel = item => [item.name || 'عطر', item.selectedSize || item.selected_size || item.size].filter(Boolean).join(' · ');
   const bostaPill = order => order.bosta_state === 'created' ? h('span', { class: 'pill delivered' }, 'بوسطة')
-    : order.bosta_state ? h('span', { class: 'pill warn' }, 'بوسطة: مراجعة') : null;
+    : order.bosta_state ? h('span', { class: 'pill warn' }, 'بوسطة: مراجعة')
+    : order.sideup_state === 'created' ? h('span', { class: 'pill delivered' }, 'SideUp')
+    : order.sideup_state ? h('span', { class: 'pill warn' }, 'SideUp: مراجعة') : null;
 
   // Five dots on one line: done, current, still ahead. Off-road orders show none.
   function track(status) {
@@ -318,7 +362,7 @@
           track(order.status),
           h('ol', { class: 'timeline' }, timeline(order, activity).map(t => h('li', {},
             h('strong', {}, t.to === 'placed' ? 'اتعمل' : ORDER_STATUS[t.to] || t.to), h('span', { class: 'muted' }, ` · ${dateTime(t.at)}${t.by ? ` · ${t.by}` : ''}`)))),
-          isAdmin() ? bostaPanel(order) : null,
+          isAdmin() ? shippingPanel(order) : null,
         ),
       ),
       h('section', { class: 'panel glass' },
@@ -338,6 +382,142 @@
           order.bosta_checkout_fee != null ? h('span', { class: 'muted' }, ` · شحن بوسطة وقت الطلب: ${money(order.bosta_checkout_fee)}`) : null),
       ),
     );
+  }
+
+  // One courier per order: an order already with Bosta or SideUp shows that one; otherwise the admin picks.
+  function shippingPanel(order) {
+    if (order.bosta_state) return bostaPanel(order);
+    if (order.sideup_state) return sideupPanel(order);
+    if (!['confirmed', 'packing'].includes(order.status)) {
+      return h('div', { class: 'stack bosta-box' }, h('h3', {}, 'الشحن'), h('p', { class: 'muted' }, 'الشحنة بتتعمل بعد تأكيد الطلب.'));
+    }
+    const box = h('div', { class: 'stack bosta-box' }, h('h3', {}, 'الشحن'));
+    const bostaOpen = h('button', { class: 'btn small', type: 'button' }, 'تجهيز شحنة بوسطة');
+    const sideupOpen = h('button', { class: 'btn small', type: 'button' }, 'تجهيز شحنة SideUp');
+    const choices = h('div', { class: 'size-actions' }, bostaOpen, sideupOpen);
+    box.append(choices);
+    bostaOpen.addEventListener('click', async () => {
+      bostaOpen.disabled = sideupOpen.disabled = true;
+      try { const { cities } = await bosta({ action: 'cities' }); box.querySelector('h3').textContent = 'شحن بوسطة'; choices.replaceWith(bostaForm(order, cities)); } catch (e) { toast(e.message, 'error'); bostaOpen.disabled = sideupOpen.disabled = false; }
+    });
+    sideupOpen.addEventListener('click', async () => {
+      bostaOpen.disabled = sideupOpen.disabled = true;
+      try { const { cities } = await sideup({ action: 'cities' }); box.querySelector('h3').textContent = 'شحن SideUp'; choices.replaceWith(sideupForm(order, cities)); } catch (e) { toast(e.message, 'error'); bostaOpen.disabled = sideupOpen.disabled = false; }
+    });
+    return box;
+  }
+
+  function sideupPanel(order) {
+    const box = h('div', { class: 'stack bosta-box' }, h('h3', {}, 'شحن SideUp'));
+    if (order.sideup_state !== 'created') {
+      box.append(h('p', { class: 'form-error' }, SIDEUP_ERRORS.SIDEUP_REVIEW));
+      return box;
+    }
+    const label = h('button', { class: 'btn small primary', type: 'button' }, 'اطبع البوليصة');
+    const refresh = h('button', { class: 'btn small', type: 'button' }, 'حدّث الحالة');
+    const cancel = h('button', { class: 'btn small ghost danger', type: 'button' }, 'الغي الشحنة');
+    box.append(
+      order.sideup_tracking_code ? h('p', {}, 'رقم التتبع: ', h('bdi', {}, order.sideup_tracking_code)) : null,
+      h('p', { class: 'muted' }, `حالة SideUp: ${SIDEUP_STATUS[order.sideup_status] || order.sideup_status || '—'}${order.sideup_status_at ? ` · ${dateTime(order.sideup_status_at)}` : ''}`),
+      h('div', { class: 'size-actions' }, label, refresh, cancel));
+    label.addEventListener('click', async () => {
+      // The window opens on the click itself so the browser does not block it, then gets the bill.
+      const win = root.open('', '_blank');
+      label.disabled = true;
+      try {
+        const { html } = await sideup({ action: 'label', orderId: order.id });
+        if (!win) throw new Error('المتصفح منع فتح نافذة البوليصة. اسمح بالنوافذ المنبثقة.');
+        win.document.open(); win.document.write(html); win.document.close();
+      } catch (e) { win?.close(); toast(e.message, 'error'); }
+      label.disabled = false;
+    });
+    refresh.addEventListener('click', async () => {
+      refresh.disabled = true;
+      try { const r = await sideup({ action: 'sync' }); toast(r.updated ? `شحنات اتحدّثت: ${r.updated}` : 'مفيش جديد من SideUp.'); route(); } catch (e) { toast(e.message, 'error'); refresh.disabled = false; }
+    });
+    cancel.addEventListener('click', async () => {
+      if (!root.confirm('الشحنة هتتلغي في SideUp. متأكد؟')) return;
+      cancel.disabled = true;
+      try { await sideup({ action: 'cancel', orderId: order.id }); toast('الشحنة اتلغت في SideUp.'); route(); } catch (e) { toast(e.message, 'error'); cancel.disabled = false; }
+    });
+    return box;
+  }
+
+  function sideupForm(order, cities) {
+    const choose = h('option', { value: '' }, 'اختار');
+    const city = h('select', { required: true }, choose.cloneNode(true), cities.map(c => h('option', { value: c.id }, c.nameAr || c.name)));
+    const area = h('select', { required: true, disabled: true }, choose.cloneNode(true));
+    const payment = h('select', {}, h('option', { value: 'cod' }, 'دفع عند الاستلام'), h('option', { value: 'prepaid' }, 'مدفوع بالكامل'));
+    const shipping = h('input', { type: 'number', min: '0', max: '30000', step: '0.01', value: order.bosta_checkout_fee ?? '' });
+    const weight = h('input', { type: 'number', min: '0.1', max: '30', step: '0.1', value: '0.5' });
+    const collect = h('p', { class: 'muted' });
+    const prices = h('div', { class: 'stack sideup-prices', 'aria-live': 'polite' });
+    const send = h('button', { class: 'btn small primary', type: 'submit' }, 'ابعت الشحنة لـ SideUp');
+    const form = h('form', { class: 'stack' },
+      h('div', { class: 'form-grid' },
+        h('label', {}, 'المحافظة', city), h('label', {}, 'المنطقة', area),
+        h('label', {}, 'الدفع', payment), h('label', {}, 'الشحن المتفق عليه (ج.م)', shipping),
+        h('label', {}, 'الوزن (كجم)', weight)),
+      collect, prices, h('div', { class: 'size-actions' }, send));
+    // Prices of every courier for this parcel, refreshed when the area, payment, shipping or weight changes.
+    let asked = 0;
+    let timer = null;
+    const chosenCourier = () => form.querySelector('input[name=sideup-courier]:checked')?.value || '';
+    const loadPrices = () => {
+      clearTimeout(timer);
+      if (!area.value || (payment.value === 'cod' && shipping.value === '')) { prices.replaceChildren(); return; }
+      timer = setTimeout(async () => {
+        const mine = ++asked;
+        const keep = chosenCourier();
+        prices.replaceChildren(h('p', { class: 'muted small' }, 'بنجيب أسعار SideUp…'));
+        try {
+          const { quotes } = await sideup({ action: 'quote', orderId: order.id, cityId: city.value, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value });
+          if (mine !== asked) return;
+          const option = (value, title, note, checked) => h('label', { class: 'check sideup-price' },
+            h('input', { type: 'radio', name: 'sideup-courier', value, checked }), h('span', { class: 'grow' }, title), note);
+          prices.replaceChildren(h('strong', {}, 'أسعار الشحن من SideUp'),
+            ...(quotes.length ? [] : [h('p', { class: 'muted small' }, 'مفيش شركة شحن متاحة للمنطقة دي.')]),
+            option('', 'SideUp يختار شركة الشحن', h('span', { class: 'muted small' }, quotes.length ? `من ${money(quotes[0].total)}` : ''), !keep),
+            ...quotes.map(q => option(q.courier, [q.courier, q.deliveryTime].filter(Boolean).join(' · '),
+              h('span', { class: 'num' }, h('strong', {}, money(q.total)), q.codFee ? h('span', { class: 'muted small' }, ` (منها تحصيل ${money(q.codFee)})`) : null),
+              keep === q.courier)));
+        } catch (e) {
+          if (mine === asked) prices.replaceChildren(h('p', { class: 'form-error' }, e.message));
+        }
+      }, 400);
+    };
+    [area, payment].forEach(el => el.addEventListener('change', loadPrices));
+    [shipping, weight].forEach(el => el.addEventListener('input', loadPrices));
+    const drawCollect = () => {
+      shipping.disabled = payment.value !== 'cod';
+      collect.textContent = payment.value === 'cod'
+        ? `هيتحصّل من العميل: ${money(Number(order.total) + Number(shipping.value || 0))}` : 'مفيش تحصيل عند الاستلام.';
+    };
+    payment.addEventListener('change', drawCollect);
+    shipping.addEventListener('input', drawCollect);
+    drawCollect();
+    city.addEventListener('change', async () => {
+      area.replaceChildren(choose.cloneNode(true));
+      area.disabled = true;
+      if (!city.value) return;
+      try {
+        const { areas } = await sideup({ action: 'areas', cityId: city.value });
+        area.append(...areas.map(a => h('option', { value: a.id }, a.nameAr || a.name)));
+        area.disabled = false;
+      } catch (e) { toast(e.message, 'error'); }
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!city.value || !area.value) { toast('اختار المحافظة والمنطقة.', 'error'); return; }
+      if (payment.value === 'cod' && shipping.value === '') { toast('اكتب الشحن المتفق عليه.', 'error'); return; }
+      if (!root.confirm('الشحنة هتتبعت لـ SideUp فعلًا. متأكد؟')) return;
+      send.disabled = true;
+      try {
+        await sideup({ action: 'create', orderId: order.id, areaId: area.value, payment: payment.value, shipping: shipping.value, weight: weight.value, courier: chosenCourier() });
+        toast('الشحنة اتعملت في SideUp.'); route();
+      } catch (e) { toast(e.message, 'error'); send.disabled = false; }
+    });
+    return form;
   }
 
   function bostaPanel(order) {
@@ -444,7 +624,7 @@
         h('strong', {}, c.order.order_number), h('span', {}, c.order.customer_name || ''),
         h('span', { class: 'muted small' }, `${c.pieces} قطعة · ${waitText(c.hours)}`),
         c.late ? h('span', { class: 'pill warn' }, 'متأخر') : null,
-        c.order.bosta_tracking_number ? h('span', { class: 'pill delivered' }, 'البوليصة جاهزة') : null)))
+        c.order.bosta_tracking_number || c.order.sideup_tracking_code ? h('span', { class: 'pill delivered' }, 'البوليصة جاهزة') : null)))
         : h('p', { class: 'muted small' }, empty));
   }
 
@@ -517,9 +697,9 @@
   register({
     id: 'packing', title: 'التجهيز', icon: '▣', roles: ['packer'], hidden: true, navAs: 'orders',
     async render(page, [id]) {
-      const all = await api(`orders?select=${LIST},address,notes,bosta_tracking_number&status=in.(confirmed,packing)&order=created_at`);
+      const all = await api(`orders?select=${LIST},address,notes,bosta_tracking_number,sideup_tracking_code&status=in.(confirmed,packing)&order=created_at`);
       // A pre-order joins the table once its bottles came and its shipment was booked.
-      const held = all.filter(o => preorderPill(o) && !o.bosta_state);
+      const held = all.filter(o => preorderPill(o) && !o.bosta_state && !o.sideup_state);
       const orders = all.filter(o => !held.includes(o));
       if (id) return packOne(page, orders, orders.find(o => o.id === id));
       const board = packBoard(orders);

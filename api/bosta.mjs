@@ -8,7 +8,7 @@ import { metaBrowserIds } from './commerce-events.mjs';
 
 const BOSTA_API = 'https://app.bosta.co/api/v2';
 const EGYPT = '60e4482c7cb7d4bc4849c4d5';
-const ORDER_COLUMNS = 'id,order_number,status,customer_name,phone,address,items,total,bosta_state,bosta_delivery_id,bosta_tracking_number';
+const ORDER_COLUMNS = 'id,order_number,status,customer_name,phone,address,items,total,bosta_state,bosta_delivery_id,bosta_tracking_number,sideup_state';
 const PARCEL_SIZES = new Set(['SMALL', 'MEDIUM', 'LARGE']);
 const TRACKING_NUMBER = /^[0-9]{4,24}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -491,6 +491,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       if (!order) throw new RequestError(404, 'ORDER_NOT_FOUND');
       if (order.bosta_state === 'created') return output(res, 200, { shipment: shipment(order) });
       if (order.bosta_state) throw new RequestError(409, 'SHIPMENT_REVIEW');
+      if (order.sideup_state) throw new RequestError(409, 'SHIPPED_WITH_SIDEUP');
       // Packing is the step between confirming and handing the parcel to Bosta.
       if (!['confirmed', 'packing'].includes(order.status)) throw new RequestError(409, 'CONFIRM_ORDER_FIRST');
 
@@ -500,7 +501,7 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
         return output(res, 200, { fee: await estimate(key, pickupLocation, location.city, payload.cod) / 100 });
       }
 
-      const reserved = await db(`${orderPath}&status=in.(confirmed,packing)&bosta_state=is.null`, {
+      const reserved = await db(`${orderPath}&status=in.(confirmed,packing)&bosta_state=is.null&sideup_state=is.null`, {
         method: 'PATCH', body: { bosta_state: 'creating' },
       });
       if (!reserved.ok) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
