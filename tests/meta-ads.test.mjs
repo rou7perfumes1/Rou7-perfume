@@ -89,6 +89,10 @@ test('the report: ROAS, ROI after cost of goods, CPA and break-even CPA per camp
   assert.equal(r.total.spend, 1200);
   assert.equal(r.total.netProfit, 2650 - 1900 - 1200);
   assert.equal(r.total.reach, null);
+  assert.equal(r.activeTotal.spend, 700, 'only the running campaign counts in the active total');
+  assert.equal(r.pausedTotal.spend, 500);
+  assert.equal(lador.active, true);
+  assert.equal(emerald.active, false);
   assert.deepEqual(r.days.map(d => [d.day, d.spend, d.revenue]), [['2026-12-12', 600, 2650], ['2026-12-13', 600, 0]]);
   assert.deepEqual(r.orders.map(o => [o.order_number, o.cost, o.campaign]), [['RO-1', 1900, campaigns[0].name]]);
 });

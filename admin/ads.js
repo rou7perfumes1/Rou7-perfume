@@ -143,7 +143,8 @@
       }
       const t = r.total;
       const v = verdict(t);
-      const live = r.campaigns.filter(c => c.id !== 'other');
+      const active = r.campaigns.filter(c => c.active);
+      const paused = r.campaigns.filter(c => !c.active);
       const breakeven = t.breakevenCpa;
       page.append(
         head,
@@ -161,8 +162,11 @@
           tile(`${t.metaPurchases}`, `شراء حسب ميتا · ROAS ${roasText(t.metaRoas)}`),
         ),
         t.store.noCost ? h('p', { class: 'muted small' }, `${t.store.noCost} طلب من غير تكلفة متسجلة، فالربح والـROI أعلى من الحقيقة شوية.`) : '',
-        h('section', { class: 'panel glass stack' }, h('h2', {}, 'الحملات'),
-          live.length || r.campaigns.length ? campaignsTable([...r.campaigns, t]) : h('p', { class: 'empty' }, 'مفيش حملات صرفت في الفترة دي.')),
+        h('section', { class: 'panel glass stack' }, h('h2', {}, `الحملات الشغالة (${active.length})`),
+          active.length ? campaignsTable([...active, r.activeTotal]) : h('p', { class: 'empty' }, 'مفيش حملة شغالة دلوقتي.')),
+        paused.length ? h('details', { class: 'panel glass ads-paused' },
+          h('summary', {}, h('b', {}, `الحملات المتوقفة (${paused.length})`), h('span', { class: 'muted small' }, ` · صرفت ${money(r.pausedTotal.spend)} في الفترة دي`)),
+          campaignsTable([...paused, r.pausedTotal])) : '',
         h('div', { class: 'two-col' },
           h('section', { class: 'panel glass stack ads-panel' }, h('h2', {}, 'كل يوم'), daysChart(r.days)),
           h('section', { class: 'panel glass stack ads-panel' }, h('h2', {}, 'من الإعلان للطلب'),

@@ -1322,4 +1322,11 @@ window.RoohAdminEN = {
  "نقرة على الرابط": "Link clicks",
  "روابط إعلانات مش متوصّلة بحملة": "Ad links not tied to a campaign",
  "الإجمالي": "Total",
+ "الحملات الشغالة ({0})": "Active campaigns ({0})",
+ "مفيش حملة شغالة دلوقتي.": "No campaign is running right now.",
+ "الحملات المتوقفة ({0})": "Paused campaigns ({0})",
+ "· صرفت {0} في الفترة دي": "· spent {0} in this range",
+ "صرفت {0} في الفترة دي": "spent {0} in this range",
+ "إجمالي الشغالة": "Active total",
+ "إجمالي المتوقفة": "Paused total",
 };
