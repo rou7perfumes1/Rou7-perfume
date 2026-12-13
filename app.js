@@ -3406,10 +3406,13 @@
   });
 
   // The fee of the chosen governorate, from the delivery directory; null until one is chosen.
+  // Before a governorate is chosen, the one fee every governorate shares (so the total shows up front).
+  let uniformCheckoutFee = null;
   function checkoutFee() {
     const option = $('#checkoutForm')?.elements.governorate?.selectedOptions[0];
     const fee = Number(option?.dataset.fee);
-    return option?.value && option.dataset.fee !== '' && Number.isFinite(fee) ? fee : null;
+    if (option?.value && option.dataset.fee !== '' && Number.isFinite(fee)) return fee;
+    return option?.value ? null : uniformCheckoutFee;
   }
 
   async function requestCheckout(input, options = {}) {
@@ -3428,8 +3431,8 @@
   function syncCheckoutSubmit() {
     checkoutLocationPickers.forEach(picker => picker.sync());
     const pending = cart.some(row => !row.is_custom_box && !products.some(product => String(product.id) === String(row.id)));
-    const { governorate, district } = $('#checkoutForm').elements;
-    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending || !governorate.value || district.disabled || !district.value;
+    // A missing governorate or district does not disable the button: tapping it says what is missing.
+    $('#checkoutSubmit').disabled = checkoutSubmitting || Boolean(storeLayoutPreview) || pending;
   }
 
   function updateCart() {
@@ -3936,6 +3939,12 @@
           if (kind === 'cities') option.dataset.fee = item.fee ?? '';
           select.add(option);
         }
+        if (kind === 'cities') {
+          const fees = new Set(items.map(item => Number(item.fee)));
+          const [only] = fees;
+          uniformCheckoutFee = fees.size === 1 && Number.isFinite(only) && only >= 0 ? only : null;
+          updateCart();
+        }
         select.disabled = false;
         showLocationStatus('');
       } catch {
@@ -3969,6 +3978,7 @@
     $('#checkoutFormFeedback').textContent = '';
   });
 
+  const checkoutFeedbackHome = $('#checkoutFormFeedback')?.previousElementSibling;
   $('#checkoutForm')?.addEventListener('submit', async event => {
     event.preventDefault();
     if (checkoutSubmitting || storeLayoutPreview || !cart.length || $('#checkoutSubmit').disabled) return;
@@ -3977,6 +3987,7 @@
     const { name, phone, governorate, district, address } = form.elements;
     const feedback = $('#checkoutFormFeedback');
     feedback.textContent = '';
+    checkoutFeedbackHome?.after?.(feedback);
     form.querySelectorAll('[aria-invalid="true"]').forEach(field => {
       field.removeAttribute('aria-invalid');
       field.removeAttribute('aria-describedby');
@@ -4012,6 +4023,8 @@
         const originalField = form.elements.namedItem(fieldName);
         const field = checkoutLocationPickers.get(originalField)?.input || originalField;
         feedback.textContent = I18N[currentLang][message];
+        // Say it right under the field, where the customer is looking, not far up the page.
+        (field.closest?.('.checkout-location-fields, label') || field).after?.(feedback);
         field.setAttribute('aria-invalid', 'true');
         field.setAttribute('aria-describedby', feedback.id);
         field.focus();

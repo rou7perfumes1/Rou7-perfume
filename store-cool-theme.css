@@ -2798,3 +2798,8 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 
 /* The live results box kept showing empty: its display rule overrode [hidden] */
 .search-live-dropdown[hidden] { display: none !important; }
+
+/* The checkout page is a page, not a dialog: its close button did nothing there. */
+.checkout-page-section #checkoutClose {
+  display: none !important;
+}
