@@ -1288,6 +1288,7 @@ window.RoohAdminEN = {
  "ربح الطلب قبل الإعلان. لو الـCPA أعلى منه، الحملة خسرانة.": "An order's profit before ads. If CPA is above it, the campaign loses money.",
  "ربط ميتا لسه ما اتعملش.": "Meta isn't connected yet.",
  "زيارة للمتجر": "Store visits",
+ "زيارات": "Visits",
  "شراء حسب ميتا": "Purchases per Meta",
  "شراء حسب ميتا = اللي البكسل سجّله، وبيشمل اللي شاف الإعلان ورجع اشترى بعدين (لحد 7 أيام بعد النقرة). عشان كده ممكن يكون أكتر من طلبات المتجر.": "Purchases per Meta = what the pixel recorded, including people who saw the ad and bought later (up to 7 days after the click). So it can be higher than store orders.",
  "شراء حسب ميتا · ROAS {0}": "Purchases per Meta · ROAS {0}",
