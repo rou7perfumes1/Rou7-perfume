@@ -943,3 +943,6 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
   .ads-glossary { grid-template-columns: 1fr; }
   .ads-glossary dd { margin-block-end: 6px; }
 }
+.ads-paused { padding-block: 14px; min-block-size: 0; }
+.ads-paused > summary { cursor: pointer; padding-block: 4px; }
+.ads-paused[open] > summary { margin-block-end: 12px; }

@@ -201,13 +201,17 @@ export function buildAdsReport({ insights, status = {}, daily = [], events = [],
     };
   };
 
-  const totalRow = { ...parseInsight({}), id: 'total', name: 'الإجمالي', store: emptyStore() };
+  const sum = (list, name) => {
+    const row = { ...parseInsight({}), id: 'total', name, store: emptyStore() };
+    for (const c of list) {
+      for (const k of ['spend', 'impressions', 'reach', 'clicks', 'linkClicks', 'landingViews', 'metaAddToCart', 'metaCheckouts', 'metaPurchases', 'metaValue']) row[k] += c[k];
+      for (const k of Object.keys(row.store)) row.store[k] += c.store[k];
+    }
+    row.reach = null; // reach is people, so campaigns' reach can't be added up
+    return withMetrics(row);
+  };
   const rows = [...campaigns, ...(unknown.store.visits || unknown.store.orders || unknown.store.unmatched ? [unknown] : [])];
-  for (const c of rows) {
-    for (const k of ['spend', 'impressions', 'reach', 'clicks', 'linkClicks', 'landingViews', 'metaAddToCart', 'metaCheckouts', 'metaPurchases', 'metaValue']) totalRow[k] += c[k];
-    for (const k of Object.keys(totalRow.store)) totalRow.store[k] += c.store[k];
-  }
-  totalRow.reach = null; // reach is people, so campaigns' reach can't be added up
+  const isActive = c => c.status === 'ACTIVE';
   const days = [];
   for (let day = from; day <= to; day = nextDay(day)) {
     const d = dayRows.get(day) || { day, spend: 0, revenue: 0, orders: 0 };
@@ -215,8 +219,10 @@ export function buildAdsReport({ insights, status = {}, daily = [], events = [],
   }
   return {
     from, to,
-    campaigns: rows.map(withMetrics).sort((a, b) => b.spend - a.spend || b.store.orders - a.store.orders),
-    total: withMetrics(totalRow),
+    campaigns: rows.map(c => ({ ...withMetrics(c), active: isActive(c) })).sort((a, b) => b.spend - a.spend || b.store.orders - a.store.orders),
+    total: sum(rows, 'الإجمالي'),
+    activeTotal: sum(rows.filter(isActive), 'إجمالي الشغالة'),
+    pausedTotal: sum(rows.filter(c => !isActive(c)), 'إجمالي المتوقفة'),
     days,
     orders: adOrders.sort((a, b) => b.created_at.localeCompare(a.created_at)),
   };
