@@ -14,6 +14,7 @@ const ALL_VISIBLE_SECTIONS = [
   { id: 'reviews', title: 'التقييمات' },
   { id: 'reports', title: 'التقارير' },
   { id: 'traffic', title: 'الزيارات والنشاط' },
+  { id: 'ads', title: 'الإعلانات' },
   { id: 'users', title: 'الفريق والسجل' },
   { id: 'settings', title: 'الإعدادات' },
   { id: 'products', title: 'المنتجات والأحجام' },
@@ -29,7 +30,7 @@ test('groupNavSections organizes admin sections into logical categories regardle
       { id: 'sales', label: 'المبيعات والعملاء', items: ['orders', 'customers', 'reviews'] },
       { id: 'catalog', label: 'الكتالوج والمخزون', items: ['products', 'brands'] },
       { id: 'marketing', label: 'التسويق والمتجر', items: ['offers', 'coupons', 'content'] },
-      { id: 'analytics', label: 'التحليلات', items: ['reports', 'traffic'] },
+      { id: 'analytics', label: 'التحليلات', items: ['reports', 'ads', 'traffic'] },
       { id: 'admin', label: 'الإدارة والإعدادات', items: ['users', 'settings'] },
     ],
   );

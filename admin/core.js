@@ -7,7 +7,7 @@
     { id: 'sales', label: 'المبيعات والعملاء', items: ['orders', 'customers', 'reviews'] },
     { id: 'catalog', label: 'الكتالوج والمخزون', items: ['products', 'brands'] },
     { id: 'marketing', label: 'التسويق والمتجر', items: ['offers', 'coupons', 'content'] },
-    { id: 'analytics', label: 'التحليلات', items: ['reports', 'traffic'] },
+    { id: 'analytics', label: 'التحليلات', items: ['reports', 'ads', 'traffic'] },
     { id: 'admin', label: 'الإدارة والإعدادات', items: ['users', 'settings'] },
   ];
 
