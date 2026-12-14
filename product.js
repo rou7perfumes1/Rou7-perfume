@@ -355,6 +355,7 @@
       discount_percent: p.discount_percent || meta.discount_percent || '',
       discount_badge:   p.discount_badge || meta.discount_badge || '',
       brand:        p.brand || meta.brand || '',
+      free_shipping: meta.free_shipping === true,
       preorder_days: Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
       stock_quantity: meta.product_type === 'box' ? '' : p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
       images:       Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
@@ -755,6 +756,7 @@
   function renderProductState(state) {
     const container = $('[data-product-state]');
     container.dataset.productState = state;
+    $('#stickyMobileBar')?.syncVisibility?.();
     if (state === 'ready') return;
     const messages = {
       loading: [['جاري تحميل العطر…', ''], ['Loading fragrance…', '']],
@@ -934,6 +936,11 @@
 
     const isPreorder = p.in_stock !== false && d.preorder_days > 0 && (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0);
     const isOutOfStock = !isPreorder && ((p.in_stock === false) || (d.stock_quantity !== '' && d.stock_quantity !== undefined && parseInt(d.stock_quantity) <= 0));
+    const freeShip = $('#prodFreeShip');
+    if (freeShip) {
+      freeShip.hidden = !d.free_shipping;
+      freeShip.querySelector('[data-free-ship-text]').textContent = currentLang === 'ar' ? 'شحن مجاني لكل المحافظات' : 'Free shipping across Egypt';
+    }
     const stockBadge = $('#prodStockBadge');
     if (stockBadge) {
       if (isPreorder) {
@@ -1905,14 +1912,30 @@
     const mainBuyBtn = $('#pdpAddBagBtn');
     if (!stickyBar || !mainBuyBtn) return;
 
-    window.addEventListener('scroll', () => {
-      const rect = mainBuyBtn.getBoundingClientRect();
-      if (currentProduct && $('[data-product-state]').dataset.productState === 'ready' && rect.bottom < 60) {
-        stickyBar.classList.add('show');
-      } else {
-        stickyBar.classList.remove('show');
-      }
-    }, { passive: true });
+    // Show the bar whenever the main add-to-cart button is off screen (above or below),
+    // so shoppers on mobile always have a buy button in reach.
+    let mainVisible = true;
+    let footerVisible = false;
+    const sync = () => {
+      const ready = currentProduct && $('[data-product-state]')?.dataset.productState === 'ready';
+      const show = Boolean(ready && !mainVisible && !footerVisible);
+      stickyBar.classList.toggle('show', show);
+      document.documentElement.classList.toggle('has-sticky-buy', show);
+    };
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => { mainVisible = entry.isIntersecting; sync(); })
+        .observe(mainBuyBtn);
+      const footer = document.querySelector('footer');
+      if (footer) new IntersectionObserver(([entry]) => { footerVisible = entry.isIntersecting; sync(); })
+        .observe(footer);
+    } else {
+      window.addEventListener('scroll', () => {
+        const rect = mainBuyBtn.getBoundingClientRect();
+        mainVisible = rect.bottom > 0 && rect.top < window.innerHeight;
+        sync();
+      }, { passive: true });
+    }
+    stickyBar.syncVisibility = sync;
 
     $('#smAddBtn')?.addEventListener('click', () => {
       if (currentProduct) {

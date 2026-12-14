@@ -985,6 +985,7 @@ window.RoohAdminEN = {
  "متاح": "Available",
  "متاح في المتجر": "Available in the store",
  "متاح للبيع": "Available for sale",
+ "شحن مجاني (الطلب كله يتشحن ببلاش لو فيه العطر ده)": "Free shipping (the whole order ships free when it has this perfume)",
  "متاح للتقسيم": "Available for decants",
  "متصل": "Connected",
  "متصل الآن": "Online now",

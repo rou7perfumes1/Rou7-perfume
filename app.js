@@ -98,6 +98,10 @@
     checkout_forward_arrow: '←',
     checkout_loading_item: 'جاري تحميل العطر',
     checkout_bosta_shipping: 'الشحن',
+    checkout_free_shipping: 'مجاني 🎁',
+    checkout_offer_title: 'خصم ٥٪ على أول طلب',
+    checkout_offer_text: 'بكود',
+    checkout_offer_apply: 'طبّق الخصم',
     checkout_bosta_total: 'الإجمالي عند الاستلام',
     checkout_bosta_privacy: 'تُشارك بيانات التوصيل مع بوسطة لتنفيذ الشحنة.',
     checkout_whatsapp_consent: 'أوافق على مشاركة رقمي مع واتساب لاستلام تأكيد الطلب من رُوح.',
@@ -292,6 +296,10 @@
     checkout_forward_arrow: '→',
     checkout_loading_item: 'Loading fragrance',
     checkout_bosta_shipping: 'Shipping',
+    checkout_free_shipping: 'Free 🎁',
+    checkout_offer_title: '5% off your first order',
+    checkout_offer_text: 'with code',
+    checkout_offer_apply: 'Apply',
     checkout_bosta_total: 'Total due on delivery',
     checkout_bosta_privacy: 'Delivery details are shared with Bosta to fulfil your shipment.',
     checkout_whatsapp_consent: 'I agree to share my phone number with WhatsApp to receive an order confirmation from Rou7.',
@@ -2361,6 +2369,7 @@
       discount_badge:   p.discount_badge || meta.discount_badge || '',
       // A box's sealed count is checked by the database (its box size hides at zero), so pieces stay buyable.
       stock_quantity:   meta.product_type === 'box' ? '' : p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
+      free_shipping: meta.free_shipping === true,
       preorder_days: Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
       in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
       // same hidden-size filter as utils.js unpackProduct, so size indexes match computeProductPrice
@@ -3350,11 +3359,17 @@
     }
     const discount = appliedCoupon && appliedCoupon.subtotal === total ? appliedCoupon.discount : 0;
     $('#checkoutDiscountRow').hidden = !discount;
+    // The first-order offer stays in sight until a code is applied (the database still allows it once per phone).
+    let ordered = false;
+    try { ordered = Boolean(localStorage.getItem('rou7-ordered')); } catch (_) {}
+    const offer = $('#checkoutOffer');
+    if (offer) offer.hidden = Boolean(appliedCoupon) || ordered || total <= 0 || pendingProducts;
     $('#checkoutDiscountCode').textContent = discount ? appliedCoupon.code : '';
     $('#checkoutDiscount').textContent = discount ? `− ${money(discount)}` : '';
     $('#checkoutPageSubtotal').textContent = pendingProducts ? '—' : money(total);
     const fee = checkoutFee();
-    $('#checkoutBostaFee').textContent = fee === null ? '—' : money(fee);
+    $('#checkoutBostaFee').textContent = fee === null ? '—' : fee === 0 && cartShipsFree() ? I18N[currentLang].checkout_free_shipping : money(fee);
+    $('#checkoutBostaFee').classList.toggle('is-free', fee === 0 && cartShipsFree());
     $('#checkoutBostaTotal').textContent = pendingProducts || fee === null ? '—' : money(total - discount + fee);
     syncCheckoutSubmit();
     const rows = cart.map(row => {
@@ -3398,6 +3413,10 @@
     updateCart();
   }
 
+  $('#checkoutOfferApply')?.addEventListener('click', () => {
+    $('#checkoutCoupon').value = 'WELCOME5';
+    void applyCoupon('WELCOME5');
+  });
   $('#checkoutCouponApply')?.addEventListener('click', () => applyCoupon($('#checkoutCoupon').value));
   $('#checkoutCoupon')?.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
@@ -3408,7 +3427,16 @@
   // The fee of the chosen governorate, from the delivery directory; null until one is chosen.
   // Before a governorate is chosen, the one fee every governorate shares (so the total shows up front).
   let uniformCheckoutFee = null;
+  // A cart holding a free-shipping perfume ships free to every governorate (api/bosta.mjs applies the same rule).
+  function cartShipsFree() {
+    return cart.some(row => {
+      if (row.is_custom_box) return false;
+      const product = products.find(p => String(p.id) === String(row.id));
+      return Boolean(product && unpackProduct(product).free_shipping);
+    });
+  }
   function checkoutFee() {
+    if (cartShipsFree()) return 0;
     const option = $('#checkoutForm')?.elements.governorate?.selectedOptions[0];
     const fee = Number(option?.dataset.fee);
     if (option?.value && option.dataset.fee !== '' && Number.isFinite(fee)) return fee;

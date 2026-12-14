@@ -194,3 +194,11 @@ test('box products: one whole-box row first, pieces may have no price, product_t
     form: { name: 'عطر', category: 'unisex', in_stock: true, product_type: 'perfume' } }).notes);
   assert.equal(back.product_type, undefined);
 });
+
+test('free shipping is saved as a true flag and removed when unticked', () => {
+  const sizes = [{ size: '100 مل', price: '2650', sale_price: '', weight_g: '' }];
+  const flag = (notes, v) => JSON.parse(buildProductPayload({ notes, implicitSizes: false, sizes, form: { name: 'ع', category: 'men', free_shipping: v } }).notes).free_shipping;
+  assert.equal(flag({}, true), true);
+  assert.equal(flag({ free_shipping: true }, false), undefined);
+  assert.equal(flag({ free_shipping: true }, undefined), true);
+});

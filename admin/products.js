@@ -105,6 +105,10 @@
       const days = num(form.preorder_days);
       if (Number.isInteger(days) && days >= 1 && days <= 90) next.preorder_days = days; else delete next.preorder_days;
     }
+    // Free shipping: the whole order ships free when it holds this perfume (api/bosta.mjs, app.js).
+    if (form.free_shipping !== undefined) {
+      if (form.free_shipping === true) next.free_shipping = true; else delete next.free_shipping;
+    }
     if (form.stock_quantity !== undefined) {
       if (num(form.stock_quantity) === null) delete next.stock_quantity; else next.stock_quantity = num(form.stock_quantity);
     }
@@ -496,6 +500,7 @@
     const families = noteFamilies(notes);
     const familyPanel = familyPicker(families);
     const inStock = h('input', { type: 'checkbox', checked: product ? product.in_stock !== false : true });
+    const freeShipping = h('input', { type: 'checkbox', checked: notes.free_shipping === true });
 
     // Photos, description and notes, with "fill from a link".
     const images = Array.isArray(notes.images) && notes.images.length ? notes.images.filter(Boolean).map(String) : [];
@@ -772,6 +777,7 @@
           field('الاسم بالعربي', nameInput), field('الاسم بالإنجليزي', latinInput), field('البراند', brandSelect), field('المورد', supplierSelect),
           field('لمين', genderSelect), field('التركيز', concSelect)),
         h('label', { class: 'check' }, inStock, 'متاح للبيع'),
+        h('label', { class: 'check' }, freeShipping, 'شحن مجاني (الطلب كله يتشحن ببلاش لو فيه العطر ده)'),
       ),
       fold('media', 'الصور والوصف', false, mediaPanel),
       fold('families', 'العائلات العطرية', false, familyPanel),
@@ -812,6 +818,7 @@
             ? (preorderOn || (num(stockChanged ? stockInput.value : current.notes.stock_quantity) ?? 1) > 0)
             : (inStockChanged ? inStock.checked : current.in_stock),
           preorder_days: preorderInput.value,
+          free_shipping: freeShipping.checked,
           concentration: concSelect.value, families, costs, product_type: typeSelect.value, stock_quantity: stockChanged ? stockInput.value : undefined,
           brand: brandSelect.value === initialBrand ? undefined : (brand?.name_en || ''),
           images: [...images], desc: descInput.value,

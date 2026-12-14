@@ -16,7 +16,7 @@ const checkoutInput = {
   items: [{ product_id: 'item-1', qty: 2 }],
 };
 
-function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 }, whatsapp = false, rates = [] } = {}) {
+function fixture({ admin = true, key = 'fake-bosta-key', failure = false, rejection, rejectionMessage = 'private upstream details', quote = { priceBeforeVat: 50, priceAfterVat: 57 }, whatsapp = false, rates = [], catalog = [{ id: 'item-1', notes: '{}' }] } = {}) {
   const calls = [];
   let checkoutOrderCreated = false;
   const order = {
@@ -30,6 +30,7 @@ function fixture({ admin = true, key = 'fake-bosta-key', failure = false, reject
     calls.push({ url, method: init.method, body, headers: init.headers });
     if (url.pathname.endsWith('/is_rooh_admin')) return Response.json(admin);
     if (url.pathname === '/rest/v1/shipping_rates') return Response.json(rates);
+    if (url.pathname.endsWith('/rpc/get_public_catalog')) return Response.json(catalog);
     if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
     if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
       if (checkoutOrderCreated) return Response.json({ order_number: order.order_number, trackingNumber: order.bosta_tracking_number, total: order.total });
@@ -305,6 +306,7 @@ test('checkout-place forwards verified non-admin customer JWT to rooh_begin_bost
       }
       if (/\/rooh_bosta_(?:checkout_status|quote_limit)$/.test(url.pathname)) return Response.json(true);
       if (url.pathname === '/rest/v1/shipping_rates') return Response.json([]);
+      if (url.pathname.endsWith('/rpc/get_public_catalog')) return Response.json([]);
       if (url.pathname.endsWith('/rooh_begin_bosta_checkout')) {
         if (!body.p_order) return Response.json(null);
         if (rejectBeginOnceWith401 && !rejectedBeginOnce) {
@@ -465,4 +467,22 @@ test('a pre-ordered item is confirmed without a Bosta shipment, left for the adm
   assert.equal(deliveries().length, 0);
   assert.equal(order.bosta_state, null);
   assert.ok(calls.some(call => call.url.pathname.endsWith('/rooh_finish_bosta_checkout') && call.body.p_result.bosta_state === null));
+});
+
+test('a free-shipping perfume in the cart ships the whole order free and rejects the city fee', async () => {
+  const catalog = [{ id: 'item-1', notes: JSON.stringify({ free_shipping: true }) }];
+  const stale = fixture({ catalog });
+  assert.deepEqual(await stale.run(checkoutInput, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 0 } });
+  assert.equal(stale.deliveries().length, 0);
+
+  const service = fixture({ catalog });
+  const result = await service.run({ ...checkoutInput, fee: 0 }, '');
+  assert.equal(result.status, 200);
+  const begin = service.calls.find(call => call.url.pathname.endsWith('/rooh_begin_bosta_checkout') && call.body.p_order);
+  assert.equal(begin.body.p_order.fee, 0);
+});
+
+test('a perfume without the flag keeps the governorate fee', async () => {
+  const service = fixture({ catalog: [{ id: 'item-1', notes: JSON.stringify({ free_shipping: 'yes' }) }, { id: 'other', notes: JSON.stringify({ free_shipping: true }) }] });
+  assert.deepEqual(await service.run({ ...checkoutInput, fee: 0 }, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 100 } });
 });

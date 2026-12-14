@@ -1114,3 +1114,34 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
 }
 
 #trackingModal { transition-property: opacity; }
+
+/* First-order offer and free shipping in the checkout summary. */
+#checkoutBostaFee.is-free { color: #2f7a4a; font-weight: 700; }
+.checkout-offer {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-block: .25rem 1rem;
+  padding: .75rem .875rem;
+  border: 1.5px dashed #b0894f;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(212, 175, 105, .16), rgba(212, 175, 105, .04));
+}
+.checkout-offer[hidden] { display: none; }
+.checkout-offer-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  background: #b0894f;
+  color: #fff;
+  font-weight: 800;
+  font-size: 1rem;
+}
+.checkout-offer-copy { display: grid; gap: .125rem; min-inline-size: 0; flex: 1; }
+.checkout-offer-copy strong { font-size: .95rem; }
+.checkout-offer-copy small { font-size: .8rem; opacity: .8; }
+.checkout-offer-copy bdi { font-weight: 700; letter-spacing: .04em; }
+.checkout-offer-apply { flex: none; padding: .55rem .9rem; font-size: .85rem; white-space: nowrap; }
