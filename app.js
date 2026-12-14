@@ -41,11 +41,9 @@
   // ── Bilingual / i18n Translations ─────────────────────────────────────────
   const I18N = {
     ar: {
+      ...window.Rou7StoreLayout?.translationDefaults?.('ar', 'home'),
       site_title: 'رُوح | Rou7 Perfume — عطر يلامس أعماقك',
       site_desc: 'رُوح | Rou7 Perfume — اكتشف عطرك، واترك أثراً لا يُنسى.',
-      nav_home: 'الرئيسية',
-      nav_collection: 'تسوق العطور',
-      nav_story: 'حكايتنا',
       nav_tracking: 'تتبع طلبك',
       nav_contact: 'تواصل معنا',
       search_placeholder: 'ابحث عن عطرك المفضل…',
@@ -69,17 +67,13 @@
       val_3: 'صُنع بحب في مصر',
       val_4: 'هدية تحكي عنك',
       val_custom: 'لو في عطر مش موجود ومحتاجه نقدر نوفّره لك',
-      cp_title: 'لو في عطر مش موجود ومحتاجه… <em>نقدر نوفّره لك</em>',
-      cp_desc: 'بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفّرها لك فوراً بأفضل سعر، وأصلية مضمونة ١٠٠٪.',
       cp_feat_1: 'نوفر لك أي عطر أصلي غير متوفر بالمتجر',
       cp_feat_2: 'ضمان أعلى ثبات وجودة وأفضل سعر فوري',
       cp_feat_3: 'شحن سريع وتغليف فاخر حتى باب بيتك',
-      cp_cta: 'اطلب توفير عطرك عبر واتساب',
       cp_consult_note: 'رد وتأكيد فوري على مدار الساعة',
       nav_custom: 'طلب توفير عطر',
       mood_nature_playing: 'همس الطبيعة: شغال 🍃',
       mood_nature_paused: 'همس الطبيعة',
-      coll_title: 'كل <em>العطور</em>',
       coll_all_link: 'تسوّق الآن',
       brands_view_all: 'عرض الكل',
       brands_all: 'كل البراندات',
@@ -89,7 +83,6 @@
       filter_all: 'الكل',
       filter_women: 'نسائي',
       filter_men: 'رجالي',
-      nav_policies: 'سياسات المتجر',
     preview_notice: 'معاينة خاصة. التغييرات لسه ما اتنشرتش.',
     preview_expired: 'المعاينة انتهت. افتح معاينة جديدة من المحرّر.',
     preview_back: 'الرجوع للمحرّر',
@@ -124,8 +117,6 @@
       quick_add: 'أضف إلى السلة',
       variant_choose_size: 'اختار الحجم',
       no_results: 'ملقيناش عطرك… جرّب كلمة تانية.',
-      story_title: 'العطر لغةٌ<br>تسبق <em>الكلام</em>',
-      story_text: 'بدأت حكايتنا من إيمان بسيط: لكل شخص رائحة تشبه روحه. نمزج نفحات مختارة بعناية لنصنع عطوراً صادقة، قريبة منك، وتترك أثراً جميلاً أينما ذهبت.',
       story_signature: 'مع كل الحب، <span>فريق رُوح</span>',
       story_link: 'اكتشف فلسفة رُوح',
       spotlight_badge_default: 'عطر اليوم المميز',
@@ -136,17 +127,11 @@
       hero_badge: 'عطر الواجهة الرئيسي · تحفة رُوح',
       hero_explore: 'استكشف العطر',
       hero_add: '+ أضف إلى السلة',
-      quote_text: '“بعض الحكايات لا تُروى… <em>بل تُشمّ.</em>”',
-      quote_caption: 'رُوح · عطر يلامس أعماقك',
-      news_title: 'خلي <em>حكايتك تكمل</em>',
-      news_text: 'اشترك لتصلك أخبار مجموعاتنا الجديدة ولمسات صغيرة من عالم العطور.',
       news_label: 'بريدك الإلكتروني',
       news_placeholder: 'name@example.com',
       news_disclaimer: 'بالاشتراك، أنت توافق على استقبال رسائل رُوح.',
-      footer_tagline: 'عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.',
       footer_rights: '© ٢٠٢٦ رُوح | Rou7 Perfume. جميع الحقوق محفوظة.',
       footer_made: 'صُنع بحب في مصر',
-      checkout_title: 'بيانات <em>التوصيل</em>',
       checkout_order_total: 'إجمالي طلبك:',
       checkout_name_label: 'الاسم بالكامل',
       checkout_name_ph: 'اسمك',
@@ -235,11 +220,9 @@
       mab_desc_active: 'نعرض لك العطور المختارة بعناية لترافق هذا الشعور',
     },
     en: {
+      ...window.Rou7StoreLayout?.translationDefaults?.('en', 'home'),
       site_title: 'Rou7 Perfume — A Scent Touching Your Depths',
       site_desc: 'Rou7 Perfume — Discover your fragrance, leave an unforgettable trace.',
-      nav_home: 'Home',
-      nav_collection: 'Shop Fragrances',
-      nav_story: 'Our Story',
       nav_tracking: 'Track Order',
       nav_contact: 'Contact Us',
       search_placeholder: 'Search your favorite fragrance…',
@@ -263,17 +246,13 @@
       val_3: 'Crafted with love in Egypt',
       val_4: 'A gift that speaks of you',
       val_custom: 'Looking for a scent not listed? We can provide it for you',
-      cp_title: 'Can’t find your favorite perfume? <em>We can provide it for you</em>',
-      cp_desc: 'Searching for a specific fragrance (designer, niche, or rare) not listed in our store? Message us on WhatsApp with its name or photo and we will source it for you at the best price with 100% authenticity guaranteed.',
       cp_feat_1: 'We source any authentic perfume not listed',
       cp_feat_2: 'Guaranteed highest longevity & best instant price',
       cp_feat_3: 'Express shipping & luxury royal packaging',
-      cp_cta: 'Request Your Perfume on WhatsApp',
       cp_consult_note: 'Instant 24/7 response & inquiry confirmation',
       nav_custom: 'Request a Scent',
       mood_nature_playing: 'Nature Sounds: On 🍃',
       mood_nature_paused: 'Nature Sounds',
-      coll_title: 'All <em>Fragrances</em>',
       coll_all_link: 'Shop now',
       brands_view_all: 'View all',
       brands_all: 'All Brands',
@@ -283,7 +262,6 @@
       filter_all: 'All',
       filter_women: 'For Her',
       filter_men: 'For Him',
-      nav_policies: 'Store policies',
     preview_notice: 'Private preview. Changes are still a draft.',
     preview_expired: 'This preview has expired. Open a new preview from the editor.',
     preview_back: 'Back to the editor',
@@ -318,8 +296,6 @@
       quick_add: 'Add to bag',
       variant_choose_size: 'Choose size',
       no_results: 'No fragrance found… Try another search.',
-      story_title: 'Fragrance is a language<br>before <em>words</em>',
-      story_text: 'Our story began with a simple belief: everyone has a scent that mirrors their soul. We blend carefully chosen notes to craft authentic, intimate perfumes that leave a memorable trace wherever you go.',
       story_signature: 'With all love, <span>Rou7 Team</span>',
       story_link: 'Discover Rou7 Philosophy',
       spotlight_badge_default: 'Scent of the Day',
@@ -330,17 +306,11 @@
       hero_badge: 'Signature Masterpiece · Featured Fragrance',
       hero_explore: 'Explore Scent',
       hero_add: '+ Add to Bag',
-      quote_text: '“Some stories aren\'t told… <em>they are smelled.</em>”',
-      quote_caption: 'Rou7 · A Scent Touching Your Depths',
-      news_title: 'Let your story <em>unfold</em>',
-      news_text: 'Subscribe to receive our latest collections and subtle touches from the world of fragrance.',
       news_label: 'Your Email Address',
       news_placeholder: 'name@example.com',
       news_disclaimer: 'By subscribing, you agree to receive letters from Rou7.',
-      footer_tagline: 'A scent that touches your depths.<br>A fragrance like you, a memory that lasts.',
       footer_rights: '© 2026 Rou7 Perfume. All rights reserved.',
       footer_made: 'Crafted with love in Egypt',
-      checkout_title: 'Delivery <em>Details</em>',
       checkout_order_total: 'Order total:',
       checkout_name_label: 'Full Name',
       checkout_name_ph: 'Your Name',
@@ -961,7 +931,7 @@
         const ovT = getHomeText('story', 'title');
         headingEl.innerHTML = ovT
           ? formatHomeText(ovT)
-          : (currentLang === 'ar'
+          : I18N[currentLang].story_title || (currentLang === 'ar'
             ? `العطر لغةٌ<br>تسبق <em>الكلام</em>`
             : `Fragrance is a language<br>before <em>words</em>`);
       }
@@ -977,8 +947,9 @@
         if (ovD) {
           descEl.textContent = ovD;
         } else {
-          const localized = window.PerfumeI18n ? window.PerfumeI18n.getLocalizedProduct(target, currentLang) : null;
-          descEl.textContent = (localized && localized.desc) ? localized.desc : (currentLang === 'ar' ? 'عطر فاخر صُنع بعناية ليعكس حضورك المتميز ويترك أثراً لا يُنسى في كل لحظة.' : 'An exquisite fragrance meticulously blended to reflect your unique presence and leave an indelible impression.');
+          descEl.textContent = storeLayout?.spotlightCopy?.('text', currentLang, data, target)
+            || window.PerfumeI18n?.getLocalizedProduct(target, currentLang)?.desc
+            || I18N[currentLang].story_text;
         }
       }
     }

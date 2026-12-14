@@ -36,3 +36,37 @@ test('heroChanges switches only the products whose hero state differs from the p
   assert.deepEqual(heroChanges(products, [2, 3]), [{ id: 1, is_featured: false }, { id: 2, is_featured: true }, { id: 3, is_featured: true }]);
   assert.deepEqual(heroChanges(products, ['1']), []);
 });
+
+test('store copy provides bilingual text for every built-in field and page-specific footer', () => {
+  const { readFileSync } = require('node:fs');
+  const { runInNewContext } = require('node:vm');
+  const window = { RoohConstants: { DELIVERY_TERMS: {
+    ar: { fee: 'التوصيل', timing: 'المواعيد', payment: 'الدفع' },
+    en: { fee: 'Delivery fee', timing: 'Delivery timing', payment: 'Payment' },
+  } } };
+  runInNewContext(readFileSync(require.resolve('../store-layout.js'), 'utf8'), {
+    window, location: { search: '' }, URLSearchParams,
+  });
+  const layout = window.Rou7StoreLayout;
+  for (const [pageId, page] of Object.entries(layout.pages)) {
+    for (const section of page.sections) {
+      for (const field of section.fields) {
+        for (const lang of ['ar', 'en']) {
+          assert.ok(layout.defaultText(section.id, field, lang), `${pageId}/${section.id}/${field.key}_${lang}`);
+        }
+      }
+    }
+  }
+  for (const lang of ['ar', 'en']) {
+    for (const key of Object.keys(layout.sharedFields)) assert.ok(layout.sharedDefault(key, lang));
+  }
+  assert.equal(layout.sharedDefault('nav_home', 'ar'), 'الرئيسية');
+  assert.equal(layout.sharedDefault('nav_home', 'en'), 'Home');
+  assert.equal(layout.sharedDefault('footer_tagline', 'en', 'home'),
+    'A scent that touches your depths.\nA fragrance like you, a memory that lasts.');
+  assert.equal(layout.sharedDefault('footer_tagline', 'en', 'product'),
+    'In every note a story, in every trace a memory.\nA scent crafted to resemble you.');
+  const blanks = layout.normalize({ shared: { footer_tagline_ar: '' } });
+  assert.equal(blanks.shared.footer_tagline_ar, '');
+  assert.equal(blanks.pages.home.sections.collection.title_en, '');
+});
