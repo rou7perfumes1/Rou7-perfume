@@ -1914,27 +1914,29 @@
 
     // Show the bar whenever the main add-to-cart button is off screen (above or below),
     // so shoppers on mobile always have a buy button in reach.
-    let mainVisible = true;
-    let footerVisible = false;
+    // Measured on scroll and resize (not IntersectionObserver, which some embedded browsers never fire).
+    const footer = document.querySelector('footer');
+    const onScreen = el => {
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    };
     const sync = () => {
       const ready = currentProduct && $('[data-product-state]')?.dataset.productState === 'ready';
-      const show = Boolean(ready && !mainVisible && !footerVisible);
+      const show = Boolean(ready && !onScreen(mainBuyBtn) && !onScreen(footer));
       stickyBar.classList.toggle('show', show);
       document.documentElement.classList.toggle('has-sticky-buy', show);
     };
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(([entry]) => { mainVisible = entry.isIntersecting; sync(); })
-        .observe(mainBuyBtn);
-      const footer = document.querySelector('footer');
-      if (footer) new IntersectionObserver(([entry]) => { footerVisible = entry.isIntersecting; sync(); })
-        .observe(footer);
-    } else {
-      window.addEventListener('scroll', () => {
-        const rect = mainBuyBtn.getBoundingClientRect();
-        mainVisible = rect.bottom > 0 && rect.top < window.innerHeight;
-        sync();
-      }, { passive: true });
-    }
+    let queued = false;
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; sync(); });
+      setTimeout(() => { if (queued) { queued = false; sync(); } }, 120);
+    };
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue, { passive: true });
+    window.addEventListener('load', queue);
     stickyBar.syncVisibility = sync;
 
     $('#smAddBtn')?.addEventListener('click', () => {
