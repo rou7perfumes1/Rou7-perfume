@@ -102,6 +102,7 @@
     checkout_offer_title: 'خصم ٥٪ على أول طلب',
     checkout_offer_text: 'بكود',
     checkout_offer_apply: 'طبّق الخصم',
+    checkout_offers_consent: 'ابعتولي العروض الجديدة على واتساب أو SMS',
     checkout_bosta_total: 'الإجمالي عند الاستلام',
     checkout_bosta_privacy: 'تُشارك بيانات التوصيل مع بوسطة لتنفيذ الشحنة.',
     checkout_whatsapp_consent: 'أوافق على مشاركة رقمي مع واتساب لاستلام تأكيد الطلب من رُوح.',
@@ -300,6 +301,7 @@
     checkout_offer_title: '5% off your first order',
     checkout_offer_text: 'with code',
     checkout_offer_apply: 'Apply',
+    checkout_offers_consent: 'Send me new offers on WhatsApp or SMS',
     checkout_bosta_total: 'Total due on delivery',
     checkout_bosta_privacy: 'Delivery details are shared with Bosta to fulfil your shipment.',
     checkout_whatsapp_consent: 'I agree to share my phone number with WhatsApp to receive an order confirmation from Rou7.',
@@ -3364,6 +3366,8 @@
     try { ordered = Boolean(localStorage.getItem('rou7-ordered')); } catch (_) {}
     const offer = $('#checkoutOffer');
     if (offer) offer.hidden = Boolean(appliedCoupon) || ordered || total <= 0 || pendingProducts;
+    const offersConsent = $('#checkoutOffersConsent');
+    if (offersConsent) offersConsent.hidden = !(discount && appliedCoupon.code === 'WELCOME5');
     $('#checkoutDiscountCode').textContent = discount ? appliedCoupon.code : '';
     $('#checkoutDiscount').textContent = discount ? `− ${money(discount)}` : '';
     $('#checkoutPageSubtotal').textContent = pendingProducts ? '—' : money(total);
@@ -4176,6 +4180,18 @@
       items: orderItems.length ? orderItems : cart,
       customer: { phone: validated.phone, name: validated.customer_name },
     });
+
+    // A first-order discount taken at checkout joins the offers list like the welcome popup does
+    // (offers only with the ticked consent). A number already on the list is left as it is.
+    const offersPhone = window.RoohWelcomeOffer?.normalizePhone(validated.phone);
+    if (appliedCoupon?.code === 'WELCOME5' && offersPhone) {
+      const offersOptIn = form.elements.offersOptIn?.checked === true;
+      supaFetch('newsletter', {
+        method: 'POST',
+        body: { phone: offersPhone, offers_consent: offersOptIn, source: '/checkout' },
+        returnRepresentation: false,
+      }).catch(() => {});
+    }
 
     try {
       // An order ends the welcome offer on this browser; its code is used up once the order went through.
