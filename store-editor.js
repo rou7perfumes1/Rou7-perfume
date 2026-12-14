@@ -64,14 +64,31 @@
       notify();
     }
 
-    function editField(f, settings, lang) {
+    const isOverride = (value, original) => Boolean(value.trim() && value.trim() !== original.trim());
+
+    function textControl({ group, key, name, lang, saved, original, rows, limit }) {
+      const id = `store-editor-${group}-${key}`;
+      const value = escape(saved.trim() || original);
+      const attrs = `id="${id}" data-editor-${group}="${key}" data-editor-default="${escape(original)}"
+        dir="${lang === 'ar' ? 'rtl' : 'ltr'}" lang="${lang}" maxlength="${limit}"`;
+      return `<div class="store-editor-text-control">
+        <label for="${id}"><span>${escape(label(name))} · ${lang === 'ar' ? 'عربي' : 'English'}</span></label>
+        ${rows ? `<textarea rows="${rows}" ${attrs}>\n${value}</textarea>` : `<input type="text" ${attrs} value="${value}">`}
+        <button type="button" class="store-editor-restore" data-editor-action="restore" aria-controls="${id}" ${isOverride(saved, original) ? '' : 'hidden'}>
+          ↺ ${translate('رجّع النص الأصلي', 'Restore original text')}
+        </button>
+      </div>`;
+    }
+
+    function editField(def, f, settings, lang) {
       const key = f.key + '_' + lang;
-      const value = escape(settings[key]);
-      const hint = escape(f.defaults ? model.local(f.defaults, lang) : translate('النص الحالي', 'Current page text'));
-      const attrs = `data-editor-field="${key}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}" lang="${lang}" maxlength="${f.multiline ? 4000 : 180}" placeholder="${hint}"`;
-      return `<label><span>${escape(label(f.label))} · ${lang === 'ar' ? 'عربي' : 'English'}</span>
-        ${f.multiline ? `<textarea rows="4" ${attrs}>${value}</textarea>` : `<input type="text" ${attrs} value="${value}">`}
-      </label>`;
+      const original = model.defaultText(def.id, f, lang, options.config, options.spotlightProduct);
+      const saved = settings[key];
+      return textControl({
+        group: 'field', key, name: f.label, lang, saved, original,
+        rows: f.multiline ? 4 : original.includes('\n') || saved.includes('\n') ? 2 : 0,
+        limit: f.multiline ? 4000 : 180
+      });
     }
 
     function row(def, index) {
@@ -135,7 +152,7 @@
             ${def.id === 'story' ? `<p>${translate('النص المخصّص في العروض له الأولوية عند تفعيل عطر اليوم.', 'Active Spotlight & Offers copy takes priority here.')}</p>` : ''}
             ${def.required ? '' : `<label class="editor-visibility"><input type="checkbox" data-editor-visible ${item.visible ? 'checked' : ''}> ${translate('إظهار هذا القسم', 'Show this section')}</label>`}
             ${def.fields.length
-              ? def.fields.map(f => `<div class="store-editor-field-pair">${editField(f, item, 'ar')}${editField(f, item, 'en')}</div>`).join('')
+              ? def.fields.map(f => `<div class="store-editor-field-pair">${editField(def, f, item, 'ar')}${editField(def, f, item, 'en')}</div>`).join('')
               : `<p>${translate('محتوى القسم يُعرض تلقائيًا من بيانات المتجر.', 'This section uses the store’s existing data.')}</p>`}
             ${state.extras.includes(selected) ? `<button class="editor-button editor-remove" type="button" data-editor-action="remove">${translate('إزالة القسم النصي', 'Remove text section')}</button>` : ''}
           </div>
@@ -151,13 +168,11 @@
           <summary>${translate('روابط المتجر والتذييل', 'Store links and footer')}</summary>
           <div class="store-editor-shared-fields">
             ${Object.entries(model.sharedFields).map(([key, name]) => `<div class="store-editor-field-pair">
-              ${['ar', 'en'].map(lang => {
-                const field = `${key}_${lang}`;
-                return `<label><span>${escape(label(name))} · ${lang === 'ar' ? 'عربي' : 'English'}</span>
-                  <input type="text" data-editor-shared="${field}" maxlength="${key === 'footer_tagline' ? 320 : 50}"
-                    lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}" value="${escape(draft.shared[field])}">
-                </label>`;
-              }).join('')}
+              ${['ar', 'en'].map(lang => textControl({
+                group: 'shared', key: `${key}_${lang}`, name, lang, saved: draft.shared[`${key}_${lang}`],
+                original: model.sharedDefault(key, lang, activePage),
+                rows: key === 'footer_tagline' ? 3 : 0, limit: key === 'footer_tagline' ? 320 : 50
+              })).join('')}
             </div>`).join('')}
           </div>
         </details>
@@ -228,6 +243,13 @@
       const action = control.dataset.editorAction;
       const id = control.closest('[data-editor-row]')?.dataset.editorRow;
       if (action === 'publish') { publish(); return; }
+      if (action === 'restore') {
+        const input = control.parentElement.querySelector('[data-editor-default]');
+        input.value = input.dataset.editorDefault;
+        input.focus();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
       if (action === 'select') {
         selected = id;
         render();
@@ -258,11 +280,21 @@
 
     root.addEventListener('input', event => {
       const input = event.target;
-      if (input.hasAttribute('data-editor-field')) page().sections[selected][input.dataset.editorField] = input.value;
-      else if (input.hasAttribute('data-editor-color')) draft.theme[input.dataset.editorColor] = input.value;
-      else if (input.hasAttribute('data-editor-shared')) draft.shared[input.dataset.editorShared] = input.value;
-      else return;
+      if (input.hasAttribute('data-editor-default')) {
+        const changed = isOverride(input.value, input.dataset.editorDefault);
+        const value = changed ? input.value : '';
+        if (input.hasAttribute('data-editor-field')) page().sections[selected][input.dataset.editorField] = value;
+        else draft.shared[input.dataset.editorShared] = value;
+        input.parentElement.querySelector('.store-editor-restore').hidden = !changed;
+      } else if (input.hasAttribute('data-editor-color')) {
+        draft.theme[input.dataset.editorColor] = input.value;
+      } else return;
       recordChange();
+    });
+
+    root.addEventListener('focusout', event => {
+      const input = event.target;
+      if (input.hasAttribute('data-editor-default') && !input.value.trim()) input.value = input.dataset.editorDefault;
     });
 
     root.addEventListener('change', event => {

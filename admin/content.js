@@ -170,14 +170,16 @@
   register({
     id: 'content', title: 'محتوى المتجر', icon: '✎',
     async render(page) {
-      const [data, [firstProduct], lastPublish, heroProducts] = await Promise.all([
+      const [data, lastPublish, heroProducts, publicProducts] = await Promise.all([
         loadAnnouncements(),
-        api('products?select=id&name=not.like.__system_*&in_stock=is.true&limit=1'),
         api('admin_activity?select=created_at,email&target=eq.products&label=eq.__system_announcements__&order=created_at.desc&limit=1').then(r => r[0]).catch(() => null),
         api('products?select=id,name,image_url,in_stock,is_featured&name=not.like.__system_*&order=sort_order.asc.nullslast,created_at.desc'),
+        api('rpc/get_public_catalog', { method: 'POST', body: { p_in_stock_only: true } }).catch(() => []),
       ]);
       page.append(h('div', { class: 'page-head' }, h('h1', {}, 'محتوى المتجر')), barPanel(data), heroPanel(heroProducts));
       if (!model() || !root.Rou7StoreEditor) return;
+      const catalog = Array.isArray(publicProducts) ? publicProducts : [];
+      const firstProduct = catalog[0] || heroProducts.find(product => product.in_stock);
 
       const checks = h('section', { class: 'panel glass stack' }, h('h2', {}, 'قبل ما تنشر'));
       const checksBody = h('div', { class: 'stack' });
@@ -228,8 +230,9 @@
       };
 
       root.Rou7StoreEditor.mount(editorRoot, {
-        language: () => 'ar',
+        language: () => root.RoohAdminLang || 'ar',
         config: data,
+        spotlightProduct: model().spotlightProduct(catalog, data),
         productId: () => firstProduct?.id || '',
         storeUrl,
         onChange(next) {

@@ -130,6 +130,33 @@
     nav_policies: ['رابط السياسات', 'Policies link'],
     footer_tagline: ['وصف المتجر في التذييل', 'Footer tagline']
   };
+  // The storefront and the editor use the same translations for editable copy.
+  const translatedCopy = {
+    cp_title: ['لو في عطر مش موجود ومحتاجه… <em>نقدر نوفّره لك</em>', 'Can’t find your favorite perfume? <em>We can provide it for you</em>'],
+    cp_desc: ['بتدور على عطر معين (ماركة عالمية، نيش، أو نادر) ومش لاقيه في متجرنا؟ ابعتلنا اسمه أو صورته على واتساب وهنوفّرها لك فوراً بأفضل سعر، وأصلية مضمونة ١٠٠٪.', 'Searching for a specific fragrance (designer, niche, or rare) not listed in our store? Message us on WhatsApp with its name or photo and we will source it for you at the best price with 100% authenticity guaranteed.'],
+    cp_cta: ['اطلب توفير عطرك عبر واتساب', 'Request Your Perfume on WhatsApp'],
+    coll_title: ['كل <em>العطور</em>', 'All <em>Fragrances</em>'],
+    story_title: ['العطر لغةٌ<br>تسبق <em>الكلام</em>', 'Fragrance is a language<br>before <em>words</em>'],
+    story_text: ['بدأت حكايتنا من إيمان بسيط: لكل شخص رائحة تشبه روحه. نمزج نفحات مختارة بعناية لنصنع عطوراً صادقة، قريبة منك، وتترك أثراً جميلاً أينما ذهبت.', 'Our story began with a simple belief: everyone has a scent that mirrors their soul. We blend carefully chosen notes to craft authentic, intimate perfumes that leave a memorable trace wherever you go.'],
+    quote_text: ['“بعض الحكايات لا تُروى… <em>بل تُشمّ.</em>”', '“Some stories aren\'t told… <em>they are smelled.</em>”'],
+    quote_caption: ['رُوح · عطر يلامس أعماقك', 'Rou7 · A Scent Touching Your Depths'],
+    news_title: ['خلي <em>حكايتك تكمل</em>', 'Let your story <em>unfold</em>'],
+    news_text: ['اشترك لتصلك أخبار مجموعاتنا الجديدة ولمسات صغيرة من عالم العطور.', 'Subscribe to receive our latest collections and subtle touches from the world of fragrance.'],
+    checkout_title: ['بيانات <em>التوصيل</em>', 'Delivery <em>Details</em>'],
+    analysis_heading: ['البصمة العطرية <em>والهرم العطري</em>', 'Scent DNA <em>& Fragrance Pyramid</em>'],
+    reviews_heading: ['تقييمات <em>العملاء</em>', 'Customer <em>Reviews</em>'],
+    related_heading: ['عطور أخرى <em>قد تلامس روحك</em>', 'Other Fragrances <em>You Might Love</em>'],
+    nav_home: ['الرئيسية', 'Home'],
+    nav_collection: ['تسوق العطور', 'Shop Fragrances'],
+    nav_story: ['حكايتنا', 'Our Story'],
+    nav_policies: ['سياسات المتجر', 'Store policies'],
+    footer_tagline: ['عطر يلامس أعماقك.<br>رائحة تُشبهك، وذكرى تبقى.', 'A scent that touches your depths.<br>A fragrance like you, a memory that lasts.']
+  };
+  const productFooterEn = 'In every note a story, in every trace a memory.<br>A scent crafted to resemble you.';
+  const headingTranslations = {
+    'checkout-delivery': 'checkout_title', 'product-notes': 'analysis_heading',
+    'product-reviews': 'reviews_heading', 'product-related': 'related_heading'
+  };
   const previewKey = 'rooh-layout-preview:';
   const previewQuery = new URLSearchParams(location.search);
   const extraSection = id => section(id, ['قسم نصي', 'Text section'], [
@@ -138,6 +165,50 @@
   const isExtra = id => typeof id === 'string' && /^text-[a-z0-9-]{1,40}$/.test(id);
   const local = (pair, lang) => pair[lang === 'en' ? 1 : 0];
   const toText = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+
+  function translationText(key, lang, page) {
+    if (key === 'footer_tagline' && page === 'product' && lang === 'en') return productFooterEn;
+    return translatedCopy[key] ? local(translatedCopy[key], lang) : '';
+  }
+
+  function translationDefaults(lang, page) {
+    return Object.fromEntries(Object.keys(translatedCopy).map(key => [key, translationText(key, lang, page)]));
+  }
+
+  const editableCopy = (html, multiline) => html.replace(/<\/?em>/g, '*').replace(/<br>/g, multiline ? '\n' : ' ');
+
+  function spotlightProduct(products, config) {
+    const available = products.filter(product => product.in_stock !== false &&
+      !['__system_announcements__', '__system_brands__', '__system_orders_meta__'].includes(product.name));
+    const preferred = window.RoohUtils?.resolveSpotlightTargetId(products, config) || config.spotlight_perfume_id;
+    return available.find(product => String(product.id) === String(preferred)) || available[0];
+  }
+
+  function spotlightCopy(key, lang, config, product) {
+    const i18n = window.PerfumeI18n;
+    if (key === 'title') {
+      if (config.spotlight_active !== false && config.spotlight_title) return config.spotlight_title;
+      return editableCopy(translationText('story_title', lang), true);
+    }
+    if (config.spotlight_active !== false && config.spotlight_desc) {
+      const name = lang === 'en' ? product?.latin || product?.name : product?.name;
+      return i18n?.translateDesc(config.spotlight_desc, lang, product?.id, name) || config.spotlight_desc;
+    }
+    if (!product) return translationText('story_text', lang);
+    return i18n?.getLocalizedProduct(product, lang)?.desc || local([
+      'عطر فاخر صُنع بعناية ليعكس حضورك المتميز ويترك أثراً لا يُنسى في كل لحظة.',
+      'An exquisite fragrance meticulously blended to reflect your unique presence and leave an indelible impression.'
+    ], lang);
+  }
+
+  function defaultText(sectionId, f, lang, config = {}, product) {
+    if (f.defaults) return local(f.defaults, lang);
+    if (sectionId === 'story') return spotlightCopy(f.key, lang, config, product);
+    const key = /data-i18n(?:-html)?="([a-z_]+)"/.exec(f.selector)?.[1] || headingTranslations[sectionId];
+    return editableCopy(translationText(key, lang), f.multiline);
+  }
+
+  const sharedDefault = (key, lang, page) => editableCopy(translationText(key, lang, page), key === 'footer_tagline');
 
   function definitions(page, state) {
     return [...pages[page].sections, ...(state?.extras || []).map(extraSection)];
@@ -261,8 +332,9 @@
     const current = element.innerHTML;
     const base = old && old.lang === lang && old.applied === current ? old.base : current;
     if (value && element.matches('[data-i18n-html], #storyHeading')) {
-      const parts = value.trim().split(/(\*[^*]+\*)/);
+      const parts = value.trim().split(/(\*[^*\n]+\*|\r?\n)/);
       element.replaceChildren(...parts.map(part => {
+        if (part === '\n' || part === '\r\n') return document.createElement('br');
         if (!part.startsWith('*') || !part.endsWith('*') || part.length < 3) return part;
         const emphasis = document.createElement('em');
         emphasis.textContent = part.slice(1, -1);
@@ -364,5 +436,5 @@
     if (page !== 'home' && page !== 'product') document.title = `${local(pages[page].label, lang)} · Rou7 Perfume`;
   }
 
-  window.Rou7StoreLayout = { pages, themeFields, themeDefaults, sharedFields, definitions, normalize, currentPage, href, local, preview, createPreview, previewHref, saveVisualDraft, apply, previewKey };
+  window.Rou7StoreLayout = { pages, themeFields, themeDefaults, sharedFields, defaultText, sharedDefault, translationDefaults, spotlightProduct, spotlightCopy, definitions, normalize, currentPage, href, local, preview, createPreview, previewHref, saveVisualDraft, apply, previewKey };
 })();
