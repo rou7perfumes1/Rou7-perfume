@@ -197,6 +197,23 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     if (!result.ok || !Array.isArray(result.data)) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
     return result.data;
   }
+  // True when any cart line is a perfume whose catalog notes carry free_shipping: true.
+  async function shipsFree(items) {
+    if (!Array.isArray(items)) return false;
+    const ids = new Set(items.filter(item => item && item.is_custom_box !== true).map(item => String(item.product_id ?? '')));
+    if (!ids.size) return false;
+    const result = await database(anonAuthorization, 'rpc/get_public_catalog', { method: 'POST', body: { p_in_stock_only: false } });
+    if (!result.ok || !Array.isArray(result.data)) throw new RequestError(503, 'SHIPPING_STORE_UNAVAILABLE');
+    return result.data.some(product => {
+      if (!ids.has(String(product?.id ?? ''))) return false;
+      try {
+        const meta = typeof product.notes === 'string' ? JSON.parse(product.notes) : product.notes;
+        return meta?.free_shipping === true;
+      } catch (_) {
+        return false;
+      }
+    });
+  }
   const checkoutSecret = key => createHmac('sha256', key).update('rou7-bosta-checkout-v1').digest('hex');
   // Bosta sends this back in the Authorization header of every status webhook; derived, so no extra env var.
   const webhookSecret = key => createHmac('sha256', key).update('rou7-bosta-webhook-v1').digest('hex');
@@ -283,12 +300,14 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
       throw new RequestError(429, 'RATE_LIMITED');
     }
     // After the retry lookup: an order already placed is returned even if its city was turned off since.
-    const fee = await cityFeeOrFail(id(input.cityId));
+    const cityFeeValue = await cityFeeOrFail(id(input.cityId));
 
     const subtotal = input.subtotal;
     if (typeof subtotal !== 'number' || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 30000) throw new RequestError(422, 'INVALID_COD');
     const subtotalCents = Math.round(subtotal * 100);
-    if (subtotalCents + fee * 100 > 3000000) throw new RequestError(422, 'INVALID_COD');
+    if (subtotalCents + cityFeeValue * 100 > 3000000) throw new RequestError(422, 'INVALID_COD');
+    // A perfume flagged free_shipping in the admin makes the whole order ship free (app.js cartShipsFree).
+    const fee = (await shipsFree(input.items)) ? 0 : cityFeeValue;
     if (fee !== input.fee) throw new RequestError(409, 'CHECKOUT_FEE_CHANGED', { fee });
 
     const name = text(input.name);

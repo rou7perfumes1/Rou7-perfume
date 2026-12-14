@@ -253,6 +253,7 @@ function unpackProduct(p) {
     discount_badge:   p.discount_badge || meta.discount_badge || '',
     // A box's sealed count is checked by the database (its box size hides at zero), so pieces stay buyable.
     stock_quantity:   meta.product_type === 'box' ? '' : p.stock_quantity !== undefined && p.stock_quantity !== null ? p.stock_quantity : (meta.stock_quantity !== undefined && meta.stock_quantity !== null ? meta.stock_quantity : ''),
+    free_shipping: meta.free_shipping === true,
     preorder_days:    Number.isInteger(Number(meta.preorder_days)) && Number(meta.preorder_days) >= 1 ? Number(meta.preorder_days) : 0,
     in_solar_system:  Boolean(p.in_solar_system !== undefined ? p.in_solar_system : meta.in_solar_system),
     images:           Array.isArray(p.images) && p.images.length ? p.images : (Array.isArray(meta.images) && meta.images.length ? meta.images : (p.image_url ? [p.image_url] : [])),
