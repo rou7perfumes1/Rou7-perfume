@@ -83,6 +83,12 @@
         ])
       ]
     },
+    reviews: {
+      label: ['آراء العملاء', 'Reviews'], templates: [['شبكة الصور', 'Photo grid'], ['شريط أفقي', 'Scrolling rail']],
+      sections: [
+        section('customer-reviews', ['صور وآراء العملاء', 'Customer photos and reviews'], [], true)
+      ]
+    },
     policies: {
       label: ['سياسات المتجر', 'Policies'], templates: [['دليل بسيط', 'Reading guide'], ['بطاقات', 'Policy cards']],
       sections: [
@@ -263,7 +269,7 @@
     if (window.RoohUtils?.storePageFromLocation) return window.RoohUtils.storePageFromLocation(location.pathname, location.search);
     if (location.pathname.endsWith('/product.html') || location.pathname.startsWith('/perfume/')) return 'product';
     const page = location.pathname.replace(/^\/|\/$/g, '') || new URLSearchParams(location.search).get('page');
-    return ['shop', 'brands', 'about', 'policies', 'checkout'].includes(page) ? page : 'home';
+    return ['shop', 'brands', 'about', 'reviews', 'policies', 'checkout'].includes(page) ? page : 'home';
   }
 
   // Clean store addresses: "/", "/shop", "/perfume/<id>" (the product page sends an id link on to its name).
@@ -302,7 +308,7 @@
   function previewHref(url, activePreview) {
     if (activePreview?.mode !== 'preview') return url;
     const target = new URL(url, location.href);
-    const storefrontPaths = ['/', '/index.html', '/product.html', '/shop', '/brands', '/about', '/policies', '/checkout'];
+    const storefrontPaths = ['/', '/index.html', '/product.html', '/shop', '/brands', '/about', '/reviews', '/policies', '/checkout'];
     if (target.origin !== location.origin || !(storefrontPaths.includes(target.pathname) || target.pathname.startsWith('/perfume/'))) return url;
     target.searchParams.set('layout-preview', activePreview.token);
     return target.href;

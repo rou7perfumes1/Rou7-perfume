@@ -764,7 +764,7 @@ function parseOrderItems(items) {
 // Clean store URLs: /perfume/<slug> and /shop, /brands, ...
 // ──────────────────────────────────────────────
 const STORE_ORIGIN = 'https://rou7-perfumes.vercel.app';
-const STORE_SECTION_PAGES = ['shop', 'brands', 'about', 'policies', 'checkout'];
+const STORE_SECTION_PAGES = ['shop', 'brands', 'about', 'reviews', 'policies', 'checkout'];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // "Brazilian Tobacco 100 Ml | IBRAQ" -> "brazilian-tobacco-100-ml". Empty when the name has no Latin letters or digits.

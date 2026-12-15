@@ -107,7 +107,7 @@ const server = createServer(async (req, res) => {
   let path = decodeURIComponent(url.pathname);
   // The clean store addresses that vercel.json rewrites (the product page finds its perfume from the address itself).
   if (/^\/perfume\/[^/]+\/?$/.test(path)) path = '/product.html';
-  if (/^\/(shop|brands|about|policies|checkout)\/?$/.test(path)) path = '/index.html';
+  if (/^\/(shop|brands|about|reviews|policies|checkout)\/?$/.test(path)) path = '/index.html';
   if (path === '/admin') path = '/admin/';
   if (path.endsWith('/')) path += 'index.html';
   if (!extname(path)) path += '.html';
