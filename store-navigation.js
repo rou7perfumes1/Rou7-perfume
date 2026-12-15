@@ -15,6 +15,7 @@
     ['bestsellers', 'الأكثر مبيعًا', 'Best Sellers', shop + '?sort=bestsellers#collection'],
     ['brands', 'البراندات', 'Brands', '/brands'],
     ['products', 'كل المنتجات', 'All Products', shop + '#collection'],
+    ['reviews', 'آراء العملاء', 'Customer reviews', 'index.html#customerReviews'],
     ['about', 'من نحن', 'About us', '/about'],
   ];
   const shortcuts = [

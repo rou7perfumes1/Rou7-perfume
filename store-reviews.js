@@ -150,7 +150,30 @@
       return card;
     }));
     section.toggleAttribute('data-empty', !reviews.length);
+    // Menu links to this rail only make sense while it shows something.
+    for (const a of document.querySelectorAll('a[href$="#customerReviews"]')) a.hidden = !reviews.length;
   }
+  // Sections above the rail size themselves only as they come into view, so one jump lands short.
+  // Scroll, then line up again after they settle. Also used when another page links here, since the rail renders late.
+  let jumped = false;
+  function goToRail() {
+    const section = document.querySelector('#customerReviews');
+    if (!section || !section.getClientRects().length) return false;
+    const align = () => section.scrollIntoView({ block: 'start' });
+    align();
+    setTimeout(align, 700);
+    setTimeout(align, 1400);
+    return true;
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href$="#customerReviews"]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const section = document.querySelector('#customerReviews');
+    if (!section || !section.getClientRects().length) return; // not on this page: let the link load the homepage
+    e.preventDefault();
+    history.replaceState(null, '', '#customerReviews');
+    goToRail();
+  });
   async function loadRail() {
     if (!document.querySelector('[data-store-section="customer-reviews"]')) return;
     try {
@@ -163,6 +186,7 @@
       reviews = (Array.isArray(data) ? data : []).filter(r => Array.isArray(r.media) && r.media.some(m => m && m.path));
     } catch (_) { reviews = []; }
     renderRail();
+    if (!jumped && location.hash === '#customerReviews') jumped = goToRail();
   }
 
   new MutationObserver(renderRail).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
