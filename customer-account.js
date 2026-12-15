@@ -176,7 +176,18 @@
     pushEnabled: false,
   };
 
-  let activeTab = initialHashTab || 'messages';
+  // A tab asked for in the link (/account.html#orders from "write a review") survives the sign-in round trip,
+  // which comes back without the hash.
+  let rememberedTab = '';
+  try {
+    if (initialHashTab) sessionStorage.setItem('rooh-account-tab', JSON.stringify({ tab: initialHashTab, at: Date.now() }));
+    else {
+      const saved = JSON.parse(sessionStorage.getItem('rooh-account-tab') || 'null');
+      if (saved && Date.now() - saved.at < 15 * 60 * 1000) rememberedTab = String(saved.tab || '');
+      sessionStorage.removeItem('rooh-account-tab');
+    }
+  } catch {}
+  let activeTab = initialHashTab || (VALID_TABS.has(rememberedTab) ? rememberedTab : '') || 'messages';
   let activeMessageFilter = 'all';
   let messages = [];
   let orders = [];
