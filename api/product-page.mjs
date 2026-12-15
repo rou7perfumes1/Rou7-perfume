@@ -37,6 +37,11 @@ function jsonForScript(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+function isoDay(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+}
+
 function absoluteImage(raw) {
   const cleaned = sanitizeMediaUrl(raw, '');
   if (!cleaned) return DEFAULT_IMAGE;
@@ -51,7 +56,7 @@ function absoluteImage(raw) {
  * Title, description, canonical URL, social tags and Product JSON-LD of one perfume,
  * written into product.html so that search engines and link previews read them without JavaScript.
  */
-export function renderProductHead(html, { product, catalog, campaignData = null }) {
+export function renderProductHead(html, { product, catalog, campaignData = null, reviews = null }) {
   const d = unpackProduct(product);
   const nameAr = plainText(product.name, 120);
   const nameEn = plainText(product.latin, 120);
@@ -83,7 +88,35 @@ export function renderProductHead(html, { product, catalog, campaignData = null 
       price: String(Number(pricing.price || 0)),
       availability: preorder ? 'https://schema.org/PreOrder' : outOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
       url,
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@type': 'Organization', name: 'رُوح | Rou7 Perfume' },
     },
+  };
+  // Star ratings in Google come only from the store's own approved reviews, quoted word for word.
+  const reviewCount = Number(reviews?.count) || 0;
+  const ratingValue = Number(reviews?.average);
+  if (reviewCount > 0 && ratingValue > 0) {
+    ld.aggregateRating = { '@type': 'AggregateRating', ratingValue: String(ratingValue), reviewCount: String(reviewCount), bestRating: '5', worstRating: '1' };
+    const quoted = (Array.isArray(reviews.reviews) ? reviews.reviews : [])
+      .filter(r => Number(r?.rating) >= 1 && String(r?.body ?? '').trim())
+      .slice(0, 5)
+      .map(r => ({
+        '@type': 'Review',
+        author: { '@type': 'Person', name: plainText(r.author_name, 80) || 'عميل رُوح' },
+        reviewRating: { '@type': 'Rating', ratingValue: String(Number(r.rating)), bestRating: '5', worstRating: '1' },
+        reviewBody: String(r.body).trim().slice(0, 1000),
+        ...(isoDay(r.created_at) ? { datePublished: isoDay(r.created_at) } : {}),
+      }));
+    if (quoted.length) ld.review = quoted;
+  }
+  const breadcrumbs = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: `${STORE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'تسوّق العطور', item: `${STORE_URL}/shop` },
+      { '@type': 'ListItem', position: 3, name: displayName, item: url },
+    ],
   };
 
   const e = htmlEscape;
@@ -98,7 +131,9 @@ export function renderProductHead(html, { product, catalog, campaignData = null 
     .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${e(title)}">`)
     .replace(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${e(description)}">`)
     .replace(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${e(image)}">`)
-    .replace(/<script id="productJsonLd" type="application\/ld\+json">[\s\S]*?<\/script>/, `<script id="productJsonLd" type="application/ld+json">${jsonForScript(ld)}</script>`);
+    .replace(/<script id="productJsonLd" type="application\/ld\+json">[\s\S]*?<\/script>/, `<script id="productJsonLd" type="application/ld+json">${jsonForScript(ld)}</script>`)
+    .replace(/<h1 class="prod-main-title" id="prodMainTitle">[^<]*<\/h1>/, `<h1 class="prod-main-title" id="prodMainTitle">${e(nameAr || nameEn || displayName)}</h1>`)
+    .replace('</head>', `  <script id="breadcrumbJsonLd" type="application/ld+json">${jsonForScript(breadcrumbs)}</script>\n</head>`);
 }
 
 function markNotFound(html) {
@@ -165,7 +200,11 @@ export function createProductPageHandler({
       return send(res, 301, { Location: `${target.pathname}${target.search}`, 'Cache-Control': PAGE_CACHE_CONTROL }, '', headOnly);
     }
 
-    const html = renderProductHead(template, { product, catalog, campaignData });
+    let reviews = null;
+    try {
+      reviews = await client.callRpc('get_product_reviews', { p_product_id: product.id });
+    } catch { /* the page is still served, without star ratings */ }
+    const html = renderProductHead(template, { product, catalog, campaignData, reviews });
     return send(res, 200, htmlHeaders(PAGE_CACHE_CONTROL), html, headOnly);
   };
 }

@@ -23,7 +23,8 @@
   "rewrites": [
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/perfume/:slug", "destination": "/api/product-page?slug=:slug" },
-    { "source": "/:page(shop|brands|about|policies|checkout)", "destination": "/index.html" },
+    { "source": "/:page(shop|brands|about|policies)", "destination": "/api/store-page?page=:page" },
+    { "source": "/checkout", "destination": "/index.html" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
     { "source": "/catalog-image/:id.jpg", "destination": "/api/meta-catalog?image=:id" }
@@ -34,6 +35,9 @@
     },
     "api/product-page.mjs": {
       "includeFiles": "product.html"
+    },
+    "api/store-page.mjs": {
+      "includeFiles": "index.html"
     }
   },
   "headers": [
@@ -68,6 +72,12 @@
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co; connect-src 'self' https://qnqawxaktgbxewhwiikr.supabase.co wss://qnqawxaktgbxewhwiikr.supabase.co https://api.microlink.io https://r.jina.ai; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
         }
+      ]
+    },
+    {
+      "source": "/checkout",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, follow" }
       ]
     },
     {
