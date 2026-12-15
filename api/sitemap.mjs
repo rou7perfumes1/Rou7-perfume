@@ -1,14 +1,22 @@
 import { STORE_URL } from '../server/meta-config.mjs';
 import { createPublicCatalogClient } from '../server/public-catalog.mjs';
+import constants from '../constants.js';
 import utils from '../utils.js';
 
 const { productPath, sanitizeMediaUrl } = utils;
 
-// Absolute URL of a perfume photo for the image sitemap, or '' when it has none.
+// Photos the store hosts itself (site assets or its Supabase storage) go in the image sitemap;
+// photos linked from other sites are left out, so Google does not credit them to the store.
+const OWN_IMAGE_ORIGINS = new Set([new URL(STORE_URL).origin, new URL(constants.SUPABASE_URL).origin]);
+
+// Absolute URL of a perfume photo for the image sitemap, or '' when it has none or it is hosted elsewhere.
 function imageUrl(raw) {
   const cleaned = sanitizeMediaUrl(raw, '');
   if (!cleaned) return '';
-  try { return new URL(cleaned, `${STORE_URL}/`).href; } catch { return ''; }
+  try {
+    const url = new URL(cleaned, `${STORE_URL}/`);
+    return OWN_IMAGE_ORIGINS.has(url.origin) ? url.href : '';
+  } catch { return ''; }
 }
 
 const SITEMAP_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';

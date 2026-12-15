@@ -209,6 +209,8 @@ test('renderProductHead replaces every SEO tag product.html carries', () => {
 
 test('sitemap lists the clean sections and one /perfume/ URL per perfume', async () => {
   const xml = buildSitemapXml(CATALOG);
+  const linked = buildSitemapXml([{ ...SPANISH, image_url: 'https://fimgs.net/mdimg/perfume-thumbs/x.webp' }]);
+  assert.doesNotMatch(linked, /fimgs\.net|image:image>/);
   assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9" xmlns:image="http:\/\/www\.google\.com\/schemas\/sitemap-image\/1\.1">/);
   for (const loc of ['/', '/shop', '/brands', '/about', '/policies', '/perfume/spanish-tobacco', '/perfume/spanish-tobacco-f0000000', '/perfume/frankel-beach-afternoon-by-assaf', `/perfume/${ARABIC_ONLY.id}`]) {
     assert.ok(xml.includes(`<loc>https://rou7-perfumes.vercel.app${loc}</loc>`), loc);
