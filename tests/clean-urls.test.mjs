@@ -52,6 +52,7 @@ test('store sections read from clean paths and from old ?page= links', () => {
   assert.equal(utils.storePageFromLocation('/shop', '?category=men'), 'shop');
   assert.equal(utils.storePageFromLocation('/brands/', ''), 'brands');
   assert.equal(utils.storePageFromLocation('/index.html', '?page=policies'), 'policies');
+  assert.equal(utils.storePageFromLocation('/reviews', ''), 'reviews');
   assert.equal(utils.storePageFromLocation('/index.html', '?page=evil'), 'home');
   assert.equal(utils.storePageFromLocation('/perfume/spanish-tobacco', ''), 'product');
   assert.equal(utils.storePageFromLocation('/product.html', '?id=1'), 'product');
@@ -183,7 +184,7 @@ test('vercel.json sends old links permanently to the clean addresses', () => {
     const redirect = vercel.redirects.find(r => r.source === source);
     assert.equal(redirect.destination, '/:page');
     assert.equal(redirect.permanent, true);
-    assert.match(redirect.has[0].value, /\(\?<page>shop\|brands\|about\|policies\|checkout\)/);
+    assert.match(redirect.has[0].value, /\(\?<page>shop\|brands\|about\|reviews\|policies\|checkout\)/);
   }
 });
 

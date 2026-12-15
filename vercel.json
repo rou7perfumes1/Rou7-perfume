@@ -9,13 +9,13 @@
     },
     {
       "source": "/index.html",
-      "has": [{ "type": "query", "key": "page", "value": "(?<page>shop|brands|about|policies|checkout)" }],
+      "has": [{ "type": "query", "key": "page", "value": "(?<page>shop|brands|about|reviews|policies|checkout)" }],
       "destination": "/:page",
       "permanent": true
     },
     {
       "source": "/",
-      "has": [{ "type": "query", "key": "page", "value": "(?<page>shop|brands|about|policies|checkout)" }],
+      "has": [{ "type": "query", "key": "page", "value": "(?<page>shop|brands|about|reviews|policies|checkout)" }],
       "destination": "/:page",
       "permanent": true
     }
@@ -23,7 +23,7 @@
   "rewrites": [
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/perfume/:slug", "destination": "/api/product-page?slug=:slug" },
-    { "source": "/:page(shop|brands|about|policies|checkout)", "destination": "/index.html" },
+    { "source": "/:page(shop|brands|about|reviews|policies|checkout)", "destination": "/index.html" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
     { "source": "/catalog-image/:id.jpg", "destination": "/api/meta-catalog?image=:id" }

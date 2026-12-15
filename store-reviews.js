@@ -6,9 +6,9 @@
   const BUCKET = `${SUPABASE_URL}/storage/v1/object/public/review-media/`;
   const TEXT = {
     ar: { title: 'آراء <em>عملائنا</em>', sub: 'رسايل وصور بعتها عملاء رُوح بعد ما الأوردر وصلهم', open: 'افتح الصورة', video: 'فيديو', shot: 'رسالة من عميل',
-      close: 'إغلاق', prev: 'السابق', next: 'التالي', of: (i, n) => `${i} من ${n}` },
+      close: 'إغلاق', prev: 'السابق', next: 'التالي', of: (i, n) => `${i} من ${n}`, empty: 'لسه مفيش آراء منشورة.' },
     en: { title: 'What our <em>customers say</em>', sub: 'Messages and photos Rou7 customers sent after their order arrived', open: 'Open photo', video: 'Video', shot: 'A message from a customer',
-      close: 'Close', prev: 'Previous', next: 'Next', of: (i, n) => `${i} of ${n}` },
+      close: 'Close', prev: 'Previous', next: 'Next', of: (i, n) => `${i} of ${n}`, empty: 'No reviews yet.' },
   };
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
   const t = () => TEXT[lang()];
@@ -150,6 +150,9 @@
       return card;
     }));
     section.toggleAttribute('data-empty', !reviews.length);
+    // Menu links to the reviews page only make sense while it shows something.
+    for (const a of document.querySelectorAll('a[href="/reviews"]')) a.hidden = !reviews.length;
+    if (!reviews.length) section.querySelector('#customerReviewsRail').replaceChildren(el('p', 'store-reviews-empty', tx.empty));
   }
   async function loadRail() {
     if (!document.querySelector('[data-store-section="customer-reviews"]')) return;

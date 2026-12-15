@@ -1,5 +1,17 @@
 /* Customer reviews with photos and video: homepage rail, product page thumbnails, full-screen viewer. */
 .customer-reviews[data-empty] { display: none !important; }
+/* The reviews page: the same section, as a wrapping grid, and it stays visible (with a note) when there is nothing yet. */
+body[data-store-page="reviews"] .customer-reviews[data-empty]:not([hidden]) { display: block !important; }
+body[data-store-page="reviews"] .customer-reviews { min-height: 60vh; padding-top: clamp(28px, 5vw, 64px); }
+body[data-store-page="reviews"] .customer-reviews h2 { font-size: clamp(38px, 5vw, 56px); }
+body[data-store-page="reviews"] .customer-reviews .section-heading { margin-bottom: 24px; }
+body[data-store-page="reviews"][data-store-template="default"] .store-reviews-rail {
+  grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); overflow: visible; scroll-snap-type: none;
+}
+@media (max-width: 600px) {
+  body[data-store-page="reviews"][data-store-template="default"] .store-reviews-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+.store-reviews-empty { margin: 0; color: var(--muted); font-size: 15px; }
 .customer-reviews .section-heading p { margin: 8px 0 0; color: var(--ink); font-size: 14px; }
 .store-reviews-rail {
   display: grid; align-items: start; grid-auto-flow: column; grid-auto-columns: clamp(210px, 22vw, 270px); gap: 16px;
