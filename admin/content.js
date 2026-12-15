@@ -67,7 +67,7 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, register, route, loadAnnouncements, saveAnnouncements, dateTime, imageUrl } = root.RoohAdmin;
+  const { h, api, toast, register, route, loadAnnouncements, saveAnnouncements, dateTime, imageUrl, uploadImage } = root.RoohAdmin;
 
   // The perfumes that rotate in the home page hero (products.is_featured, read by utils.js resolveHeroProducts).
   // None picked: the store shows the first perfume in the product order.
@@ -235,6 +235,7 @@
         spotlightProduct: model().spotlightProduct(catalog, data),
         productId: () => firstProduct?.id || '',
         storeUrl,
+        uploadImage: file => uploadImage(file, 'content'),
         onChange(next) {
           state = next;
           checksBody.replaceChildren(...checksView(state, lastPublish));

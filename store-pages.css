@@ -444,6 +444,56 @@ html[dir="rtl"] .hstage-arrow-btn svg {
   object-fit: contain;
 }
 
+/* Section photos the admin can swap or hide (store-layout.js setImage). */
+[data-store-image][hidden] {
+  display: none !important;
+}
+
+.store-page-intro.store-about-intro.no-image {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.store-about-image[data-custom] img {
+  width: 100%;
+  height: 100%;
+  max-block-size: 26rem;
+  border-radius: inherit;
+}
+
+[data-store-image][data-fit="cover"] {
+  overflow: hidden;
+}
+
+[data-store-image][data-fit="cover"] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.store-text-block:has(> .store-section-image:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .72fr);
+  align-items: center;
+  gap: clamp(1rem, 4vw, 3.5rem);
+}
+
+.store-section-image {
+  min-inline-size: 0;
+  margin: 0;
+  block-size: clamp(14rem, 26vw, 22rem);
+  display: block;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, .45);
+}
+
+.store-section-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
 [data-store-page="about"][data-store-template="alternate"] .store-about-intro {
   grid-template-columns: minmax(0, 1fr);
   text-align: center;
@@ -1003,6 +1053,16 @@ html[dir="rtl"] #checkoutDelivery #checkoutForm input[type="tel"] {
   .store-about-image img {
     width: 82%;
     height: 9rem;
+  }
+
+  .store-about-image[data-custom] img {
+    width: 100%;
+    height: 100%;
+    max-block-size: 12rem;
+  }
+
+  .store-text-block:has(> .store-section-image:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .store-about-intro .button {
