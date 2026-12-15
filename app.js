@@ -1254,7 +1254,12 @@
           applyAnnouncements(data);
         }
       })
-      .catch(err => console.warn('Announcements fetch error:', err));
+      .catch(err => console.warn('Announcements fetch error:', err))
+      // No saved settings came back: still show the page's sections, in their default order.
+      .then(() => {
+        const root = document.documentElement;
+        if (typeof root?.hasAttribute === 'function' && root.hasAttribute('data-store-booting')) applyStoreLayout();
+      });
   }
 
   function loadBrands() {
@@ -1405,6 +1410,8 @@
   }
 
   loadAnnouncements(true);
+  // First visit (nothing cached): other pages show their sections now; home waits for the saved order.
+  if (!currentAnnouncements && storePage !== 'home') applyStoreLayout();
   loadBrands();
   loadCategories();
   initStoryParallax();

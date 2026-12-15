@@ -444,6 +444,11 @@ html[dir="rtl"] .hstage-arrow-btn svg {
   object-fit: contain;
 }
 
+/* Until store-layout.js has picked and ordered this page's sections (loader.js sets the flag). */
+html[data-store-booting] [data-store-main] {
+  visibility: hidden;
+}
+
 /* Section photos the admin can swap or hide (store-layout.js setImage). */
 [data-store-image][hidden] {
   display: none !important;
