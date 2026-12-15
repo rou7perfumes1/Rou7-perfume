@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import utils from '../utils.js';
 import { createProductPageHandler, renderProductHead } from '../api/product-page.mjs';
 import { buildSitemapXml, createSitemapHandler } from '../api/sitemap.mjs';
+import { createStorePageHandler, renderStorePageHead } from '../api/store-page.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRODUCT_HTML = fs.readFileSync(path.join(ROOT_DIR, 'product.html'), 'utf8');
@@ -61,15 +62,18 @@ test('store sections read from clean paths and from old ?page= links', () => {
   assert.equal(utils.productSlugFromPath('/perfume/a/b'), '');
 });
 
-function fakeSupabase({ catalog = CATALOG, fail = false } = {}) {
+function fakeSupabase({ catalog = CATALOG, fail = false, reviews = null, reviewsFail = false } = {}) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     const name = String(url).split('/rpc/')[1];
     calls.push(name);
     if (fail) return { ok: false, status: 503, body: null };
+    if (name === 'get_product_reviews' && reviewsFail) return { ok: false, status: 500, body: null };
     const body = name === 'get_public_catalog'
       ? [{ id: 'x', name: '__system_brands__' }, ...catalog]
-      : { found: true, data: {} };
+      : name === 'get_product_reviews'
+        ? (reviews || { count: 0, average: null, reviews: [] })
+        : { found: true, data: {} };
     assert.equal(JSON.parse(options.body) !== null, true);
     return { ok: true, status: 200, json: async () => body };
   };
@@ -111,6 +115,56 @@ test('/perfume/<slug> serves product.html with that perfume\'s title, canonical 
   assert.equal(ld.description, 'تبغ <دافئ> وفانيليا');
   // "<" inside the JSON-LD is escaped, so a product text can never close the script tag.
   assert.doesNotMatch(res.body.match(/<script id="productJsonLd"[^>]*>([\s\S]*?)<\/script>/)[1], /</);
+});
+
+test('product pages carry star ratings from approved reviews word for word, a breadcrumb and a server-written h1', async () => {
+  const reviews = { count: 2, average: 4.5, reviews: [
+    { author_name: 'منى', rating: 5, body: 'ريحته تجنن وثابت طول اليوم', created_at: '2026-12-10T09:00:00Z', verified: true },
+    { author_name: 'أحمد', rating: 4, body: 'حلو جداً', created_at: '2026-12-09T09:00:00Z', verified: true },
+  ] };
+  const res = await requestProductPage('/api/product-page?slug=spanish-tobacco', { reviews });
+  const ld = JSON.parse(res.body.match(/<script id="productJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(ld.aggregateRating, { '@type': 'AggregateRating', ratingValue: '4.5', reviewCount: '2', bestRating: '5', worstRating: '1' });
+  assert.equal(ld.review.length, 2);
+  assert.equal(ld.review[0].reviewBody, 'ريحته تجنن وثابت طول اليوم');
+  assert.equal(ld.review[0].author.name, 'منى');
+  assert.equal(ld.review[0].datePublished, '2026-12-10');
+  assert.equal(ld.offers.itemCondition, 'https://schema.org/NewCondition');
+  const crumbs = JSON.parse(res.body.match(/<script id="breadcrumbJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(crumbs.itemListElement.map(i => i.item), ['https://rou7-perfumes.vercel.app/', 'https://rou7-perfumes.vercel.app/shop', 'https://rou7-perfumes.vercel.app/perfume/spanish-tobacco']);
+  assert.match(res.body, /<h1 class="prod-main-title" id="prodMainTitle">سبانش توباكو<\/h1>/);
+
+  const none = await requestProductPage('/api/product-page?slug=spanish-tobacco');
+  assert.doesNotMatch(none.body, /aggregateRating/);
+  const down = await requestProductPage('/api/product-page?slug=spanish-tobacco', { reviewsFail: true });
+  assert.equal(down.statusCode, 200);
+  assert.doesNotMatch(down.body, /aggregateRating/);
+});
+
+test('store sections get their own search title, description and canonical from the server', async () => {
+  const INDEX_HTML = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const handler = createStorePageHandler({ rootDir: ROOT_DIR });
+  for (const page of ['shop', 'brands', 'about', 'policies']) {
+    const res = fakeResponse();
+    await handler({ method: 'GET', url: `/api/store-page?page=${page}&brand=x` }, res);
+    assert.equal(res.statusCode, 200);
+    const seo = utils.storePageSeo(page, 'ar');
+    assert.ok(res.body.includes(`<title>${seo.title}</title>`), page);
+    assert.ok(res.body.includes(`<meta name="description" content="${seo.description}">`), page);
+    assert.ok(res.body.includes(`<link rel="canonical" id="canonicalLink" href="https://rou7-perfumes.vercel.app/${page}">`), page);
+    assert.ok(res.body.includes(`<meta property="og:url" content="https://rou7-perfumes.vercel.app/${page}">`), page);
+  }
+  const home = fakeResponse();
+  await handler({ method: 'GET', url: '/api/store-page?page=checkout' }, home);
+  assert.equal(home.body, INDEX_HTML);
+  assert.equal(renderStorePageHead(INDEX_HTML, 'product'), INDEX_HTML);
+  const homeSeo = utils.storePageSeo('home');
+  assert.ok(INDEX_HTML.includes(`<title>${homeSeo.title}</title>`));
+  assert.ok(INDEX_HTML.includes(`<meta name="description" content="${homeSeo.description}">`));
+  assert.equal(utils.storePageSeo('checkout'), null);
+  assert.match(utils.storePageSeo('shop', 'en').title, /Rou7/);
+  const storeLd = JSON.parse(INDEX_HTML.match(/<script id="storeJsonLd" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(storeLd['@graph'].map(n => n['@type']), ['OnlineStore', 'WebSite']);
 });
 
 test('old id links and changed slugs move permanently to the current slug, keeping tracking params', async () => {
@@ -155,12 +209,15 @@ test('renderProductHead replaces every SEO tag product.html carries', () => {
 
 test('sitemap lists the clean sections and one /perfume/ URL per perfume', async () => {
   const xml = buildSitemapXml(CATALOG);
-  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  const linked = buildSitemapXml([{ ...SPANISH, image_url: 'https://fimgs.net/mdimg/perfume-thumbs/x.webp' }]);
+  assert.doesNotMatch(linked, /fimgs\.net|image:image>/);
+  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9" xmlns:image="http:\/\/www\.google\.com\/schemas\/sitemap-image\/1\.1">/);
   for (const loc of ['/', '/shop', '/brands', '/about', '/policies', '/perfume/spanish-tobacco', '/perfume/spanish-tobacco-f0000000', '/perfume/frankel-beach-afternoon-by-assaf', `/perfume/${ARABIC_ONLY.id}`]) {
     assert.ok(xml.includes(`<loc>https://rou7-perfumes.vercel.app${loc}</loc>`), loc);
   }
   assert.doesNotMatch(xml, /product\.html|page=|checkout/);
   assert.match(xml, /<lastmod>2026-12-01<\/lastmod>/);
+  assert.match(xml, /<image:image><image:loc>https:\/\/qnqawxaktgbxewhwiikr\.supabase\.co\/storage\/v1\/object\/public\/p\/spanish\.png<\/image:loc><\/image:image>/);
 
   const res = fakeResponse();
   await createSitemapHandler({ fetchImpl: fakeSupabase().fetchImpl })({ method: 'GET', url: '/api/sitemap' }, res);

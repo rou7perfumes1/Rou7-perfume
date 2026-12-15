@@ -592,7 +592,12 @@
 
     const ldEl = $('#productJsonLd');
     if (ldEl) {
+      // Keep what the server wrote (sku, star ratings, reviews) and refresh only what can change on this page.
+      let serverLd = {};
+      try { serverLd = JSON.parse(ldEl.textContent || '{}') || {}; } catch (_) { serverLd = {}; }
+      const keepServer = serverLd.sku === String(p.id);
       ldEl.textContent = JSON.stringify({
+        ...(keepServer ? serverLd : {}),
         '@context': 'https://schema.org',
         '@type': 'Product',
         name: prodName,
@@ -600,6 +605,7 @@
         description,
         brand: { '@type': 'Brand', name: String(brandName || 'رُوح').trim() },
         offers: {
+          ...(keepServer && serverLd.offers ? serverLd.offers : {}),
           '@type': 'Offer',
           priceCurrency: 'EGP',
           price: String(Number(priceVal || 0)),

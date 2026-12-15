@@ -844,6 +844,54 @@ function storePagePath(page) {
   return STORE_SECTION_PAGES.includes(page) ? `/${page}` : '/';
 }
 
+// Search titles and descriptions of the store sections, in Arabic and English.
+// Written for the words shoppers type into Google ("عطور أصلية", "تقسيمات عطور", "مصر").
+const STORE_PAGE_SEO = {
+  home: {
+    title: { ar: 'رُوح Rou7 | متجر عطور أصلية في مصر — تقسيمات وزجاجات كاملة', en: 'Rou7 Perfume | Original Perfumes in Egypt — Decants & Full Bottles' },
+    description: {
+      ar: 'متجر رُوح للعطور الأصلية في مصر: عطور عالمية وعربية ونيش، تقسيمات وزجاجات كاملة، الدفع عند الاستلام وتوصيل لكل المحافظات خلال ٢–٣ أيام عمل.',
+      en: 'Rou7 Perfume, original perfumes in Egypt: designer, Arabic and niche fragrances as decants and full bottles. Cash on delivery to every governorate in 2–3 business days.',
+    },
+  },
+  shop: {
+    title: { ar: 'تسوّق العطور الأصلية أونلاين في مصر | رُوح Rou7', en: 'Shop Original Perfumes Online in Egypt | Rou7 Perfume' },
+    description: {
+      ar: 'كل عطور رُوح في مكان واحد: ابحث بالبراند أو العائلة العطرية أو الحجم أو السعر، واطلب أونلاين مع الدفع عند الاستلام في كل محافظات مصر.',
+      en: 'Every Rou7 fragrance in one place: filter by brand, scent family, size or price, and order online with cash on delivery anywhere in Egypt.',
+    },
+  },
+  brands: {
+    title: { ar: 'براندات العطور العالمية والعربية | رُوح Rou7', en: 'Designer, Arabic and Niche Perfume Brands | Rou7 Perfume' },
+    description: {
+      ar: 'تصفح كل براندات العطور المتاحة في رُوح، العالمية والعربية والنيش، واختار عطرك الأصلي من البراند اللي بتحبه.',
+      en: 'Browse every perfume brand at Rou7, designer, Arabic and niche, and pick your original fragrance by the house you love.',
+    },
+  },
+  about: {
+    title: { ar: 'عن رُوح | متجر عطور أصلية في مصر', en: 'About Rou7 | Original Perfume Store in Egypt' },
+    description: {
+      ar: 'حكاية رُوح للعطور الأصلية في مصر، وإزاي نساعدك تختار العطر المناسب لذوقك ومناسبتك.',
+      en: 'The story of Rou7, an original perfume store in Egypt, and how we help you choose the right fragrance.',
+    },
+  },
+  policies: {
+    title: { ar: 'الشحن والدفع والاستبدال | رُوح Rou7', en: 'Delivery, Payment and Returns | Rou7 Perfume' },
+    description: {
+      ar: 'سياسات متجر رُوح: الشحن لكل محافظات مصر خلال ٢–٣ أيام عمل، الدفع عند الاستلام، الاستبدال والاسترجاع والخصوصية.',
+      en: 'Rou7 store policies: delivery to every governorate in 2–3 business days, cash on delivery, returns, exchanges and privacy.',
+    },
+  },
+};
+
+// { title, description } of a store section in a language ('ar' by default); null for pages without one (checkout, product).
+function storePageSeo(page, lang = 'ar') {
+  const entry = STORE_PAGE_SEO[page];
+  if (!entry) return null;
+  const key = lang === 'en' ? 'en' : 'ar';
+  return { title: entry.title[key], description: entry.description[key] };
+}
+
 // The store section a pathname names, also from the old ?page= links.
 function storePageFromLocation(pathname, search = '') {
   const path = String(pathname ?? '').replace(/\/+$/, '');
@@ -898,6 +946,7 @@ if (typeof window !== 'undefined') {
     slugifyProductName,
     productSlugIndex,
     productSlug,
+    storePageSeo,
     productPath,
     findProductBySlug,
     productSlugFromPath,
@@ -936,6 +985,8 @@ if (typeof module !== 'undefined' && module.exports) {
     findProductBySlug,
     productSlugFromPath,
     storePagePath,
+    storePageSeo,
+    STORE_PAGE_SEO,
     storePageFromLocation,
     STORE_ORIGIN,
     STORE_SECTION_PAGES

@@ -749,9 +749,11 @@
     window.RoohStoreNavigation?.setLanguage(currentLang);
 
     const t = I18N[currentLang];
-    document.title = t.site_title;
+    // Each section keeps its own search title and description (see STORE_PAGE_SEO in utils.js).
+    const seo = window.RoohUtils?.storePageSeo?.(storePage, currentLang);
+    document.title = seo?.title || t.site_title;
     const descMeta = document.querySelector('meta[name="description"]');
-    if (descMeta) descMeta.content = t.site_desc;
+    if (descMeta) descMeta.content = seo?.description || t.site_desc;
     const canonUrl = `https://rou7-perfumes.vercel.app${window.RoohUtils?.storePagePath?.(storePage) || '/'}`;
     const canonEl = document.getElementById('canonicalLink') || document.querySelector('link[rel="canonical"]');
     if (canonEl) canonEl.href = canonUrl;
