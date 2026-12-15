@@ -454,6 +454,7 @@
     const checkoutActions = page === 'checkout' ? main.querySelector('#checkoutActions') : null;
     if (checkoutActions) main.append(checkoutActions);
     document.body.dataset.storePage = page;
+    if (typeof document.documentElement?.removeAttribute === 'function') document.documentElement.removeAttribute('data-store-booting');
     document.body.dataset.storeTemplate = state.template;
     document.body.toggleAttribute('data-store-preview', Boolean(activePreview || previewQuery.has('layout-preview')));
     document.body.toggleAttribute('data-store-preview-expired', !activePreview && previewQuery.has('layout-preview'));
