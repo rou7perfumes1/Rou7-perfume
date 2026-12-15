@@ -1503,13 +1503,13 @@ body.light .pdp-gallery-thumb {
 .pdp-product-message h1 { margin: 0; }
 .pdp-product-message p { margin: .5rem 0 1.25rem; }
 
-/* Customer reviews (approved only); hidden until there is at least one */
+/* Customer reviews (approved only); with none yet, the heading, a note and the write-a-review link */
 .reviews-section {
   margin-top: 80px;
   padding-top: 50px;
   border-top: 1px solid var(--line);
 }
-.reviews-section[data-empty] { display: none !important; }
+.reviews-section[data-empty] .reviews-list { display: none; }
 .reviews-summary { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 .reviews-list {
   list-style: none;

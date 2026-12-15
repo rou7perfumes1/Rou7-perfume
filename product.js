@@ -87,6 +87,9 @@
       longevity_tag: 'LONGEVITY · الثبات',
       sillage_tag: 'SILLAGE · الفوحان',
       reviews_summary: (avg, count) => `${arabicDigits(avg)} من ٥ · ${arabicDigits(count)} تقييم`,
+      reviews_none: 'لسه مفيش تقييمات للعطر ده.',
+      reviews_cta_text: 'اشتريت العطر ده؟ قيّمه من طلباتك بعد ما يوصلك.',
+      reviews_cta: 'اكتب رأيك',
       reviews_verified: 'اشترى العطر',
       reviews_stars: n => `${arabicDigits(n)} من ٥`,
       view_fragrance: 'تفاصيل العطر',
@@ -145,6 +148,9 @@
       longevity_tag: 'LONGEVITY',
       sillage_tag: 'SILLAGE',
       reviews_summary: (avg, count) => `${avg} out of 5 · ${count} review${count === 1 ? '' : 's'}`,
+      reviews_none: 'No reviews for this perfume yet.',
+      reviews_cta_text: 'Bought this perfume? Rate it from your orders once it arrives.',
+      reviews_cta: 'Write a review',
       reviews_verified: 'Bought this perfume',
       reviews_stars: n => `${n} out of 5`,
       view_fragrance: 'View Fragrance',
@@ -781,8 +787,13 @@
     }
     const data = reviewsCache.data;
     const reviews = Array.isArray(data?.reviews) ? data.reviews : [];
-    if (!Number(data?.count) || !reviews.length) { section.setAttribute('data-empty', ''); return; }
     const t = I18N[currentLang];
+    if (!Number(data?.count) || !reviews.length) {
+      section.setAttribute('data-empty', '');
+      $('#reviewsSummary').textContent = t.reviews_none;
+      $('#reviewsList').replaceChildren();
+      return;
+    }
     $('#reviewsSummary').textContent = t.reviews_summary(Number(data.average), Number(data.count));
     $('#reviewsList').replaceChildren(...reviews.map(r => {
       const rating = Math.min(5, Math.max(1, Number(r.rating) || 0));

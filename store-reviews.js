@@ -5,9 +5,9 @@
 
   const BUCKET = `${SUPABASE_URL}/storage/v1/object/public/review-media/`;
   const TEXT = {
-    ar: { title: 'آراء <em>عملائنا</em>', sub: 'رسايل وصور بعتها عملاء رُوح بعد ما الأوردر وصلهم', open: 'افتح الصورة', video: 'فيديو', shot: 'رسالة من عميل',
+    ar: { title: 'آراء <em>عملائنا</em>', sub: 'رسايل وصور بعتها عملاء رُوح بعد ما الأوردر وصلهم', open: 'افتح الصورة', video: 'فيديو', shot: 'رسالة من عميل', ctaText: 'اشتريت من رُوح؟ قيّم العطر من طلباتك بعد ما يوصلك.', cta: 'اكتب رأيك',
       close: 'إغلاق', prev: 'السابق', next: 'التالي', of: (i, n) => `${i} من ${n}`, empty: 'لسه مفيش آراء منشورة.' },
-    en: { title: 'What our <em>customers say</em>', sub: 'Messages and photos Rou7 customers sent after their order arrived', open: 'Open photo', video: 'Video', shot: 'A message from a customer',
+    en: { title: 'What our <em>customers say</em>', sub: 'Messages and photos Rou7 customers sent after their order arrived', open: 'Open photo', video: 'Video', shot: 'A message from a customer', ctaText: 'Bought from Rou7? Rate your perfume from your orders once it arrives.', cta: 'Write a review',
       close: 'Close', prev: 'Previous', next: 'Next', of: (i, n) => `${i} of ${n}`, empty: 'No reviews yet.' },
   };
   const lang = () => (document.documentElement.lang === 'en' ? 'en' : 'ar');
@@ -117,6 +117,8 @@
     const tx = t();
     section.querySelector('#customerReviewsTitle').innerHTML = tx.title;
     section.querySelector('#customerReviewsSub').textContent = tx.sub;
+    section.querySelector('#customerReviewsCtaText').textContent = tx.ctaText;
+    section.querySelector('#customerReviewsCta').textContent = tx.cta;
     // Every photo of every review, in order, so the viewer can step through all of them.
     const all = [];
     const entries = reviews.map(r => {
