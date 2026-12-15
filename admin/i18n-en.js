@@ -1330,4 +1330,10 @@ window.RoohAdminEN = {
  "صرفت {0} في الفترة دي": "spent {0} in this range",
  "إجمالي الشغالة": "Active total",
  "إجمالي المتوقفة": "Paused total",
+ "الزوار يقدروا يكتبوا رأيهم دلوقتي.": "Visitors can write reviews now.",
+ "تقييم الزوار اتقفل.": "Guest reviews are off.",
+ "تقييم من غير حساب": "Reviews without an account",
+ "زائر من غير حساب": "A visitor without an account",
+ "مفتوح: أي حد يقدر يكتب رأيه من صفحة العطر من غير حساب. الرأي بيستنى موافقتك.": "On: anyone can review from a perfume page without an account. Reviews wait for your approval.",
+ "مقفول: التقييم بس للعميل اللي عنده حساب وطلبه اتسلّم.": "Off: only customers with an account and a delivered order can review.",
 };

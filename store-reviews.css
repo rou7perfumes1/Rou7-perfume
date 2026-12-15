@@ -81,3 +81,29 @@ html[dir="rtl"] .review-viewer-nav { transform: translateY(-50%) scaleX(-1); }
   html[dir="rtl"] .review-viewer-nav { transform: scaleX(-1); }
 }
 @media (prefers-reduced-motion: reduce) { .store-review-shot { transition: none; } }
+
+/* Write-a-review form (guest reviews), opened from the cta. */
+.review-cta.is-writing { display: block; }
+.review-cta.is-writing > p { margin-bottom: 14px; }
+.review-form {
+  display: grid; gap: 8px; inline-size: min(100%, 520px); padding: 18px; margin-top: 4px;
+  border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--bg, #fff) 70%, #fff); text-align: start;
+}
+.reviews-section .review-cta.is-writing .review-form { margin-inline: auto; }
+.review-form label { font-size: 13px; color: var(--ink); }
+.review-form input:not([type="radio"]), .review-form select, .review-form textarea {
+  inline-size: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 16px;
+}
+.review-form textarea { resize: vertical; min-block-size: 84px; }
+.review-form-stars { display: flex; gap: 4px; margin: 6px 0 4px; padding: 0; border: 0; }
+.review-form-stars legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--ink); }
+.review-form-stars label { position: relative; cursor: pointer; }
+.review-form-stars input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.review-form-stars span { display: block; font-size: 30px; line-height: 1; color: var(--line); transition: color .15s; }
+/* Stars fill up to the chosen one (radios keep their order, so the :has() picks the ones before). */
+.review-form-stars:has(input:checked) label:has(~ label input:checked) span,
+.review-form-stars label:has(input:checked) span { color: var(--accent, #c9963b); }
+.review-form-stars input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.review-form-message { margin: 2px 0; min-height: 1.2em; font-size: 13px; color: #a3392f; }
+.review-form-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.review-form-account { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }

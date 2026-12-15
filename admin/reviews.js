@@ -1,5 +1,5 @@
 // Product reviews (public.product_reviews). Customers review a perfume from a delivered order in their account;
-// the admin can add reviews too. The product page (get_product_reviews) shows approved ones only.
+// while "guest reviews" is on, anyone can review a perfume from its page (submit_guest_review); the admin can add reviews too. The product page (get_product_reviews) shows approved ones only.
 (function (root) {
   'use strict';
   const STATUS = { pending: ['warn', 'مستني موافقتك'], approved: ['delivered', 'ظاهر'], hidden: ['off', 'مخفي'] };
@@ -48,7 +48,8 @@
   if (typeof module === 'object' && module.exports) module.exports = helpers;
   if (!root?.RoohAdmin) return;
 
-  const { h, api, toast, dateTime, register, go, route, imageUrl } = root.RoohAdmin;
+  const { h, api, toast, dateTime, register, go, route, imageUrl, loadAnnouncements, saveAnnouncements } = root.RoohAdmin;
+  const SOURCE = { customer: 'عميل اشترى العطر', guest: 'زائر من غير حساب', admin: 'اتضاف من اللوحة' };
   const field = (label, el) => h('label', {}, label, el);
   const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
   // Files shipped with the site start with "/"; uploads (admin and customer) are paths in the review-media bucket.
@@ -62,7 +63,10 @@
     id: 'reviews', title: 'التقييمات', icon: '★',
     async render(page, [arg]) {
       if (arg === 'new') return newReview(page);
-      const reviews = await api('product_reviews?select=*,products(name,image_url)&order=created_at.desc&limit=300');
+      const [reviews, settings] = await Promise.all([
+        api('product_reviews?select=*,products(name,image_url)&order=created_at.desc&limit=300'),
+        loadAnnouncements(),
+      ]);
       const ids = [...new Set(reviews.map(r => r.order_id).filter(Boolean))];
       const orders = ids.length ? await api(`orders?select=id,order_number&id=in.(${ids.join(',')})`) : [];
       const orderNumber = new Map(orders.map(o => [o.id, o.order_number]));
@@ -98,7 +102,7 @@
       const reviewBody = r => [r.body ? h('p', { class: 'review-text' }, r.body) : h('p', { class: 'muted small' }, 'من غير كلام، نجوم بس.'), mediaRow(r)];
       const reviewMeta = r => {
         const order = r.order_id && orderNumber.get(r.order_id);
-        return h('p', { class: 'muted small' }, r.author_name, ' · ', r.source === 'customer' ? 'عميل اشترى العطر' : 'اتضاف من اللوحة', ' · ', dateTime(r.created_at),
+        return h('p', { class: 'muted small' }, r.author_name, ' · ', SOURCE[r.source] || SOURCE.admin, ' · ', dateTime(r.created_at),
           order ? [' · ', h('a', { href: `#orders/${r.order_id}`, dir: 'ltr' }, order)] : null);
       };
 
@@ -182,12 +186,31 @@
             h('div', { class: 'score-big' }, h('b', {}, stats.avg), h('span', { class: 'review-stars' }, stars(Math.round(stats.avg))), h('small', { class: 'muted' }, `${stats.count} تقييم`)),
             distBox),
           ranked.length ? h('div', { class: 'panel glass' }, h('h2', {}, 'العطور بالتقييم'), rankBox) : null) : '',
+        guestSwitch(settings),
         chips,
         h('p', { class: 'muted small' }, 'العميل اللي عنده حساب بيقيّم العطر من صفحة حسابه بعد ما الطلب يتسلّم. مفيش تقييم بيظهر في صفحة العطر غير لما توافق عليه. المخفي مش بيدخل في المتوسط.'),
         body,
       );
     },
   });
+
+  // Store setting guest_reviews_open: anyone can send stars and words from a perfume page, no account needed.
+  // They still wait here for approval; the database allows 3 an hour per visitor and no links.
+  function guestSwitch(settings) {
+    const box = h('input', { type: 'checkbox', checked: settings.guest_reviews_open === true });
+    const note = h('small', { class: 'muted' }, box.checked
+      ? 'مفتوح: أي حد يقدر يكتب رأيه من صفحة العطر من غير حساب. الرأي بيستنى موافقتك.'
+      : 'مقفول: التقييم بس للعميل اللي عنده حساب وطلبه اتسلّم.');
+    box.addEventListener('change', async () => {
+      box.disabled = true;
+      try {
+        await saveAnnouncements({ guest_reviews_open: box.checked });
+        toast(box.checked ? 'الزوار يقدروا يكتبوا رأيهم دلوقتي.' : 'تقييم الزوار اتقفل.');
+        route();
+      } catch (e) { box.checked = !box.checked; box.disabled = false; toast(e.message, 'error'); }
+    });
+    return h('label', { class: 'panel glass guest-switch' }, box, h('span', { class: 'grow' }, h('strong', {}, 'تقييم من غير حساب'), note));
+  }
 
   async function newReview(page) {
     const products = await api('products?select=id,name&name=not.like.__system_*&order=name');

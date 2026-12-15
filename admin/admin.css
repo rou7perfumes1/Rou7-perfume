@@ -946,3 +946,8 @@ kbd { font: inherit; font-size: .72rem; padding: 1px 6px; border-radius: 4px; bo
 .ads-paused { padding-block: 14px; min-block-size: 0; }
 .ads-paused > summary { cursor: pointer; padding-block: 4px; }
 .ads-paused[open] > summary { margin-block-end: 12px; }
+
+/* Reviews: the guest reviews switch. */
+.guest-switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.guest-switch input { inline-size: 20px; block-size: 20px; margin-block-start: 2px; flex: none; }
+.guest-switch .grow { display: grid; gap: 4px; }
