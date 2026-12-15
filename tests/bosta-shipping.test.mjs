@@ -486,3 +486,15 @@ test('a perfume without the flag keeps the governorate fee', async () => {
   const service = fixture({ catalog: [{ id: 'item-1', notes: JSON.stringify({ free_shipping: 'yes' }) }, { id: 'other', notes: JSON.stringify({ free_shipping: true }) }] });
   assert.deepEqual(await service.run({ ...checkoutInput, fee: 0 }, ''), { status: 409, body: { code: 'CHECKOUT_FEE_CHANGED', fee: 100 } });
 });
+
+test('a hand-made gift-box row is refused before any order or free-shipping check', async () => {
+  const catalog = [{ id: 'item-1', notes: JSON.stringify({ free_shipping: true }) }];
+  for (const flag of [true, 'true', 1, 'yes']) {
+    const service = fixture({ catalog });
+    const result = await service.run({ ...checkoutInput, fee: 0, items: [{ is_custom_box: flag, product_id: 'item-1', tier_id: 4, perfume_ids: ['a', 'b', 'c', 'd'], qty: 1 }] }, '');
+    assert.deepEqual(result, { status: 409, body: { code: 'INVALID_PRODUCT' } }, String(flag));
+    assert.ok(!service.calls.some(call => call.url.pathname.endsWith('/rooh_begin_bosta_checkout') && call.body.p_order));
+  }
+  const normal = fixture();
+  assert.equal((await normal.run({ ...checkoutInput, items: [{ is_custom_box: false, product_id: 'item-1', qty: 2 }] }, '')).status, 200);
+});

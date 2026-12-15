@@ -306,6 +306,11 @@ export function createBostaHandler({ fetchImpl = globalThis.fetch, env = process
     if (typeof subtotal !== 'number' || !Number.isFinite(subtotal) || subtotal <= 0 || subtotal > 30000) throw new RequestError(422, 'INVALID_COD');
     const subtotalCents = Math.round(subtotal * 100);
     if (subtotalCents + cityFeeValue * 100 > 3000000) throw new RequestError(422, 'INVALID_COD');
+    // The old pick-your-own gift box is gone; the database prices any is_custom_box row (even "true" as text)
+    // as that box, while the free-shipping check below would read it as a perfume. Neither can be sent now.
+    if (Array.isArray(input.items) && input.items.some(item => item?.is_custom_box !== undefined && item?.is_custom_box !== false)) {
+      throw new RequestError(409, 'INVALID_PRODUCT');
+    }
     // A perfume flagged free_shipping in the admin makes the whole order ship free (app.js cartShipsFree).
     const fee = (await shipsFree(input.items)) ? 0 : cityFeeValue;
     if (fee !== input.fee) throw new RequestError(409, 'CHECKOUT_FEE_CHANGED', { fee });
