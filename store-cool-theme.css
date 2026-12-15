@@ -2803,3 +2803,10 @@ html[dir="rtl"] body :is(.hero-editorial-stage .hstage-fragrance-picker, .collec
 .checkout-page-section #checkoutClose {
   display: none !important;
 }
+
+/* Arabic script has no italic: the browser fakes one by slanting the letters,
+   which looks broken. Keep emphasized words upright in Arabic; English keeps
+   its italic. */
+html[lang="ar"] em {
+  font-style: normal !important;
+}
