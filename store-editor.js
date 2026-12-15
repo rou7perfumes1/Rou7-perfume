@@ -91,6 +91,34 @@
       });
     }
 
+    // The section photo: change it from the device, hide it, or bring the original back.
+    function imageControl(def, item) {
+      const custom = item.image;
+      const shipped = def.image.src;
+      const shown = item.image_hidden ? '' : custom || shipped;
+      const url = src => (options.storeUrl ? options.storeUrl(src) : src);
+      const canUpload = typeof options.uploadImage === 'function';
+      return `<div class="store-editor-image" data-editor-image>
+        <span class="store-editor-image-label">${translate('صورة القسم', 'Section photo')}</span>
+        <div class="store-editor-image-row">
+          <div class="store-editor-image-thumb${shown ? '' : ' is-empty'}">
+            ${shown ? `<img src="${escape(url(shown))}" alt="">` : `<span>${translate('مفيش صورة', 'No photo')}</span>`}
+          </div>
+          <div class="store-editor-image-actions">
+            ${canUpload ? `<button type="button" class="editor-button" data-editor-action="image-upload">${shown ? translate('تغيير الصورة', 'Change photo') : translate('إضافة صورة', 'Add photo')}</button>
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-editor-image-file>` : ''}
+            ${shown ? `<button type="button" class="editor-button" data-editor-action="image-hide">${translate('شيل الصورة', 'Remove photo')}</button>` : ''}
+            ${shipped && (custom || item.image_hidden) ? `<button type="button" class="editor-button" data-editor-action="image-restore">↺ ${translate('رجّع الصورة الأصلية', 'Restore original photo')}</button>` : ''}
+            ${custom && !item.image_hidden ? `<label class="store-editor-image-fit"><span>${translate('شكل الصورة', 'Photo fit')}</span><select data-editor-image-fit>
+              <option value="contain" ${item.image_fit !== 'cover' ? 'selected' : ''}>${translate('الصورة كاملة', 'Whole photo')}</option>
+              <option value="cover" ${item.image_fit === 'cover' ? 'selected' : ''}>${translate('تملا الإطار', 'Fill the frame')}</option>
+            </select></label>` : ''}
+          </div>
+        </div>
+        <p class="store-editor-image-note" data-editor-image-status role="status"></p>
+      </div>`;
+    }
+
     function row(def, index) {
       const item = page().sections[def.id];
       const name = escape(label(def.label));
@@ -154,6 +182,7 @@
             ${def.fields.length
               ? def.fields.map(f => `<div class="store-editor-field-pair">${editField(def, f, item, 'ar')}${editField(def, f, item, 'en')}</div>`).join('')
               : `<p>${translate('محتوى القسم يُعرض تلقائيًا من بيانات المتجر.', 'This section uses the store’s existing data.')}</p>`}
+            ${def.image ? imageControl(def, item) : ''}
             ${state.extras.includes(selected) ? `<button class="editor-button editor-remove" type="button" data-editor-action="remove">${translate('إزالة القسم النصي', 'Remove text section')}</button>` : ''}
           </div>
         </div>
@@ -250,6 +279,21 @@
         input.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
+      if (action === 'image-upload') {
+        control.parentElement.querySelector('[data-editor-image-file]')?.click();
+        return;
+      }
+      if (action === 'image-hide' || action === 'image-restore') {
+        const item = page().sections[selected];
+        // Remove drops an added photo and hides the shipped one; restore brings the shipped one back.
+        item.image = '';
+        item.image_fit = 'contain';
+        item.image_hidden = action === 'image-hide' && Boolean(model.definitions(activePage, page()).find(d => d.id === selected)?.image.src);
+        recordChange();
+        render();
+        root.querySelector('[data-editor-image] .editor-button')?.focus();
+        return;
+      }
       if (action === 'select') {
         selected = id;
         render();
@@ -308,6 +352,32 @@
       } else if (input.hasAttribute('data-editor-template')) {
         page().template = input.value;
         recordChange();
+      } else if (input.hasAttribute('data-editor-image-fit')) {
+        page().sections[selected].image_fit = input.value === 'cover' ? 'cover' : 'contain';
+        recordChange();
+      } else if (input.hasAttribute('data-editor-image-file')) {
+        const file = input.files?.[0];
+        if (!file) return;
+        const sectionId = selected;
+        const pageId = activePage;
+        const note = root.querySelector('[data-editor-image-status]');
+        const buttons = root.querySelectorAll('[data-editor-image] button');
+        buttons.forEach(button => { button.disabled = true; });
+        if (note) note.textContent = translate('جاري رفع الصورة…', 'Uploading photo…');
+        Promise.resolve(options.uploadImage(file)).then(link => {
+          const src = model.imageSource(link);
+          if (!src) throw new Error(translate('الصورة ما اترفعتش. جرّب تاني.', 'The photo was not uploaded. Try again.'));
+          const item = draft.pages[pageId].sections[sectionId];
+          item.image = src;
+          item.image_hidden = false;
+          recordChange();
+          message = ['الصورة اترفعت. انشر التغييرات عشان تظهر للعملاء.', 'Photo uploaded. Publish the changes to show it to customers.'];
+          render();
+        }).catch(error => {
+          buttons.forEach(button => { button.disabled = false; });
+          if (note) note.textContent = error?.message || translate('الصورة ما اترفعتش. جرّب تاني.', 'The photo was not uploaded. Try again.');
+          input.value = '';
+        });
       } else if (input.hasAttribute('data-editor-visible')) {
         page().sections[selected].visible = input.checked;
         recordChange();

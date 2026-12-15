@@ -70,3 +70,32 @@ test('store copy provides bilingual text for every built-in field and page-speci
   assert.equal(blanks.shared.footer_tagline_ar, '');
   assert.equal(blanks.pages.home.sections.collection.title_en, '');
 });
+
+test('section photos: only safe links are kept, and about/text sections carry photo settings', () => {
+  const { readFileSync } = require('node:fs');
+  const { runInNewContext } = require('node:vm');
+  const window = { RoohConstants: { DELIVERY_TERMS: { ar: { fee: '', timing: '', payment: '' }, en: { fee: '', timing: '', payment: '' } } } };
+  runInNewContext(readFileSync(require.resolve('../store-layout.js'), 'utf8'), { window, location: { search: '' }, URLSearchParams });
+  const layout = window.Rou7StoreLayout;
+  const supa = 'https://qnqawxaktgbxewhwiikr.supabase.co/storage/v1/object/public/products/content-1.webp';
+  assert.equal(layout.imageSource(supa), supa);
+  assert.equal(layout.imageSource('assets/products/nude-coral-png.webp'), 'assets/products/nude-coral-png.webp');
+  for (const bad of ['javascript:alert(1)', 'http://x.test/a.png', 'https://x.test/a.png" onerror="x', '/etc/passwd', 42, null]) {
+    assert.equal(layout.imageSource(bad), '', String(bad));
+  }
+
+  const about = layout.pages.about.sections.find(s => s.id === 'about-intro');
+  assert.equal(about.image.src, 'assets/products/nude-coral-png.webp');
+  const saved = layout.normalize({ pages: {
+    about: { sections: { 'about-intro': { image: supa, image_fit: 'cover' } } },
+    home: { extras: ['text-abc'], sections: { 'text-abc': { image: 'javascript:alert(1)', image_hidden: 'yes' } } },
+  } });
+  assert.deepEqual(
+    (({ image, image_hidden, image_fit }) => ({ image, image_hidden, image_fit }))(saved.pages.about.sections['about-intro']),
+    { image: supa, image_hidden: false, image_fit: 'cover' });
+  assert.deepEqual(
+    (({ image, image_hidden, image_fit }) => ({ image, image_hidden, image_fit }))(saved.pages.home.sections['text-abc']),
+    { image: '', image_hidden: false, image_fit: 'contain' });
+  assert.equal(layout.normalize({ pages: { about: { sections: { 'about-intro': { image_hidden: true } } } } }).pages.about.sections['about-intro'].image_hidden, true);
+  assert.equal('image' in saved.pages.about.sections['about-story'], false);
+});
