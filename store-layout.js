@@ -4,7 +4,9 @@
   const title = ['العنوان', 'Heading'];
   const text = ['النص', 'Text'];
   const field = (key, selector, label = title, multiline = false, defaults) => ({ key, selector, label, multiline, defaults });
-  const section = (id, label, fields = [], required = false) => ({ id, label, fields, required });
+  const section = (id, label, fields = [], required = false, image = null) => ({ id, label, fields, required, image });
+  // A section photo the admin can swap or hide. src is the photo the page ships with ('' = none until one is added).
+  const photo = (selector, src = '') => ({ selector, src });
   const copy = (key, ar, en) => field(key, `[data-store-copy="${key}"]`, key === 'title' ? title : text, key !== 'title', [ar, en]);
   const delivery = window.RoohConstants.DELIVERY_TERMS;
 
@@ -72,7 +74,7 @@
         section('about-intro', ['واجهة عن رُوح', 'About introduction'], [
           copy('title', 'عطر يلامس أعماقك', 'A fragrance that feels like you'),
           copy('text', 'رُوح مساحة لاكتشاف العطور التي تشبهك، من أول نفحة إلى آخر أثر.', 'Rou7 is a place to discover fragrances that feel like you, from the first impression to the notes that linger.')
-        ]),
+        ], false, photo('.store-about-image', 'assets/products/nude-coral-png.webp')),
         section('about-story', ['حكايتنا', 'Our story'], [
           copy('title', 'حكاية رُوح', 'Our story'),
           copy('text', 'بدأت حكايتنا بفكرة بسيطة: لكل شخص رائحة تشبهه. نعرض النوتات والأحجام والتفاصيل حتى تختار عطرك على مهلك.', 'Rou7 started with a simple idea: everyone has a scent that feels like their own. We share notes, sizes, and details so you can choose at your own pace.')
@@ -167,7 +169,10 @@
   const previewQuery = new URLSearchParams(location.search);
   const extraSection = id => section(id, ['قسم نصي', 'Text section'], [
     copy('title', 'عنوان القسم', 'Section heading'), copy('text', '', '')
-  ]);
+  ], false, photo('[data-store-image]'));
+  // Uploaded photos live on https (Supabase storage); shipped ones under assets/. Anything else is dropped.
+  const imageSource = value => typeof value === 'string' && value.length <= 600 &&
+    (/^https:\/\/[^\s"'<>()\\]+$/.test(value) || /^assets\/[a-z0-9/_.-]+$/i.test(value)) ? value : '';
   const isExtra = id => typeof id === 'string' && /^text-[a-z0-9-]{1,40}$/.test(id);
   const local = (pair, lang) => pair[lang === 'en' ? 1 : 0];
   const toText = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
@@ -241,6 +246,11 @@
       for (const def of available) {
         const item = source.sections?.[def.id];
         const entry = { visible: def.required || item?.visible !== false };
+        if (def.image) {
+          entry.image = imageSource(item?.image);
+          entry.image_hidden = item?.image_hidden === true;
+          entry.image_fit = item?.image_fit === 'cover' ? 'cover' : 'contain';
+        }
         for (const f of def.fields) {
           for (const lang of ['ar', 'en']) entry[`${f.key}_${lang}`] = toText(item?.[`${f.key}_${lang}`], f.multiline ? 4000 : 180);
         }
@@ -360,9 +370,38 @@
     heading.dataset.storeCopy = 'title';
     const paragraph = document.createElement('p');
     paragraph.dataset.storeCopy = 'text';
-    block.append(heading, paragraph);
+    const copyBox = document.createElement('div');
+    copyBox.className = 'store-text-copy';
+    copyBox.append(heading, paragraph);
+    const figure = document.createElement('figure');
+    figure.className = 'store-section-image';
+    figure.dataset.storeImage = '';
+    figure.hidden = true;
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    figure.append(image);
+    block.append(copyBox, figure);
     main.append(block);
     return block;
+  }
+
+  // Swap, hide or bring back a section photo; the section drops to one column when it has none.
+  function setImage(block, def, entry) {
+    const figure = block.querySelector(def.image.selector);
+    const image = figure?.querySelector('img');
+    if (!image) return;
+    const src = entry.image_hidden ? '' : entry.image || def.image.src;
+    figure.hidden = !src;
+    block.classList.toggle('no-image', !src);
+    figure.dataset.fit = entry.image && entry.image_fit === 'cover' ? 'cover' : 'contain';
+    figure.toggleAttribute('data-custom', Boolean(entry.image));
+    if (src && image.getAttribute('src') !== src) {
+      image.removeAttribute('width');
+      image.removeAttribute('height');
+      image.src = src;
+    }
   }
 
   function apply(config, lang, activePreview = preview()) {
@@ -385,6 +424,7 @@
       if (!block) continue;
       block.hidden = !state.sections[id].visible;
       main.append(block);
+      if (def.image) setImage(block, def, state.sections[id]);
       for (const f of def.fields) {
         const element = block.querySelector(f.selector);
         if (!element) continue;
@@ -442,5 +482,5 @@
     if (page !== 'home' && page !== 'product') document.title = `${local(pages[page].label, lang)} · Rou7 Perfume`;
   }
 
-  window.Rou7StoreLayout = { pages, themeFields, themeDefaults, sharedFields, defaultText, sharedDefault, translationDefaults, spotlightProduct, spotlightCopy, definitions, normalize, currentPage, href, local, preview, createPreview, previewHref, saveVisualDraft, apply, previewKey };
+  window.Rou7StoreLayout = { pages, themeFields, themeDefaults, sharedFields, defaultText, sharedDefault, translationDefaults, spotlightProduct, spotlightCopy, definitions, normalize, imageSource, currentPage, href, local, preview, createPreview, previewHref, saveVisualDraft, apply, previewKey };
 })();

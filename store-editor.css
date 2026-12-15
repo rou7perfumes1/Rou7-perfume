@@ -167,6 +167,26 @@
 }
 .store-editor .store-editor-restore:hover { background: #e9eddf; }
 
+.store-editor-image { display: grid; gap: .5rem; padding-block: .75rem; border-block-start: 1px solid var(--editor-line); }
+.store-editor-image-label { font-weight: 600; }
+.store-editor-image-row { display: flex; flex-wrap: wrap; gap: .85rem; align-items: center; }
+.store-editor-image-thumb {
+  inline-size: 7.5rem;
+  block-size: 7.5rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--editor-line);
+  border-radius: .75rem;
+  background: #f4efe6;
+}
+.store-editor-image-thumb img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.store-editor-image-thumb.is-empty { border-style: dashed; color: #57664a; font-size: .85rem; }
+.store-editor-image-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-inline-size: 0; flex: 1 1 12rem; }
+.store-editor-image-fit { display: flex; gap: .5rem; align-items: center; }
+.store-editor-image-note:empty { display: none; }
+
 .store-editor-theme {
   margin-block-start: 1.5rem;
   padding-block: .85rem;
