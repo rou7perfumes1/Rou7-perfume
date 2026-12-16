@@ -480,7 +480,9 @@
         setField(element, value, lang);
       }
     }
-    if (page !== 'home' && page !== 'product') document.title = `${local(pages[page].label, lang)} · Rou7 Perfume`;
+    const pageSeo = window.RoohUtils?.storePageSeo?.(page, lang);
+    if (pageSeo) document.title = pageSeo.title;
+    else if (page !== 'home' && page !== 'product') document.title = `${local(pages[page].label, lang)} · Rou7 Perfume`;
   }
 
   window.Rou7StoreLayout = { pages, themeFields, themeDefaults, sharedFields, defaultText, sharedDefault, translationDefaults, spotlightProduct, spotlightCopy, definitions, normalize, imageSource, currentPage, href, local, preview, createPreview, previewHref, saveVisualDraft, apply, previewKey };

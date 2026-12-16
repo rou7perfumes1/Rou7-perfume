@@ -844,6 +844,32 @@ function storePagePath(page) {
   return STORE_SECTION_PAGES.includes(page) ? `/${page}` : '/';
 }
 
+// Search title and description of the store sections that have their own (also written into the server HTML by api/store-page.mjs).
+const STORE_PAGE_SEO = {
+  shop: {
+    title: { ar: 'تسوّق العطور الأصلية أونلاين في مصر | رُوح Rou7', en: 'Shop Original Perfumes Online in Egypt | Rou7 Perfume' },
+    description: {
+      ar: 'كل عطور رُوح في مكان واحد: دوّر بالبراند أو العائلة العطرية أو الحجم أو السعر، واطلب عطرك الأصلي أونلاين مع توصيل لكل محافظات مصر.',
+      en: 'Every Rou7 fragrance in one place: browse by brand, scent family, size or price, and order your original perfume online with delivery across Egypt.',
+    },
+  },
+  reviews: {
+    title: { ar: 'آراء وتقييمات عملاء رُوح | عطور أصلية في مصر', en: 'Rou7 Customer Reviews | Original Perfumes in Egypt' },
+    description: {
+      ar: 'اقرأ آراء عملاء رُوح وتقييماتهم للعطور اللي جربوها، وشاركنا رأيك في عطرك.',
+      en: 'Read what Rou7 customers say about the perfumes they tried, and share your own review.',
+    },
+  },
+};
+
+// { title, description } of a store section in a language ('ar' by default); null for sections without their own.
+function storePageSeo(page, lang = 'ar') {
+  const entry = Object.prototype.hasOwnProperty.call(STORE_PAGE_SEO, page) ? STORE_PAGE_SEO[page] : null;
+  if (!entry) return null;
+  const key = lang === 'en' ? 'en' : 'ar';
+  return { title: entry.title[key], description: entry.description[key] };
+}
+
 // The store section a pathname names, also from the old ?page= links.
 function storePageFromLocation(pathname, search = '') {
   const path = String(pathname ?? '').replace(/\/+$/, '');
@@ -902,6 +928,7 @@ if (typeof window !== 'undefined') {
     findProductBySlug,
     productSlugFromPath,
     storePagePath,
+    storePageSeo,
     storePageFromLocation,
     STORE_ORIGIN,
     STORE_SECTION_PAGES
@@ -936,6 +963,7 @@ if (typeof module !== 'undefined' && module.exports) {
     findProductBySlug,
     productSlugFromPath,
     storePagePath,
+    storePageSeo,
     storePageFromLocation,
     STORE_ORIGIN,
     STORE_SECTION_PAGES
