@@ -23,7 +23,8 @@
   "rewrites": [
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/perfume/:slug", "destination": "/api/product-page?slug=:slug" },
-    { "source": "/:page(shop|brands|about|reviews|policies|checkout)", "destination": "/index.html" },
+    { "source": "/:page(shop|reviews)", "destination": "/api/store-page?page=:page" },
+    { "source": "/:page(brands|about|policies|checkout)", "destination": "/index.html" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/catalog.xml", "destination": "/api/meta-catalog" },
     { "source": "/catalog-image/:id.jpg", "destination": "/api/meta-catalog?image=:id" }
@@ -34,6 +35,9 @@
     },
     "api/product-page.mjs": {
       "includeFiles": "product.html"
+    },
+    "api/store-page.mjs": {
+      "includeFiles": "index.html"
     }
   },
   "headers": [

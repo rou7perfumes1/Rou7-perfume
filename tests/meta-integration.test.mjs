@@ -1117,7 +1117,8 @@ test('vercel.json configures /catalog.xml and /catalog-image/:id.jpg rewrites, a
   assert.deepEqual(vercel.rewrites, [
     { source: '/admin', destination: '/admin/index.html' },
     { source: '/perfume/:slug', destination: '/api/product-page?slug=:slug' },
-    { source: '/:page(shop|brands|about|reviews|policies|checkout)', destination: '/index.html' },
+    { source: '/:page(shop|reviews)', destination: '/api/store-page?page=:page' },
+    { source: '/:page(brands|about|policies|checkout)', destination: '/index.html' },
     { source: '/sitemap.xml', destination: '/api/sitemap' },
     { source: '/catalog.xml', destination: '/api/meta-catalog' },
     { source: '/catalog-image/:id.jpg', destination: '/api/meta-catalog?image=:id' },
