@@ -847,17 +847,17 @@ function storePagePath(page) {
 // Search title and description of the store sections that have their own (also written into the server HTML by api/store-page.mjs).
 const STORE_PAGE_SEO = {
   shop: {
-    title: { ar: 'تسوّق العطور الأصلية أونلاين في مصر | رُوح Rou7', en: 'Shop Original Perfumes Online in Egypt | Rou7 Perfume' },
+    title: { ar: 'لاقي العطر اللي يشبهك | عطور أصلية من رُوح', en: 'Find the Perfume That Feels Like You | Original Perfumes by Rou7' },
     description: {
-      ar: 'كل عطور رُوح في مكان واحد: دوّر بالبراند أو العائلة العطرية أو الحجم أو السعر، واطلب عطرك الأصلي أونلاين مع توصيل لكل محافظات مصر.',
-      en: 'Every Rou7 fragrance in one place: browse by brand, scent family, size or price, and order your original perfume online with delivery across Egypt.',
+      ar: 'عطور عالمية وعربية ونيش، تقسيمات وزجاجات كاملة. لفّ براحتك بين البراندات والعائلات العطرية، واختار العطر اللي يفضل فاكره الناس بعد ما تمشي.',
+      en: 'Designer, Arabic and niche perfumes, as decants and full bottles. Browse brands and scent families at your own pace, and pick the fragrance people remember after you leave.',
     },
   },
   reviews: {
-    title: { ar: 'آراء وتقييمات عملاء رُوح | عطور أصلية في مصر', en: 'Rou7 Customer Reviews | Original Perfumes in Egypt' },
+    title: { ar: 'الكلام ده مش مننا | آراء عملاء رُوح', en: "Don't Take Our Word for It | Rou7 Customer Reviews" },
     description: {
-      ar: 'اقرأ آراء عملاء رُوح وتقييماتهم للعطور اللي جربوها، وشاركنا رأيك في عطرك.',
-      en: 'Read what Rou7 customers say about the perfumes they tried, and share your own review.',
+      ar: 'تقييمات حقيقية من ناس جربت عطور رُوح. اقرأ تجاربهم قبل ما تختار، وبعد ما عطرك يوصل قولنا رأيك.',
+      en: 'Real reviews from people who tried Rou7 perfumes. Read their experiences before you choose, and tell us what you think once your perfume arrives.',
     },
   },
 };
