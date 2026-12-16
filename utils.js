@@ -844,6 +844,32 @@ function storePagePath(page) {
   return STORE_SECTION_PAGES.includes(page) ? `/${page}` : '/';
 }
 
+// Search title and description of the store sections that have their own (also written into the server HTML by api/store-page.mjs).
+const STORE_PAGE_SEO = {
+  shop: {
+    title: { ar: 'لاقي العطر اللي يشبهك | عطور أصلية من رُوح', en: 'Find the Perfume That Feels Like You | Original Perfumes by Rou7' },
+    description: {
+      ar: 'عطور عالمية وعربية ونيش، تقسيمات وزجاجات كاملة. لفّ براحتك بين البراندات والعائلات العطرية، واختار العطر اللي يفضل فاكره الناس بعد ما تمشي.',
+      en: 'Designer, Arabic and niche perfumes, as decants and full bottles. Browse brands and scent families at your own pace, and pick the fragrance people remember after you leave.',
+    },
+  },
+  reviews: {
+    title: { ar: 'الكلام ده مش مننا | آراء عملاء رُوح', en: "Don't Take Our Word for It | Rou7 Customer Reviews" },
+    description: {
+      ar: 'تقييمات حقيقية من ناس جربت عطور رُوح. اقرأ تجاربهم قبل ما تختار، وبعد ما عطرك يوصل قولنا رأيك.',
+      en: 'Real reviews from people who tried Rou7 perfumes. Read their experiences before you choose, and tell us what you think once your perfume arrives.',
+    },
+  },
+};
+
+// { title, description } of a store section in a language ('ar' by default); null for sections without their own.
+function storePageSeo(page, lang = 'ar') {
+  const entry = Object.prototype.hasOwnProperty.call(STORE_PAGE_SEO, page) ? STORE_PAGE_SEO[page] : null;
+  if (!entry) return null;
+  const key = lang === 'en' ? 'en' : 'ar';
+  return { title: entry.title[key], description: entry.description[key] };
+}
+
 // The store section a pathname names, also from the old ?page= links.
 function storePageFromLocation(pathname, search = '') {
   const path = String(pathname ?? '').replace(/\/+$/, '');
@@ -902,6 +928,7 @@ if (typeof window !== 'undefined') {
     findProductBySlug,
     productSlugFromPath,
     storePagePath,
+    storePageSeo,
     storePageFromLocation,
     STORE_ORIGIN,
     STORE_SECTION_PAGES
@@ -936,6 +963,7 @@ if (typeof module !== 'undefined' && module.exports) {
     findProductBySlug,
     productSlugFromPath,
     storePagePath,
+    storePageSeo,
     storePageFromLocation,
     STORE_ORIGIN,
     STORE_SECTION_PAGES
